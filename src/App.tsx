@@ -89,6 +89,11 @@ function Logo({ onClick }: { onClick?: () => void }) {
 
 function Header({ route }: { route: string }) {
   const [open, setOpen] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  useEffect(() => {
+    setOpen(false);
+    setMoreOpen(false);
+  }, [route]);
   const links = [
     { href: "#/landscape", label: "AI 全景" },
     { href: "#/studio", label: "学习工作台" },
@@ -101,21 +106,47 @@ function Header({ route }: { route: string }) {
     { href: "#/glossary", label: "术语" },
   ];
   return (
-    <header className="site-header">
+    <header
+      className="site-header"
+      onKeyDown={(event) => {
+        if (event.key === "Escape") {
+          if (open)
+            event.currentTarget
+              .querySelector<HTMLButtonElement>(".mobile-menu")
+              ?.focus();
+          else if (moreOpen)
+            event.currentTarget
+              .querySelector<HTMLElement>(".nav-more > summary")
+              ?.focus();
+          setOpen(false);
+          setMoreOpen(false);
+        }
+      }}
+    >
       <div className="header-inner">
-        <Logo onClick={() => setOpen(false)} />
+        <Logo
+          onClick={() => {
+            setOpen(false);
+            setMoreOpen(false);
+          }}
+        />
         <button
           className="mobile-menu"
           aria-label="切换导航"
           aria-expanded={open}
+          aria-controls="site-navigation"
           onClick={() => setOpen(!open)}
         >
           <span />
           <span />
           <span />
         </button>
-        <nav className={open ? "nav open" : "nav"} aria-label="主导航">
-          {links.map((link) => (
+        <nav
+          id="site-navigation"
+          className={open ? "nav open" : "nav"}
+          aria-label="主导航"
+        >
+          {links.slice(0, 4).map((link) => (
             <a
               key={link.href}
               className={
@@ -126,16 +157,58 @@ function Header({ route }: { route: string }) {
                   : ""
               }
               href={link.href}
-              onClick={() => setOpen(false)}
+              aria-current={route === link.href.slice(1) ? "page" : undefined}
+              onClick={() => {
+                setOpen(false);
+                setMoreOpen(false);
+              }}
             >
               {link.label}
             </a>
           ))}
+          <details
+            className="nav-more"
+            open={moreOpen}
+            onToggle={(event) => setMoreOpen(event.currentTarget.open)}
+          >
+            <summary
+              className={
+                links
+                  .slice(4)
+                  .some((link) => route.startsWith(link.href.slice(1)))
+                  ? "active"
+                  : ""
+              }
+            >
+              更多
+            </summary>
+            <div className="nav-more-links">
+              {links.slice(4).map((link) => (
+                <a
+                  key={link.href}
+                  href={link.href}
+                  aria-current={
+                    route === link.href.slice(1) ? "page" : undefined
+                  }
+                  onClick={() => {
+                    setOpen(false);
+                    setMoreOpen(false);
+                  }}
+                >
+                  {link.label}
+                </a>
+              ))}
+            </div>
+          </details>
           <a
+            className="nav-github"
             href={repoUrl}
             target="_blank"
             rel="noreferrer"
-            onClick={() => setOpen(false)}
+            onClick={() => {
+              setOpen(false);
+              setMoreOpen(false);
+            }}
           >
             GitHub <ArrowIcon diagonal />
           </a>
@@ -268,10 +341,8 @@ function Home({
         aria-labelledby="studio-promo-title"
       >
         <div>
-          <span>NEW · LEARNING STUDIO</span>
-          <h2 id="studio-promo-title">
-            从会解释，走到会实现、会诊断、会交付。
-          </h2>
+          <span>Learning Studio · 学习工作台</span>
+          <h2 id="studio-promo-title">从理解算法，到实现与诊断</h2>
           <p>
             学习前诊断与掌握度地图 · 三层代码实验 · 五类 Tensor Shape Debugger ·
             同切分算法竞技场 · 八个端到端项目
@@ -287,7 +358,10 @@ function Home({
       <section className="route-section page-gutter" id="path">
         <div className="section-intro">
           <h2>按领域浏览</h2>
-          <p>这里按主题筛选课程；要连续学习，请选择 AI 全景或关键概念中的学习路径。</p>
+          <p>
+            这里按主题筛选课程；要连续学习，请选择 AI
+            全景或关键概念中的学习路径。
+          </p>
         </div>
         <div className="route-grid">
           {categories.map((item, index) => (
@@ -315,8 +389,8 @@ function Home({
 
       <section className="concept-preview page-gutter">
         <div>
-          <span className="concept-kicker">KEY IDEAS · CONNECTED</span>
-          <h2>把容易混淆的概念，接成一条线。</h2>
+          <span className="concept-kicker">Key ideas · 概念之间的联系</span>
+          <h2>把容易混淆的概念，接成一条线</h2>
           <p>
             两种 head 的含义、zero-shot 到 few-shot、prompt
             中的示例与参数微调、cohort
@@ -333,10 +407,11 @@ function Home({
         aria-labelledby="animation-promo-title"
       >
         <div className="animation-promo-heading">
-          <h2 id="animation-promo-title">跟着动效，看懂算法的每一步。</h2>
+          <h2 id="animation-promo-title">跟着动效，看懂算法的每一步</h2>
           <a className="animation-all-link" href="#/animations">
-            {lessons.length} 节课程 · {Object.keys(completeLabCatalog).length} 个新增参数推演 ·{" "}
-            {Object.keys(animationCatalog).length} 个原有参数实验　浏览全部 →
+            {lessons.length} 节课程 · {Object.keys(completeLabCatalog).length}{" "}
+            个新增参数推演 · {Object.keys(animationCatalog).length}{" "}
+            个原有参数实验　浏览全部 →
           </a>
         </div>
         <div className="animation-promo-grid">
@@ -584,8 +659,14 @@ function Detail({
     );
   const index = lessons.indexOf(lesson);
   const requestedPath = new URLSearchParams(routeQuery).get("path");
-  const navigation = resolveLessonNavigation(id, requestedPath, lessons.map((item) => item.id));
-  const previousLesson = lessons.find((item) => item.id === navigation.previousId);
+  const navigation = resolveLessonNavigation(
+    id,
+    requestedPath,
+    lessons.map((item) => item.id),
+  );
+  const previousLesson = lessons.find(
+    (item) => item.id === navigation.previousId,
+  );
   const nextLesson = lessons.find((item) => item.id === navigation.nextId);
   const researchConnections = researchLinksForLesson(lesson.id);
   const related = lesson.compareTo
@@ -686,13 +767,24 @@ function Detail({
         </h1>
         <p className="detail-summary">{lesson.summary}</p>
         {navigation.route ? (
-          <section className="lesson-research-context" aria-label="当前学习路径">
-            <strong>{navigation.route.title} · 第 {navigation.index + 1} / {navigation.total} 步</strong>
-            <p>本页的“上一步 / 下一步”沿这条路径继续；侧栏仍可按领域查阅其他课程。</p>
+          <section
+            className="lesson-research-context"
+            aria-label="当前学习路径"
+          >
+            <strong>
+              {navigation.route.title} · 第 {navigation.index + 1} /{" "}
+              {navigation.total} 步
+            </strong>
+            <p>
+              本页的“上一步 /
+              下一步”沿这条路径继续；侧栏仍可按领域查阅其他课程。
+            </p>
             <a href={navigation.route.href}>返回这条学习路径 →</a>
           </section>
         ) : requestedPath ? (
-          <p className="lesson-research-context">未找到与本课匹配的学习路径，以下按课程目录顺序浏览。</p>
+          <p className="lesson-research-context">
+            未找到与本课匹配的学习路径，以下按课程目录顺序浏览。
+          </p>
         ) : null}
         {[
           "bayesian-updating",
@@ -769,7 +861,7 @@ function Detail({
         {codeLabLessonIds.has(lesson.id) && (
           <aside className="lesson-code-lab-link">
             <div>
-              <span>FROM EQUATION TO CODE</span>
+              <span>From equation to code</span>
               <strong>这节课有三层代码实验</strong>
               <p>
                 逐行比较 From scratch、PyTorch 与 Production，并检查
@@ -933,16 +1025,28 @@ function Detail({
         ))}
         <div className="lesson-next">
           {previousLesson && (
-            <a href={lessonHref(previousLesson.id, navigation.route?.id, routeQuery)}>
-              {navigation.route ? "← 本路径上一步" : "← 目录上一节"} <strong>{previousLesson.title}</strong>
+            <a
+              href={lessonHref(
+                previousLesson.id,
+                navigation.route?.id,
+                routeQuery,
+              )}
+            >
+              {navigation.route ? "← 本路径上一步" : "← 目录上一节"}{" "}
+              <strong>{previousLesson.title}</strong>
             </a>
           )}
           {nextLesson ? (
-            <a href={lessonHref(nextLesson.id, navigation.route?.id, routeQuery)}>
-              {navigation.route ? "本路径下一步 →" : "目录下一节 →"} <strong>{nextLesson.title}</strong>
+            <a
+              href={lessonHref(nextLesson.id, navigation.route?.id, routeQuery)}
+            >
+              {navigation.route ? "本路径下一步 →" : "目录下一节 →"}{" "}
+              <strong>{nextLesson.title}</strong>
             </a>
           ) : navigation.route ? (
-            <a href={navigation.route.href}>本路径已到终点 · 返回路径检查掌握情况 →</a>
+            <a href={navigation.route.href}>
+              本路径已到终点 · 返回路径检查掌握情况 →
+            </a>
           ) : null}
         </div>
       </article>

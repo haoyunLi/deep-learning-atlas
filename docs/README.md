@@ -10,6 +10,8 @@
 
 ## 设计与审查
 
+- [布局、排版与响应式设计](design/reading-design.md)
+
 - [GitHub 仓库入口与整理记录](audits/2026-11-04-repository-entry-review.md)
 
 - [学习工作台设计](design/learning-studio-spec.md)

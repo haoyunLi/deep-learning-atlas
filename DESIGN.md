@@ -12,13 +12,13 @@ colors:
 typography:
   display:
     fontFamily: '"Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", Georgia, serif'
-    fontSize: "clamp(42px, 3.55vw, 54px)"
+    fontSize: "clamp(40px, 3.6vw, 56px)"
     fontWeight: 700
     lineHeight: 1.3
     letterSpacing: "0.015em"
   lesson-title:
     fontFamily: '"Songti SC", "Noto Serif CJK SC", "Source Han Serif SC", Georgia, serif'
-    fontSize: "clamp(34px, 3.3vw, 52px)"
+    fontSize: "clamp(32px, 2.8vw, 44px)"
     lineHeight: 1.2
     letterSpacing: "0.02em"
   section-title:
@@ -36,7 +36,7 @@ typography:
     fontSize: "13px"
     lineHeight: 1.5
 rounded:
-  button: "3px"
+  button: "8px"
   field: "4px"
   practice-control: "5px"
   table: "6px"
@@ -46,14 +46,14 @@ spacing:
   compact: "8px"
   control: "12px"
   panel: "24px"
-  gutter: "clamp(22px, 3.5vw, 64px)"
+  gutter: "clamp(24px, 4vw, 64px)"
 components:
   button-primary:
     backgroundColor: "{colors.blue}"
     textColor: "{colors.paper}"
     rounded: "{rounded.button}"
-    padding: "0 26px"
-    height: "58px"
+    padding: "0 24px"
+    height: "48px"
   button-primary-hover:
     backgroundColor: "{colors.blue-dark}"
     textColor: "{colors.paper}"
@@ -264,3 +264,7 @@ The player uses 25px question headings (22px on phones), 18px subheads, 17px gui
 ## Biology regulation bridge
 
 Six biology-inference lessons reuse the existing CompleteLessonLab four-stage player, reference comparison, readable quantitative SVG, full-number tables and reduced-motion behavior. A prerequisite paragraph links directly to the corresponding Bio/CS chapter and numerical experiment. The concept-path index and animation directory expose the new sequence without adding a new design system. All numerical examples retain a synthetic label and the distinction between measured signal, inferred mechanism and causal validation.
+
+## Reading layout refinement
+
+The approved [reading design](docs/design/reading-design.md) keeps the established palette and teaching diagrams. `src/editorial.css` owns the shared navigation, bilingual hierarchy, reading widths and responsive refinements. Desktop lesson sidebars use 248px; the duplicate right notes appear only above 1450px. At 760px the outline becomes the existing in-page table of contents.
