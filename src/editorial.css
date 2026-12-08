@@ -268,9 +268,15 @@ output,
   gap: 4px;
 }
 .chapter-list a {
+  display: grid;
+  grid-template-columns: 3ch minmax(0, 1fr);
+  gap: 8px;
   font-size: 13px;
   padding: 8px;
   min-height: 36px;
+}
+.chapter-list-number {
+  font-variant-numeric: tabular-nums;
 }
 .detail-toc button {
   font-size: 13px;

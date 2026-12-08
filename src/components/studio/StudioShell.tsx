@@ -31,7 +31,12 @@ const tools = [
     label: "项目案例",
     english: "Projects",
   },
-  { href: "#/studio/training", route: "/studio/training", label: "一轮训练", english: "Training step" },
+  {
+    href: "#/studio/training",
+    route: "/studio/training",
+    label: "一轮训练",
+    english: "Training step",
+  },
 ];
 
 export function StudioShell({
@@ -58,13 +63,13 @@ export function StudioShell({
         <p className="studio-intro">{intro}</p>
       </div>
       <nav className="studio-tool-nav" aria-label="学习工作台工具">
-        {tools.map((tool, index) => (
+        {tools.map((tool) => (
           <a
             key={tool.route}
             href={tool.href}
             className={route === tool.route ? "active" : ""}
+            aria-current={route === tool.route ? "page" : undefined}
           >
-            <span>{String(index + 1).padStart(2, "0")}</span>
             <strong>{tool.label}</strong>
             <em>{tool.english}</em>
           </a>

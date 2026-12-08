@@ -281,6 +281,42 @@ export default function AnimatedExplainer({ lesson }: { lesson: Lesson }) {
           <p id={`lab-${lesson.id}-hint`}>{lab.parameter.hint}</p>
         </div>
       )}
+      <div
+        className="animated-controls"
+        role="group"
+        aria-label={flow ? "步骤导览控制" : "动效播放控制"}
+      >
+        <button
+          type="button"
+          onClick={() => selectStep(current - 1)}
+          aria-label="上一步"
+        >
+          <AnimationGlyph kind="previous" />
+        </button>
+        {!flow && (
+          <button
+            type="button"
+            className="animated-play"
+            onClick={() => setPlaying((v) => !v)}
+            disabled={reducedMotion}
+            aria-label={playing ? "暂停动效" : "播放动效"}
+            aria-pressed={playing}
+            title={
+              reducedMotion ? "系统已启用减少动画，可手动切换步骤" : undefined
+            }
+          >
+            <AnimationGlyph kind={playing ? "pause" : "play"} />
+            <span>{playing ? "暂停" : "播放"}</span>
+          </button>
+        )}
+        <button
+          type="button"
+          onClick={() => selectStep(current + 1)}
+          aria-label="下一步"
+        >
+          <AnimationGlyph kind="next" />
+        </button>
+      </div>
       <div className="animated-explainer-stage">
         {flow ? (
           <CourseWalkthrough lesson={lesson} step={current} />
@@ -303,49 +339,12 @@ export default function AnimatedExplainer({ lesson }: { lesson: Lesson }) {
           </dl>
         </div>
       )}
-      <div className="animated-explainer-bottom">
-        <div
-          className="animated-step-copy"
-          aria-live={playing ? "off" : "polite"}
-        >
-          <strong>{spec.steps[current].title}</strong>
-          <p>{spec.steps[current].explanation}</p>
-        </div>
-        <div
-          className="animated-controls"
-          aria-label={flow ? "步骤导览控制" : "动效播放控制"}
-        >
-          <button
-            type="button"
-            onClick={() => selectStep(current - 1)}
-            aria-label="上一步"
-          >
-            <AnimationGlyph kind="previous" />
-          </button>
-          {!flow && (
-            <button
-              type="button"
-              className="animated-play"
-              onClick={() => setPlaying((v) => !v)}
-              disabled={reducedMotion}
-              aria-label={playing ? "暂停动效" : "播放动效"}
-              aria-pressed={playing}
-              title={
-                reducedMotion ? "系统已启用减少动画，可手动切换步骤" : undefined
-              }
-            >
-              <AnimationGlyph kind={playing ? "pause" : "play"} />
-              <span>{playing ? "暂停" : "播放"}</span>
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => selectStep(current + 1)}
-            aria-label="下一步"
-          >
-            <AnimationGlyph kind="next" />
-          </button>
-        </div>
+      <div
+        className="animated-step-copy"
+        aria-live={playing ? "off" : "polite"}
+      >
+        <strong>{spec.steps[current].title}</strong>
+        <p>{spec.steps[current].explanation}</p>
       </div>
       <div className="animated-step-jumps" aria-label="跳转动效步骤">
         {spec.steps.map((item, index) => (

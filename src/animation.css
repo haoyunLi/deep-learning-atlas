@@ -68,12 +68,8 @@
   max-height: 390px;
 }
 
-.animated-explainer-bottom {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 18px;
-  padding: 16px 26px 14px;
+.animated-step-copy {
+  padding: 16px 24px;
   border-top: 1px solid #dce6f2;
 }
 
@@ -93,7 +89,9 @@
 .animated-controls {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  padding: 8px 24px;
+  border-bottom: 1px solid #dce6f2;
 }
 
 .animated-controls button {
@@ -104,7 +102,7 @@
   min-height: 36px;
   padding: 5px 9px;
   border: 1px solid #bdcfe6;
-  border-radius: 3px;
+  border-radius: 8px;
   background: #fff;
   color: #21569f;
   font-size: 15px;
@@ -284,13 +282,17 @@
     padding: 8px;
   }
 
-  .animated-explainer-bottom {
-    grid-template-columns: 1fr;
-    padding: 15px 17px 12px;
+  .animated-step-copy {
+    padding: 16px;
   }
 
   .animated-controls {
-    justify-content: space-between;
+    padding-inline: 16px;
+  }
+
+  .animated-controls button {
+    min-width: 44px;
+    min-height: 44px;
   }
 
   .animated-step-jumps {

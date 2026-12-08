@@ -66,42 +66,34 @@
   border-top: 1px solid var(--ink);
   border-bottom: 1px solid var(--line);
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
-  margin-bottom: 54px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  margin-bottom: 48px;
 }
 .studio-tool-nav a {
   display: grid;
-  grid-template-columns: auto 1fr;
-  grid-template-rows: auto auto;
-  column-gap: 13px;
-  padding: 17px 16px 15px;
-  border-right: 1px solid var(--line);
+  align-content: center;
+  gap: 4px;
+  min-height: 64px;
+  padding: 12px 16px;
   min-width: 0;
 }
-.studio-tool-nav a:last-child {
-  border-right: 0;
+.studio-tool-nav a + a {
+  border-inline-start: 1px solid var(--line);
 }
 .studio-tool-nav a.active {
   background: var(--blue-pale);
   box-shadow: inset 0 -3px var(--blue);
 }
-.studio-tool-nav a > span {
-  grid-row: 1 / 3;
-  color: #8090a8;
-  font:
-    700 11px/1.4 ui-monospace,
-    SFMono-Regular,
-    Menlo,
-    monospace;
+.studio-tool-nav a:focus-visible {
+  outline-offset: -4px;
 }
 .studio-tool-nav strong {
   font-size: 14px;
 }
 .studio-tool-nav em {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
   font-style: normal;
-  margin-top: 3px;
 }
 .studio-section-title {
   min-height: 48px;
@@ -1519,8 +1511,13 @@
     padding-top: 38px;
   }
   .studio-tool-nav {
-    grid-template-columns: repeat(5, minmax(125px, 1fr));
-    overflow-x: auto;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .studio-tool-nav a:nth-child(3n + 1) {
+    border-inline-start: 0;
+  }
+  .studio-tool-nav a:nth-child(n + 4) {
+    border-top: 1px solid var(--line);
   }
   .studio-dashboard {
     grid-template-columns: 1fr;
@@ -1590,6 +1587,19 @@
   }
   .studio-intro {
     font-size: 14px;
+  }
+  .studio-tool-nav {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    margin-bottom: 32px;
+  }
+  .studio-tool-nav a:nth-child(odd) {
+    border-inline-start: 0;
+  }
+  .studio-tool-nav a:nth-child(even) {
+    border-inline-start: 1px solid var(--line);
+  }
+  .studio-tool-nav a:nth-child(n + 3) {
+    border-top: 1px solid var(--line);
   }
   .mastery-table {
     overflow-x: auto;

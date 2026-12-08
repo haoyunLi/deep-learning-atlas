@@ -704,6 +704,17 @@ function Detail({
           ← 返回算法图谱
         </a>
         <div className="aside-rule" />
+        <strong className="aside-title" id="lesson-toc-title">
+          本节内容
+        </strong>
+        <nav className="detail-toc" aria-labelledby="lesson-toc-title">
+          {sections.map(([section, label]) => (
+            <button key={section} type="button" onClick={() => jump(section)}>
+              {label}
+            </button>
+          ))}
+        </nav>
+        <div className="aside-rule" />
         <div className="chapter-label">
           {categories.find((item) => item.id === lesson.category)?.label ??
             lesson.category}{" "}
@@ -720,30 +731,17 @@ function Detail({
             .map((item) => (
               <a
                 className={item.id === lesson.id ? "current" : ""}
+                aria-current={item.id === lesson.id ? "page" : undefined}
                 key={item.id}
                 href={`#/lesson/${item.id}`}
               >
-                {String(lessons.indexOf(item) + 1).padStart(2, "0")}　
-                {item.title}
+                <span className="chapter-list-number">
+                  {String(lessons.indexOf(item) + 1).padStart(2, "0")}
+                </span>
+                <span>{item.title}</span>
               </a>
             ))}
         </div>
-        <div className="aside-rule" />
-        <strong className="aside-title">本节内容</strong>
-        <nav className="detail-toc">
-          {sections.map(([section, label]) => (
-            <button
-              key={section}
-              onClick={() =>
-                document
-                  .getElementById(section)
-                  ?.scrollIntoView({ behavior: scrollBehavior() })
-              }
-            >
-              {label}
-            </button>
-          ))}
-        </nav>
       </aside>
       <article className="detail-main">
         <div className="detail-topline">
