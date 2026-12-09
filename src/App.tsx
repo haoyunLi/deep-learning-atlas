@@ -906,6 +906,7 @@ function Detail({
             lessonId={lesson.id}
             lessonQuery={routeQuery}
             resumeExperiment={resumeExperiment}
+            searchHref={fromAtlas ? atlasHref : undefined}
           />
           <BreadthLessonFigure lessonId={lesson.id} />
         </Suspense>

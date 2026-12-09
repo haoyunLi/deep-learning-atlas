@@ -520,6 +520,9 @@ for (const [kind, heading] of Object.entries(expectedHeadings)) {
     html.includes(heading),
     `${kind}: the requested experiment renders`,
   );
+  assert.match(html, /切换实验/);
+  assert.match(html, /回到图 ↓/);
+  assert.match(html, /回到参数 ↑/);
   assert.ok(
     !/NaN|Infinity|undefined/.test(html),
     `${kind}: visible calculations stay finite and defined`,

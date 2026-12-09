@@ -1,8 +1,12 @@
 import {
+  createContext,
+  useContext,
   useEffect,
   useLayoutEffect,
+  useRef,
   useState,
   useId,
+  type UIEvent,
   type ReactNode,
 } from "react";
 import type { Lesson } from "../data/lessons";
@@ -16,29 +20,7 @@ import {
 } from "./bioAlgorithmMath";
 import "./bio-algorithms.css";
 
-function ExperimentControls({
-  children,
-  returnLink,
-}: {
-  children: ReactNode;
-  returnLink?: ReactNode;
-}) {
-  return (
-    <div
-      className="bio-controls"
-      id="experiment-parameters"
-      tabIndex={-1}
-      role="group"
-      aria-label="实验参数"
-    >
-      {returnLink}
-      {children}
-    </div>
-  );
-}
-
-export type BioLabKind =
-  "em" | "planning" | "gae" | "gcn" | "gat" | "contrastive";
+type BioLabKind = "em" | "planning" | "gae" | "gcn" | "gat" | "contrastive";
 const names: Record<BioLabKind, string> = {
   em: "Count mixture EM",
   planning: "Assignment → RL?",
@@ -47,6 +29,177 @@ const names: Record<BioLabKind, string> = {
   gat: "GAT & Neighbors",
   contrastive: "Contrastive pairs",
 };
+const ExperimentContext = createContext({
+  kind: "em" as BioLabKind,
+  switchExperiment: (_kind: string) => {},
+});
+const storageKey = (kind: BioLabKind, field: string) =>
+  `atlas.bio-experiment.v1.${kind}.${field}`;
+const experimentSettings = new Map<string, string | number | boolean>();
+
+function readSetting<T extends string | number | boolean>(
+  key: string,
+  fallback: T,
+): T {
+  if (experimentSettings.has(key)) return experimentSettings.get(key) as T;
+  try {
+    const raw = window.sessionStorage.getItem(key);
+    if (raw !== null) {
+      const stored: unknown = JSON.parse(raw);
+      if (
+        typeof stored === typeof fallback &&
+        (typeof stored !== "number" || Number.isFinite(stored))
+      ) {
+        return stored as T;
+      }
+    }
+  } catch {
+    // The experiment is still usable when session storage is unavailable.
+  }
+  return fallback;
+}
+
+function saveSetting(key: string, value: string | number | boolean) {
+  experimentSettings.set(key, value);
+  try {
+    window.sessionStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Keep the current in-memory result when storage is unavailable.
+  }
+}
+
+function useExperimentSetting<T extends string | number | boolean>(
+  field: string,
+  fallback: T,
+) {
+  const { kind } = useContext(ExperimentContext);
+  const key = storageKey(kind, field);
+  const [value, setValue] = useState(() => readSetting<T>(key, fallback));
+  useEffect(() => saveSetting(key, value), [key, value]);
+  return [value, setValue] as const;
+}
+
+function jumpTo(target: HTMLElement | null) {
+  target?.focus({ preventScroll: true });
+  target?.scrollIntoView({ behavior: "instant", block: "start" });
+}
+
+function openExperimentChart(kind: BioLabKind) {
+  const charts = document.getElementById("experiment-figures");
+  const index = readSetting(storageKey(kind, "last-chart"), -1);
+  const plot = charts?.querySelectorAll<HTMLElement>(".bio-plot")[index];
+  jumpTo(plot?.getClientRects().length ? plot : (charts ?? null));
+}
+
+function ExperimentCharts({
+  children,
+  expanded = true,
+}: {
+  children: ReactNode;
+  expanded?: boolean;
+}) {
+  const { kind } = useContext(ExperimentContext);
+  const root = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const plots = root.current?.querySelectorAll<HTMLElement>(".bio-plot");
+    plots?.forEach((plot, index) => {
+      if (plot.getClientRects().length) {
+        plot.scrollLeft = readSetting(storageKey(kind, `plot-${index}`), 0);
+      }
+    });
+  }, [kind, expanded]);
+  function rememberScroll(event: UIEvent<HTMLElement>) {
+    const target = event.target;
+    if (!(target instanceof HTMLElement) || !target.matches(".bio-plot"))
+      return;
+    if (
+      !target.getClientRects().length ||
+      target.scrollWidth <= target.clientWidth
+    )
+      return;
+    const index = Array.from(
+      event.currentTarget.querySelectorAll(".bio-plot"),
+    ).indexOf(target);
+    const key = storageKey(kind, `plot-${index}`);
+    if (readSetting(key, 0) === target.scrollLeft) return;
+    saveSetting(key, target.scrollLeft);
+    saveSetting(storageKey(kind, "last-chart"), index);
+  }
+  return (
+    <section
+      id="experiment-figures"
+      className="bio-experiment-figures"
+      aria-label="实验图表"
+      tabIndex={-1}
+      ref={root}
+      onScrollCapture={rememberScroll}
+    >
+      <div className="bio-chart-tools">
+        <button
+          type="button"
+          onClick={() =>
+            jumpTo(document.getElementById("experiment-parameters"))
+          }
+        >
+          回到参数 ↑
+        </button>
+      </div>
+      {children}
+      <div className="bio-chart-tools">
+        <button
+          type="button"
+          onClick={() =>
+            jumpTo(document.getElementById("experiment-parameters"))
+          }
+        >
+          回到参数 ↑
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function ExperimentControls({
+  children,
+  returnLink,
+}: {
+  children: ReactNode;
+  returnLink?: ReactNode;
+}) {
+  const { kind, switchExperiment } = useContext(ExperimentContext);
+  return (
+    <div
+      className="bio-controls"
+      id="experiment-parameters"
+      tabIndex={-1}
+      role="group"
+      aria-label="实验参数"
+    >
+      <div className="bio-parameter-tools">
+        <label>
+          切换实验
+          <select
+            value={kind}
+            onChange={(event) => switchExperiment(event.target.value)}
+          >
+            {Object.entries(names).map(([id, name]) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="button" onClick={() => openExperimentChart(kind)}>
+          回到图 ↓
+        </button>
+      </div>
+      {returnLink}
+      {children}
+    </div>
+  );
+}
+
+export type { BioLabKind };
 const blue = "#245fbd",
   teal = "#167b73",
   orange = "#a75224";
@@ -263,9 +416,10 @@ function Curve({
   );
 }
 function useSequence(max: number, startLabel = "回到起点") {
-  const [step, setStep] = useState(0),
+  const [savedStep, setStep] = useExperimentSetting<number>("step", 0),
     [playing, setPlaying] = useState(false),
     [reduced, setReduced] = useState(false);
+  const step = Math.min(max, Math.max(0, Math.trunc(savedStep)));
   useEffect(() => {
     const q = window.matchMedia("(prefers-reduced-motion: reduce)");
     const sync = () => {
@@ -283,14 +437,14 @@ function useSequence(max: number, startLabel = "回到起点") {
     };
     document.addEventListener("visibilitychange", pause);
     const timer = window.setInterval(
-      () => setStep((s) => Math.min(max, s + 1)),
+      () => setStep((s) => Math.min(max, Math.max(0, Math.trunc(s)) + 1)),
       1700,
     );
     return () => {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", pause);
     };
-  }, [playing, max]);
+  }, [playing, max, setStep]);
   useEffect(() => {
     if (step >= max) setPlaying(false);
   }, [step, max]);
@@ -335,8 +489,8 @@ function Question({
   answer: number;
   explanation: string;
 }) {
-  const [choice, setChoice] = useState(-1),
-    [checked, setChecked] = useState(false);
+  const [choice, setChoice] = useExperimentSetting<number>("choice", -1),
+    [checked, setChecked] = useExperimentSetting<boolean>("checked", false);
   const group = useId();
   return (
     <fieldset className="bio-question">
@@ -405,9 +559,12 @@ const emDefaults = { gene3: 5, model: "full" };
 const emMaxGeneCount = 20;
 
 function EMExperiment({ returnLink }: { returnLink?: ReactNode }) {
-  const [ambient, setAmbient] = useState(emDefaults.gene3),
-    [model, setModel] = useState(emDefaults.model);
-  const [fullFigures, setFullFigures] = useState(false);
+  const [ambient, setAmbient] = useExperimentSetting("gene3", emDefaults.gene3),
+    [model, setModel] = useExperimentSetting("model", emDefaults.model);
+  const [fullFigures, setFullFigures] = useExperimentSetting<boolean>(
+    "full-figures",
+    false,
+  );
   const figuresId = useId();
   const seq = useSequence(15, "回到第 0 步");
   const r = countMixtureEM(ambient, model !== "missing", model === "zero", 15),
@@ -492,137 +649,144 @@ function EMExperiment({ returnLink }: { returnLink?: ReactNode }) {
       <p className="bio-equation">
         E: r[g,k] = π[k] θ[k,g] / Σⱼπ[j]θ[j,g]　 M: π′[k] = Σg y[g]r[g,k] / N
       </p>
-      <div className="bio-em-overview">
-        <figure>
-          <figcaption>
-            E-step · Molecule allocation{" "}
-            <small>统一刻度 0–{emMaxGeneCount}</small>
-          </figcaption>
-          <div className="bio-em-bars">
-            {r.counts.map((count, g) => (
-              <div
-                key={g}
-                className="bio-em-bar"
-                role="img"
-                aria-label={`Gene ${g + 1}, count ${count}. ${labels.map((label, k) => `${label}: ${f(s.allocated[g][k], 2)}`).join(", ")}`}
-              >
-                <span>Gene {g + 1}</span>
-                <div>
-                  {s.allocated[g].map((value, k) => (
-                    <span
-                      key={k}
-                      style={{
-                        width: `${(value / emMaxGeneCount) * 100}%`,
-                        backgroundColor: colors[k],
-                      }}
-                    />
-                  ))}
+      <ExperimentCharts expanded={fullFigures}>
+        <div className="bio-em-overview">
+          <figure>
+            <figcaption>
+              E-step · Molecule allocation{" "}
+              <small>统一刻度 0–{emMaxGeneCount}</small>
+            </figcaption>
+            <div className="bio-em-bars">
+              {r.counts.map((count, g) => (
+                <div
+                  key={g}
+                  className="bio-em-bar"
+                  role="img"
+                  aria-label={`Gene ${g + 1}, count ${count}. ${labels.map((label, k) => `${label}: ${f(s.allocated[g][k], 2)}`).join(", ")}`}
+                >
+                  <span>Gene {g + 1}</span>
+                  <div>
+                    {s.allocated[g].map((value, k) => (
+                      <span
+                        key={k}
+                        style={{
+                          width: `${(value / emMaxGeneCount) * 100}%`,
+                          backgroundColor: colors[k],
+                        }}
+                      />
+                    ))}
+                  </div>
+                  <span>{count}</span>
                 </div>
-                <span>{count}</span>
-              </div>
-            ))}
-          </div>
-          <ul className="bio-em-legend">
-            {labels.map((label, k) => (
-              <li key={label}>
-                <span
-                  aria-hidden="true"
-                  style={{ backgroundColor: colors[k] }}
-                />
-                {label} · π {f(s.weights[k])}
-              </li>
-            ))}
-          </ul>
-        </figure>
-        <figure>
-          <figcaption>Log likelihood · Iteration {seq.step}</figcaption>
-          <div className="bio-em-curve-values">
-            <span>起点 {f(logValues[0])}</span>
-            <strong>当前 {f(s.logLikelihood)}</strong>
-          </div>
-          <svg
-            viewBox="0 0 240 76"
-            role="img"
-            aria-label={`Log likelihood through iteration 15. Current step ${seq.step}: ${f(s.logLikelihood)}`}
-          >
-            <path d="M4 68H236" stroke="#d6dfe9" />
-            <polyline
-              points={logValues
-                .map((value, i) => `${curveX(i)},${curveY(value)}`)
-                .join(" ")}
-              fill="none"
-              stroke={blue}
-              strokeWidth="2"
-            />
-            <circle
-              cx={curveX(seq.step)}
-              cy={curveY(s.logLikelihood)}
-              r="4"
-              fill={orange}
-            />
-          </svg>
-          <div className="bio-em-curve-values">
-            <span>第 0 步</span>
-            <span>第 15 步</span>
-          </div>
-        </figure>
-        <button
-          type="button"
-          className="bio-em-full-toggle"
-          aria-expanded={fullFigures}
-          aria-controls={figuresId}
-          onClick={() => setFullFigures(!fullFigures)}
-        >
-          {fullFigures ? "收起完整图" : "展开完整图"}
-        </button>
-      </div>
-      <div
-        className="bio-figure-pair bio-em-full"
-        id={figuresId}
-        data-open={fullFigures}
-      >
-        <Plot
-          label={`E-step expected molecule allocations at iteration ${seq.step}`}
-          height={255}
-        >
-          <text x={20} y={27} className="bio-svg-title">
-            E-step：expected allocated molecules
-          </text>
-          {r.counts.map((n, g) => (
-            <g key={g}>
-              <text x={20} y={80 + g * 52}>
-                Gene {g + 1} · y={n}
-              </text>
-              {s.allocated[g].map((v, k) => (
-                <rect
-                  key={k}
-                  x={
-                    180 +
-                    s.allocated[g].slice(0, k).reduce((a, b) => a + b, 0) * 18
-                  }
-                  y={60 + g * 52}
-                  width={v * 18}
-                  height={28}
-                  fill={colors[k]}
-                />
               ))}
-              <text x={190 + n * 18} y={80 + g * 52}>
-                {n}
-              </text>
-            </g>
-          ))}
-          {labels.map((l, i) => (
-            <text key={l} x={20 + i * 205} y={235} style={{ fill: colors[i] }}>
-              ■ {l}: π={f(s.weights[i])}
+            </div>
+            <ul className="bio-em-legend">
+              {labels.map((label, k) => (
+                <li key={label}>
+                  <span
+                    aria-hidden="true"
+                    style={{ backgroundColor: colors[k] }}
+                  />
+                  {label} · π {f(s.weights[k])}
+                </li>
+              ))}
+            </ul>
+          </figure>
+          <figure>
+            <figcaption>Log likelihood · Iteration {seq.step}</figcaption>
+            <div className="bio-em-curve-values">
+              <span>起点 {f(logValues[0])}</span>
+              <strong>当前 {f(s.logLikelihood)}</strong>
+            </div>
+            <svg
+              viewBox="0 0 240 76"
+              role="img"
+              aria-label={`Log likelihood through iteration 15. Current step ${seq.step}: ${f(s.logLikelihood)}`}
+            >
+              <path d="M4 68H236" stroke="#d6dfe9" />
+              <polyline
+                points={logValues
+                  .map((value, i) => `${curveX(i)},${curveY(value)}`)
+                  .join(" ")}
+                fill="none"
+                stroke={blue}
+                strokeWidth="2"
+              />
+              <circle
+                cx={curveX(seq.step)}
+                cy={curveY(s.logLikelihood)}
+                r="4"
+                fill={orange}
+              />
+            </svg>
+            <div className="bio-em-curve-values">
+              <span>第 0 步</span>
+              <span>第 15 步</span>
+            </div>
+          </figure>
+          <button
+            type="button"
+            className="bio-em-full-toggle"
+            aria-expanded={fullFigures}
+            aria-controls={figuresId}
+            onClick={() => setFullFigures(!fullFigures)}
+          >
+            {fullFigures ? "收起完整图" : "展开完整图"}
+          </button>
+        </div>
+        <div
+          className="bio-figure-pair bio-em-full"
+          id={figuresId}
+          data-open={fullFigures}
+        >
+          <Plot
+            label={`E-step expected molecule allocations at iteration ${seq.step}`}
+            height={255}
+          >
+            <text x={20} y={27} className="bio-svg-title">
+              E-step：expected allocated molecules
             </text>
-          ))}
-        </Plot>
-        <Curve
-          label="Observed log-likelihood (constant omitted)"
-          values={logValues}
-          step={seq.step}
-        />
-      </div>
+            {r.counts.map((n, g) => (
+              <g key={g}>
+                <text x={20} y={80 + g * 52}>
+                  Gene {g + 1} · y={n}
+                </text>
+                {s.allocated[g].map((v, k) => (
+                  <rect
+                    key={k}
+                    x={
+                      180 +
+                      s.allocated[g].slice(0, k).reduce((a, b) => a + b, 0) * 18
+                    }
+                    y={60 + g * 52}
+                    width={v * 18}
+                    height={28}
+                    fill={colors[k]}
+                  />
+                ))}
+                <text x={190 + n * 18} y={80 + g * 52}>
+                  {n}
+                </text>
+              </g>
+            ))}
+            {labels.map((l, i) => (
+              <text
+                key={l}
+                x={20 + i * 205}
+                y={235}
+                style={{ fill: colors[i] }}
+              >
+                ■ {l}: π={f(s.weights[i])}
+              </text>
+            ))}
+          </Plot>
+          <Curve
+            label="Observed log-likelihood (constant omitted)"
+            values={logValues}
+            step={seq.step}
+          />
+        </div>
+      </ExperimentCharts>
       {returnLink && (
         <div className="bio-course-return-bottom">{returnLink}</div>
       )}
@@ -685,9 +849,9 @@ function EMExperiment({ returnLink }: { returnLink?: ReactNode }) {
   );
 }
 function PlanningExperiment({ returnLink }: { returnLink?: ReactNode }) {
-  const [gamma, setGamma] = useState(1),
-    [penalty, setPenalty] = useState(1),
-    [reference, setReference] = useState("BA");
+  const [gamma, setGamma] = useExperimentSetting<number>("gamma", 1),
+    [penalty, setPenalty] = useExperimentSetting<number>("penalty", 1),
+    [reference, setReference] = useExperimentSetting<string>("reference", "BA");
   const r = assignmentPlanning(gamma, penalty, reference);
   return (
     <>
@@ -738,54 +902,57 @@ function PlanningExperiment({ returnLink }: { returnLink?: ReactNode }) {
       <p className="bio-equation">
         G = score(bin 1) + γ [score(bin 2) − penalty × collision]
       </p>
-      <div className="bio-figure-pair">
-        <Plot
-          label={`Four assignment trajectories; optimal ${r.optimal.id}`}
-          height={300}
-        >
-          <text x={20} y={25} className="bio-svg-title">
-            穷举 state → action → terminal return
-          </text>
-          <text x={25} y={163}>
-            Start
-          </text>
-          {[0, 1].map((i) => (
-            <g key={i}>
-              <line
-                x1={75}
-                y1={157}
-                x2={230}
-                y2={95 + i * 120}
-                stroke="#93a9c4"
-              />
-              <text x={160} y={75 + i * 120}>
-                bin 1 → {i === 0 ? "A" : "B"}
-              </text>
-              {r.paths.slice(i * 2, i * 2 + 2).map((p, j) => (
-                <g key={p.id}>
-                  <line
-                    x1={230}
-                    y1={95 + i * 120}
-                    x2={405}
-                    y2={65 + i * 120 + j * 58}
-                    stroke={p.id === r.optimal.id ? blue : "#93a9c4"}
-                    strokeWidth={p.id === r.optimal.id ? 4 : 1}
-                  />
-                  <text x={415} y={70 + i * 120 + j * 58}>
-                    {p.id} · G={f(p.value, 2)} {p.collision ? "collision" : ""}
-                  </text>
-                </g>
-              ))}
-            </g>
-          ))}
-        </Plot>
-        <Bars
-          label="Return：同一目标下逐方案比较"
-          labels={r.paths.map((p) => p.id)}
-          values={r.paths.map((p) => p.value)}
-          signed
-        />
-      </div>
+      <ExperimentCharts>
+        <div className="bio-figure-pair">
+          <Plot
+            label={`Four assignment trajectories; optimal ${r.optimal.id}`}
+            height={300}
+          >
+            <text x={20} y={25} className="bio-svg-title">
+              穷举 state → action → terminal return
+            </text>
+            <text x={25} y={163}>
+              Start
+            </text>
+            {[0, 1].map((i) => (
+              <g key={i}>
+                <line
+                  x1={75}
+                  y1={157}
+                  x2={230}
+                  y2={95 + i * 120}
+                  stroke="#93a9c4"
+                />
+                <text x={160} y={75 + i * 120}>
+                  bin 1 → {i === 0 ? "A" : "B"}
+                </text>
+                {r.paths.slice(i * 2, i * 2 + 2).map((p, j) => (
+                  <g key={p.id}>
+                    <line
+                      x1={230}
+                      y1={95 + i * 120}
+                      x2={405}
+                      y2={65 + i * 120 + j * 58}
+                      stroke={p.id === r.optimal.id ? blue : "#93a9c4"}
+                      strokeWidth={p.id === r.optimal.id ? 4 : 1}
+                    />
+                    <text x={415} y={70 + i * 120 + j * 58}>
+                      {p.id} · G={f(p.value, 2)}{" "}
+                      {p.collision ? "collision" : ""}
+                    </text>
+                  </g>
+                ))}
+              </g>
+            ))}
+          </Plot>
+          <Bars
+            label="Return：同一目标下逐方案比较"
+            labels={r.paths.map((p) => p.id)}
+            values={r.paths.map((p) => p.value)}
+            signed
+          />
+        </div>
+      </ExperimentCharts>
       <Readout
         values={[
           ["Exact optimum", `${r.optimal.id} · ${f(r.optimal.value)}`],
@@ -839,9 +1006,9 @@ function PlanningExperiment({ returnLink }: { returnLink?: ReactNode }) {
   );
 }
 function GAEExperiment({ returnLink }: { returnLink?: ReactNode }) {
-  const [gamma, setGamma] = useState(0.99),
-    [lambda, setLambda] = useState(0.95),
-    [ending, setEnding] = useState("terminal");
+  const [gamma, setGamma] = useExperimentSetting<number>("gamma", 0.99),
+    [lambda, setLambda] = useExperimentSetting<number>("lambda", 0.95),
+    [ending, setEnding] = useExperimentSetting<string>("ending", "terminal");
   const seq = useSequence(3);
   const r = gaeExperiment(gamma, lambda, ending === "truncated");
   return (
@@ -894,51 +1061,54 @@ function GAEExperiment({ returnLink }: { returnLink?: ReactNode }) {
         δₜ=rₜ+γV(sₜ₊₁)−V(sₜ)；Aₜ=δₜ+γλAₜ₊₁；targetₜ=Aₜ+V(sₜ)
       </p>
       {seq.controls}
-      <div className="bio-figure-pair">
-        <Bars
-          label="TD residual δ：先减去当前 V"
-          labels={["t=0", "t=1", "t=2"]}
-          values={r.deltas}
-          signed
-        />
-        <Plot
-          label={`Backward GAE calculation, ${seq.step} steps revealed`}
-          height={240}
-        >
-          <text x={20} y={28} className="bio-svg-title">
-            Backward trace：t=2 → t=1 → t=0
-          </text>
-          {[2, 1, 0].map((t, i) => (
-            <g key={t}>
-              <rect
-                x={20 + i * 215}
-                y={65}
-                width={190}
-                height={105}
-                fill={seq.step > i ? "#ecf3ff" : "#f1f3f6"}
-                stroke="#b9c9dc"
-              />
-              <text x={35 + i * 215} y={90}>
-                t={t} · δ={f(r.deltas[t])}
-              </text>
-              <text x={35 + i * 215} y={123}>
-                A = {seq.step > i ? f(r.advantages[t]) : "点击下一步"}
-              </text>
-              <text x={35 + i * 215} y={150}>
-                target = {seq.step > i ? f(r.targets[t]) : "—"}
-              </text>
-              {i < 2 && (
-                <text x={212 + i * 215} y={121}>
-                  →
+      <ExperimentCharts>
+        <div className="bio-figure-pair">
+          <Bars
+            label="TD residual δ：先减去当前 V"
+            labels={["t=0", "t=1", "t=2"]}
+            values={r.deltas}
+            signed
+          />
+          <Plot
+            label={`Backward GAE calculation, ${seq.step} steps revealed`}
+            height={240}
+          >
+            <text x={20} y={28} className="bio-svg-title">
+              Backward trace：t=2 → t=1 → t=0
+            </text>
+            {[2, 1, 0].map((t, i) => (
+              <g key={t}>
+                <rect
+                  x={20 + i * 215}
+                  y={65}
+                  width={190}
+                  height={105}
+                  fill={seq.step > i ? "#ecf3ff" : "#f1f3f6"}
+                  stroke="#b9c9dc"
+                />
+                <text x={35 + i * 215} y={90}>
+                  t={t} · δ={f(r.deltas[t])}
                 </text>
-              )}
-            </g>
-          ))}
-          <text x={20} y={211}>
-            Trace 在 rollout 边界停止；truncation 仍保留 next-state bootstrap。
-          </text>
-        </Plot>
-      </div>
+                <text x={35 + i * 215} y={123}>
+                  A = {seq.step > i ? f(r.advantages[t]) : "点击下一步"}
+                </text>
+                <text x={35 + i * 215} y={150}>
+                  target = {seq.step > i ? f(r.targets[t]) : "—"}
+                </text>
+                {i < 2 && (
+                  <text x={212 + i * 215} y={121}>
+                    →
+                  </text>
+                )}
+              </g>
+            ))}
+            <text x={20} y={211}>
+              Trace 在 rollout 边界停止；truncation 仍保留 next-state
+              bootstrap。
+            </text>
+          </Plot>
+        </div>
+      </ExperimentCharts>
       <Readout
         values={[
           ["Last next-state V", f(r.bootstrap)],
@@ -991,8 +1161,8 @@ function GAEExperiment({ returnLink }: { returnLink?: ReactNode }) {
   );
 }
 function GCNExperiment({ returnLink }: { returnLink?: ReactNode }) {
-  const [bridge, setBridge] = useState(1),
-    [loops, setLoops] = useState(1);
+  const [bridge, setBridge] = useExperimentSetting<number>("bridge", 1),
+    [loops, setLoops] = useExperimentSetting<number>("loops", 1);
   const seq = useSequence(8);
   const r = gcnExperiment(bridge, loops, 8),
     h = r.history[seq.step];
@@ -1034,72 +1204,74 @@ function GCNExperiment({ returnLink }: { returnLink?: ReactNode }) {
         Â=A+sI；Dᵢᵢ=ΣⱼÂᵢⱼ；S=D⁻¹ᐟ²ÂD⁻¹ᐟ²；h(l+1)=S h(l)
       </p>
       {seq.controls}
-      <div className="bio-figure-pair">
-        <Plot
-          label={`GCN graph at layer ${seq.step}; values ${h.map((x) => f(x)).join(", ")}`}
-          height={270}
-        >
-          <text x={20} y={28} className="bio-svg-title">
-            Node features · Layer {seq.step}
-          </text>
-          <line
-            x1={330}
-            y1={55}
-            x2={330}
-            y2={225}
-            stroke={orange}
-            strokeDasharray="5 5"
-          />
-          {[0, 1, 2, 3, 4].map((i) => (
+      <ExperimentCharts>
+        <div className="bio-figure-pair">
+          <Plot
+            label={`GCN graph at layer ${seq.step}; values ${h.map((x) => f(x)).join(", ")}`}
+            height={270}
+          >
+            <text x={20} y={28} className="bio-svg-title">
+              Node features · Layer {seq.step}
+            </text>
             <line
-              key={i}
-              x1={65 + i * 105}
-              y1={130}
-              x2={170 + i * 105}
-              y2={130}
-              stroke={i === 2 ? orange : blue}
-              strokeWidth={i === 2 ? bridge * 7 : 3}
-              opacity={i === 2 && bridge === 0 ? 0 : 1}
+              x1={330}
+              y1={55}
+              x2={330}
+              y2={225}
+              stroke={orange}
+              strokeDasharray="5 5"
             />
-          ))}
-          {h.map((v, i) => (
-            <g key={i}>
-              <circle
-                cx={65 + i * 105}
-                cy={130}
-                r={30}
-                fill="#fff"
-                stroke={blue}
-                strokeWidth={2}
+            {[0, 1, 2, 3, 4].map((i) => (
+              <line
+                key={i}
+                x1={65 + i * 105}
+                y1={130}
+                x2={170 + i * 105}
+                y2={130}
+                stroke={i === 2 ? orange : blue}
+                strokeWidth={i === 2 ? bridge * 7 : 3}
+                opacity={i === 2 && bridge === 0 ? 0 : 1}
               />
-              <circle
-                cx={65 + i * 105}
-                cy={130}
-                r={26}
-                fill={blue}
-                opacity={Math.min(0.75, v * 0.6)}
-              />
-              <text x={65 + i * 105} y={81} textAnchor="middle">
-                Node {i}
-              </text>
-              <text x={65 + i * 105} y={135} textAnchor="middle">
-                {f(v, 2)}
-              </text>
-              <text x={65 + i * 105} y={191} textAnchor="middle">
-                d={f(r.degrees[i], 1)}
-              </text>
-            </g>
-          ))}
-          <text x={20} y={244}>
-            Blue: feature h · dashed orange: biological boundary assumption
-          </text>
-        </Plot>
-        <Curve
-          label="Mean feature gap：left − right"
-          values={r.gaps}
-          step={seq.step}
-        />
-      </div>
+            ))}
+            {h.map((v, i) => (
+              <g key={i}>
+                <circle
+                  cx={65 + i * 105}
+                  cy={130}
+                  r={30}
+                  fill="#fff"
+                  stroke={blue}
+                  strokeWidth={2}
+                />
+                <circle
+                  cx={65 + i * 105}
+                  cy={130}
+                  r={26}
+                  fill={blue}
+                  opacity={Math.min(0.75, v * 0.6)}
+                />
+                <text x={65 + i * 105} y={81} textAnchor="middle">
+                  Node {i}
+                </text>
+                <text x={65 + i * 105} y={135} textAnchor="middle">
+                  {f(v, 2)}
+                </text>
+                <text x={65 + i * 105} y={191} textAnchor="middle">
+                  d={f(r.degrees[i], 1)}
+                </text>
+              </g>
+            ))}
+            <text x={20} y={244}>
+              Blue: feature h · dashed orange: biological boundary assumption
+            </text>
+          </Plot>
+          <Curve
+            label="Mean feature gap：left − right"
+            values={r.gaps}
+            step={seq.step}
+          />
+        </div>
+      </ExperimentCharts>
       <Readout
         values={[
           ["Layer", `${seq.step}`],
@@ -1161,9 +1333,15 @@ function GCNExperiment({ returnLink }: { returnLink?: ReactNode }) {
   );
 }
 function GATExperiment({ returnLink }: { returnLink?: ReactNode }) {
-  const [temperature, setTemperature] = useState(1),
-    [neighbors, setNeighbors] = useState(1);
-  const [fullFigures, setFullFigures] = useState(false);
+  const [temperature, setTemperature] = useExperimentSetting<number>(
+      "temperature",
+      1,
+    ),
+    [neighbors, setNeighbors] = useExperimentSetting<number>("neighbors", 1);
+  const [fullFigures, setFullFigures] = useExperimentSetting<boolean>(
+    "full-figures",
+    false,
+  );
   const figuresId = useId();
   const r = gatExperiment(temperature, neighbors);
   return (
@@ -1205,68 +1383,70 @@ function GATExperiment({ returnLink }: { returnLink?: ReactNode }) {
       <p className="bio-equation">
         αᵢⱼ = softmaxⱼ(eᵢⱼ/τ)；messageᵢⱼ=αᵢⱼvⱼ；outputᵢ=Σⱼmessageᵢⱼ
       </p>
-      <div className="bio-gat-overview">
-        <figure>
-          <figcaption>
-            Neighbor weights and messages
-            <small>
-              τ = {f(temperature, 2)} · {neighbors} Boundary neighbors
-            </small>
-          </figcaption>
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Neighbor</th>
-                <th scope="col">Attention α</th>
-                <th scope="col">Message αv</th>
-              </tr>
-            </thead>
-            <tbody>
-              {r.labels.map((label, i) => (
-                <tr key={label}>
-                  <th scope="row">{label}</th>
-                  {[r.weights[i], r.messages[i]].map((value, column) => (
-                    <td key={column}>
-                      <span>{f(value)}</span>
-                      <div className="bio-gat-bar" aria-hidden="true">
-                        <span style={{ width: `${value * 100}%` }} />
-                      </div>
-                    </td>
-                  ))}
+      <ExperimentCharts expanded={fullFigures}>
+        <div className="bio-gat-overview">
+          <figure>
+            <figcaption>
+              Neighbor weights and messages
+              <small>
+                τ = {f(temperature, 2)} · {neighbors} Boundary neighbors
+              </small>
+            </figcaption>
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Neighbor</th>
+                  <th scope="col">Attention α</th>
+                  <th scope="col">Message αv</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-          <p>
-            两列条形都用 0–1 刻度。Message 列相加得到 output {f(r.output)}。
-          </p>
-        </figure>
-        <button
-          type="button"
-          className="bio-em-full-toggle"
-          aria-expanded={fullFigures}
-          aria-controls={figuresId}
-          onClick={() => setFullFigures(!fullFigures)}
+              </thead>
+              <tbody>
+                {r.labels.map((label, i) => (
+                  <tr key={label}>
+                    <th scope="row">{label}</th>
+                    {[r.weights[i], r.messages[i]].map((value, column) => (
+                      <td key={column}>
+                        <span>{f(value)}</span>
+                        <div className="bio-gat-bar" aria-hidden="true">
+                          <span style={{ width: `${value * 100}%` }} />
+                        </div>
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p>
+              两列条形都用 0–1 刻度。Message 列相加得到 output {f(r.output)}。
+            </p>
+          </figure>
+          <button
+            type="button"
+            className="bio-em-full-toggle"
+            aria-expanded={fullFigures}
+            aria-controls={figuresId}
+            onClick={() => setFullFigures(!fullFigures)}
+          >
+            {fullFigures ? "收起完整图" : "展开完整图"}
+          </button>
+        </div>
+        <div
+          className="bio-figure-pair bio-gat-full"
+          id={figuresId}
+          data-open={fullFigures}
         >
-          {fullFigures ? "收起完整图" : "展开完整图"}
-        </button>
-      </div>
-      <div
-        className="bio-figure-pair bio-gat-full"
-        id={figuresId}
-        data-open={fullFigures}
-      >
-        <Bars
-          label="Attention α：同一 neighbor set 内归一化"
-          labels={r.labels}
-          values={r.weights}
-        />
-        <Bars
-          label="Message α × value：实际加进 output 的量"
-          labels={r.labels}
-          values={r.messages}
-        />
-      </div>
+          <Bars
+            label="Attention α：同一 neighbor set 内归一化"
+            labels={r.labels}
+            values={r.weights}
+          />
+          <Bars
+            label="Message α × value：实际加进 output 的量"
+            labels={r.labels}
+            values={r.messages}
+          />
+        </div>
+      </ExperimentCharts>
       {returnLink && (
         <div className="bio-course-return-bottom">{returnLink}</div>
       )}
@@ -1314,8 +1494,11 @@ function GATExperiment({ returnLink }: { returnLink?: ReactNode }) {
   );
 }
 function ContrastiveExperiment({ returnLink }: { returnLink?: ReactNode }) {
-  const [temperature, setTemperature] = useState(0.2),
-    [included, setIncluded] = useState("yes");
+  const [temperature, setTemperature] = useExperimentSetting<number>(
+      "temperature",
+      0.2,
+    ),
+    [included, setIncluded] = useExperimentSetting<string>("included", "yes");
   const r = contrastiveExperiment(temperature, included === "yes"),
     labels = [
       "Positive",
@@ -1363,19 +1546,21 @@ function ContrastiveExperiment({ returnLink }: { returnLink?: ReactNode }) {
       <p className="bio-equation">
         L = −log p(positive)；pⱼ=softmax(sⱼ/τ)；∂L/∂sⱼ = [pⱼ−1(j=positive)]/τ
       </p>
-      <div className="bio-figure-pair">
-        <Bars
-          label="Softmax probability：positive 争夺的归一化质量"
-          labels={labels}
-          values={r.probabilities}
-        />
-        <Bars
-          label="Gradient ∂L/∂similarity：下降时反方向移动"
-          labels={labels}
-          values={r.gradients}
-          signed
-        />
-      </div>
+      <ExperimentCharts>
+        <div className="bio-figure-pair">
+          <Bars
+            label="Softmax probability：positive 争夺的归一化质量"
+            labels={labels}
+            values={r.probabilities}
+          />
+          <Bars
+            label="Gradient ∂L/∂similarity：下降时反方向移动"
+            labels={labels}
+            values={r.gradients}
+            signed
+          />
+        </div>
+      </ExperimentCharts>
       <Readout
         values={[
           ["InfoNCE loss", f(r.loss)],
@@ -1455,10 +1640,14 @@ export default function BioAlgorithmLab({
   const focusParameters = params.get("focus") === "parameters";
   useLayoutEffect(() => {
     if (!focusParameters) return;
-    const target = document.getElementById("experiment-parameters");
-    target?.focus({ preventScroll: true });
-    target?.scrollIntoView({ behavior: "instant", block: "start" });
+    jumpTo(document.getElementById("experiment-parameters"));
   }, [kind, focusParameters, query]);
+  function experimentHref(id: string) {
+    const next = new URLSearchParams(query);
+    next.set("lab", id);
+    next.set("focus", "parameters");
+    return `#/bio-algorithms?${next}`;
+  }
   const reading = new URLSearchParams(params.get("reading") || "");
   reading.set("focus", "experiment");
   const returnLink = sourceLesson && (
@@ -1487,22 +1676,27 @@ export default function BioAlgorithmLab({
         className="bio-lab-tabs"
         aria-label="Biological algorithm experiments"
       >
-        {Object.entries(names).map(([id, name]) => {
-          const next = new URLSearchParams(params);
-          next.set("lab", id);
-          return (
-            <a
-              key={id}
-              href={`#/bio-algorithms?${next}`}
-              aria-current={kind === id ? "page" : undefined}
-            >
-              {name}
-            </a>
-          );
-        })}
+        {Object.entries(names).map(([id, name]) => (
+          <a
+            key={id}
+            href={experimentHref(id)}
+            aria-current={kind === id ? "page" : undefined}
+          >
+            {name}
+          </a>
+        ))}
       </nav>
       <section key={kind} className="bio-experiment">
-        <Component returnLink={returnLink} />
+        <ExperimentContext.Provider
+          value={{
+            kind,
+            switchExperiment: (id) => {
+              window.location.hash = experimentHref(id);
+            },
+          }}
+        >
+          <Component returnLink={returnLink} />
+        </ExperimentContext.Provider>
         {returnLink && kind !== "em" && kind !== "gat" && (
           <div className="bio-course-return-bottom">{returnLink}</div>
         )}

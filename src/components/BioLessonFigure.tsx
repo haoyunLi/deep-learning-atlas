@@ -20,10 +20,12 @@ export default function BioLessonFigure({
   lessonId,
   lessonQuery = "",
   resumeExperiment = false,
+  searchHref,
 }: {
   lessonId: string;
   lessonQuery?: string;
   resumeExperiment?: boolean;
+  searchHref?: string;
 }) {
   const figure = figures[lessonId];
   const lab = figure?.lab || related[lessonId];
@@ -52,13 +54,19 @@ export default function BioLessonFigure({
       );
     },
   };
+  const continueSearch = searchHref && (
+    <a className="bio-continue-search" href={searchHref}>
+      继续找课 →
+    </a>
+  );
   if (!figure)
     return (
-      <p className="lesson-research-context">
+      <p className="lesson-research-context bio-lesson-actions">
         <a {...linkProps}>
           把本课接到 Single-cell / Spatial：打开可计算的 biological algorithm
           lab →
         </a>
+        {continueSearch}
       </p>
     );
   return (
@@ -75,7 +83,10 @@ export default function BioLessonFigure({
       </ol>
       <figcaption>
         <p>{figure.caption}</p>
-        <a {...linkProps}>在相关数值实验中改变参数，检验这个机制 →</a>
+        <div className="bio-lesson-actions">
+          <a {...linkProps}>在相关数值实验中改变参数，检验这个机制 →</a>
+          {continueSearch}
+        </div>
       </figcaption>
     </figure>
   );

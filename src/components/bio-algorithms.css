@@ -51,6 +51,51 @@
   margin: 24px 0;
   align-items: start;
 }
+.bio-parameter-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 16px;
+  grid-column: 1 / -1;
+}
+.bio-parameter-tools label {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.bio-parameter-tools select {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 44px;
+  padding: 8px;
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: white;
+}
+.bio-chart-tools {
+  display: flex;
+  margin-block: 8px;
+}
+.bio-lab :is(.bio-chart-tools, .bio-parameter-tools) > button {
+  min-height: 44px;
+  padding: 6px 12px;
+  color: var(--blue);
+  border-radius: 5px;
+}
+.bio-lesson-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+.bio-continue-search {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+}
 .bio-course-return {
   display: flex;
   flex-wrap: wrap;
