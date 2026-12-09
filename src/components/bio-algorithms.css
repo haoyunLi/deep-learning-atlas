@@ -129,6 +129,50 @@
   padding: 0 8px;
   font-variant-numeric: tabular-nums;
 }
+.bio-em-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px 24px;
+  margin-block: 24px;
+}
+.bio-em-workspace .bio-controls {
+  margin: 0;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.bio-em-workspace .bio-stepper {
+  margin: 0;
+}
+.bio-em-result {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  min-width: 0;
+  padding: 16px;
+  background: #f7f9fc;
+  border: 1px solid #d6dfe9;
+  border-radius: 8px;
+}
+.bio-em-result .bio-readout {
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  gap: 12px;
+}
+.bio-em-result dd {
+  font-size: 16px;
+  line-height: 1.5;
+}
+@media (max-width: 760px) {
+  .bio-em-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .bio-em-result {
+    grid-column: auto;
+    grid-row: auto;
+  }
+}
 .bio-figure-pair {
   display: grid;
   grid-template-columns: minmax(0, 1fr);

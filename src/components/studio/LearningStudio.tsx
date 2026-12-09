@@ -159,6 +159,11 @@ export default function LearningStudio() {
   const studio = useStudioState();
   const suggested = recommendation(studio.diagnostic);
   const completed = useMemo(() => new Set(study.completed), [study.completed]);
+  const topics = masteryTopics.map((topic) => ({
+    ...topic,
+    evidence: topic.lessonIds.filter((id) => completed.has(id)).length,
+    selected: studio.mastery[topic.id] ?? 0,
+  }));
 
   return (
     <StudioShell
@@ -174,7 +179,7 @@ export default function LearningStudio() {
             index="01"
             title="掌握度地图"
             english="Mastery map"
-            note="点击单元格更新自评"
+            note="选择当前掌握度"
           />
           <div className="mastery-table" role="table" aria-label="掌握度地图">
             <div className="mastery-row mastery-head" role="row">
@@ -187,11 +192,7 @@ export default function LearningStudio() {
               ))}
               <span role="columnheader">课程证据</span>
             </div>
-            {masteryTopics.map((topic) => {
-              const evidence = topic.lessonIds.filter((id) =>
-                completed.has(id),
-              ).length;
-              const selected = studio.mastery[topic.id] ?? 0;
+            {topics.map((topic) => {
               return (
                 <div className="mastery-row" role="row" key={topic.id}>
                   <span role="rowheader">
@@ -201,24 +202,57 @@ export default function LearningStudio() {
                   {levels.map((level) => (
                     <button
                       key={level.value}
-                      className={selected === level.value ? "selected" : ""}
+                      className={
+                        topic.selected === level.value ? "selected" : ""
+                      }
                       aria-label={`${topic.label}：${level.label}`}
-                      aria-pressed={selected === level.value}
+                      aria-pressed={topic.selected === level.value}
                       onClick={() =>
                         setMastery(topic.id, level.value as MasteryLevel)
                       }
                     >
-                      <span>{selected === level.value ? "●" : "○"}</span>
+                      <span>{topic.selected === level.value ? "●" : "○"}</span>
                     </button>
                   ))}
                   <span className="mastery-evidence">
-                    {evidence}/{topic.lessonIds.length}
+                    {topic.evidence}/{topic.lessonIds.length}
                     <small>已完成</small>
                   </span>
                 </div>
               );
             })}
           </div>
+          <ul className="mastery-mobile" aria-label="按主题调整掌握度">
+            {topics.map((topic) => (
+              <li key={topic.id}>
+                <label>
+                  <span>
+                    <strong>{topic.label}</strong>
+                    <small lang="en">{topic.english}</small>
+                  </span>
+                  <select
+                    aria-label={`${topic.label}掌握度`}
+                    value={topic.selected}
+                    onChange={(event) => {
+                      const level = levels.find(
+                        ({ value }) => String(value) === event.target.value,
+                      );
+                      if (level) setMastery(topic.id, level.value);
+                    }}
+                  >
+                    {levels.map((level) => (
+                      <option key={level.value} value={level.value}>
+                        {level.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <small>
+                  课程已完成 {topic.evidence}/{topic.lessonIds.length}
+                </small>
+              </li>
+            ))}
+          </ul>
         </div>
 
         <aside className="studio-side-column">
@@ -291,7 +325,11 @@ export default function LearningStudio() {
             "八个项目，每个按八阶段交付证据。",
             "#/studio/projects",
           ],
-          ["Training step", "Forward、chain rule 与同时 SGD 的完整可调计算。", "#/studio/training"],
+          [
+            "Training step",
+            "Forward、chain rule 与同时 SGD 的完整可调计算。",
+            "#/studio/training",
+          ],
         ].map(([title, text, href], index) => (
           <a href={href} key={title}>
             <span>0{index + 1}</span>

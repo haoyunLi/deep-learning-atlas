@@ -410,6 +410,9 @@ svg {
   padding-top: 38px;
   padding-bottom: 78px;
 }
+#atlas .lesson-list {
+  overflow-anchor: none;
+}
 .atlas-heading {
   display: grid;
   grid-template-columns: 450px 1fr;

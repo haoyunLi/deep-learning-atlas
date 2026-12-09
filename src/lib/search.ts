@@ -158,3 +158,29 @@ export function matchesLesson(lesson: Lesson, query: string, extra = "") {
   );
   return terms.every((term) => haystack.includes(term));
 }
+
+// Keep broad matches discoverable, but prefer names and whole words over
+// incidental matches such as “GAT” inside “propagation”.
+export function lessonSearchRank(lesson: Lesson, query: string) {
+  const phrase = normalizeSearch(query);
+  if (!phrase) return 0;
+
+  const titles = [lesson.id, lesson.title, lesson.englishTitle];
+  const aliases = searchAliases[lesson.id] ?? [];
+  if (titles.some((title) => normalizeSearch(title) === phrase)) return 4;
+  if (aliases.some((alias) => normalizeSearch(alias) === phrase)) return 3;
+
+  const words = (value: string) =>
+    value
+      .normalize("NFKC")
+      .toLowerCase()
+      .match(/[a-z0-9]+/g) ?? [];
+  const tokens = words(query);
+  const containsWholeQuery = (fields: string[]) => {
+    const indexed = new Set(fields.flatMap(words));
+    return tokens.length > 0 && tokens.every((token) => indexed.has(token));
+  };
+  if (containsWholeQuery([...titles, ...aliases])) return 2;
+  if (containsWholeQuery([lesson.summary])) return 1;
+  return 0;
+}

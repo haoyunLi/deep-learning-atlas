@@ -433,7 +433,8 @@ assert.deepEqual(JSON.parse(denied.data.get("dla-study-v1")).completed, [
   "ppo",
 ]);
 
-const { matchesLesson, normalizeSearch } = load("src/lib/search.ts");
+const { lessonSearchRank, matchesLesson, normalizeSearch } =
+  load("src/lib/search.ts");
 const searchCases = [
   ["batch-normalization", "BN"],
   ["batch-normalization", "BatchNorm"],
@@ -464,6 +465,22 @@ for (const [id, query] of searchCases) {
   assert.ok(matchesLesson(lessonById.get(id), query), `${query} finds ${id}`);
 }
 assert.equal(normalizeSearch("  ＢＡＴＣＨ—ＮＯＲＭ_ / "), "batchnorm");
+for (const [query, firstId] of [
+  ["GAT", "gat"],
+  ["ＥＭ", "expectation-maximization"],
+  ["BN", "batch-normalization"],
+  ["BERT", "bert"],
+]) {
+  const ordered = lessons
+    .filter((lesson) => matchesLesson(lesson, query))
+    .sort((a, b) => lessonSearchRank(b, query) - lessonSearchRank(a, query));
+  assert.equal(
+    ordered[0]?.id,
+    firstId,
+    `${query} puts its primary lesson first`,
+  );
+}
+assert.equal(lessonSearchRank(lessonById.get("backpropagation"), "GAT"), 0);
 for (const lesson of lessons) {
   assert.ok(
     matchesLesson(lesson, "  "),

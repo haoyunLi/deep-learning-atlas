@@ -108,9 +108,15 @@ function Plot({
     </div>
   );
 }
-function Readout({ values }: { values: [string, string][] }) {
+function Readout({
+  values,
+  live = "polite",
+}: {
+  values: [string, string][];
+  live?: "polite" | "off";
+}) {
   return (
-    <dl className="bio-readout" aria-live="polite">
+    <dl className="bio-readout" aria-live={live} aria-atomic="true">
       {values.map(([k, v]) => (
         <div key={k}>
           <dt>{k}</dt>
@@ -386,36 +392,54 @@ function EMExperiment() {
         是 molecule fraction，不是 cell fraction，也不是 bin 的 cell identity
         posterior。
       </p>
-      <div className="bio-controls">
-        <Range
-          label="Gene 3 count"
-          value={ambient}
-          min={0}
-          max={20}
-          set={(v) => {
-            setAmbient(v);
-            seq.choose(0);
-          }}
-          hint="Gene 3 在 Ambient profile 中最多；这个滑块改 observed counts。"
-        />
-        <Choice
-          label="Model specification"
-          value={model}
-          set={(v) => {
-            setModel(v);
-            seq.choose(0);
-          }}
-          options={[
-            ["full", "A + B + Ambient；π₀ = .4/.4/.2"],
-            ["missing", "漏掉 Ambient；π₀ = .5/.5"],
-            ["zero", "Ambient π₀ = 0；检查 zero trapping"],
-          ]}
-        />
+      <div className="bio-em-workspace">
+        <div className="bio-controls">
+          <Range
+            label="Gene 3 count"
+            value={ambient}
+            min={0}
+            max={20}
+            set={(v) => {
+              setAmbient(v);
+              seq.choose(0);
+            }}
+            hint="Gene 3 在 Ambient profile 中最多；这个滑块改 observed counts。"
+          />
+          <Choice
+            label="Model specification"
+            value={model}
+            set={(v) => {
+              setModel(v);
+              seq.choose(0);
+            }}
+            options={[
+              ["full", "A + B + Ambient；π₀ = .4/.4/.2"],
+              ["missing", "漏掉 Ambient；π₀ = .5/.5"],
+              ["zero", "Ambient π₀ = 0；检查 zero trapping"],
+            ]}
+          />
+        </div>
+        {seq.controls}
+        <div className="bio-em-result">
+          <Readout
+            live={seq.playing ? "off" : "polite"}
+            values={[
+              [`Iteration ${seq.step} · log L`, f(s.logLikelihood)],
+              [
+                "Mixture π",
+                s.weights.map((x, i) => `${labels[i]} ${f(x)}`).join(" · "),
+              ],
+              [
+                "Expected gene counts · G1 / G2 / G3",
+                s.expected.map((x) => f(x, 2)).join(" / "),
+              ],
+            ]}
+          />
+        </div>
       </div>
       <p className="bio-equation">
         E: r[g,k] = π[k] θ[k,g] / Σⱼπ[j]θ[j,g]　 M: π′[k] = Σg y[g]r[g,k] / N
       </p>
-      {seq.controls}
       <div className="bio-figure-pair">
         <Plot
           label={`E-step expected molecule allocations at iteration ${seq.step}`}
@@ -459,13 +483,6 @@ function EMExperiment() {
           step={seq.step}
         />
       </div>
-      <Readout
-        values={[
-          [`Iteration ${seq.step} · log L`, f(s.logLikelihood)],
-          ["Mixture π", s.weights.map((x) => f(x)).join(" / ")],
-          ["Expected gene counts", s.expected.map((x) => f(x, 2)).join(" / ")],
-        ]}
-      />
       <p className="bio-interpretation">
         当前 Gene 3 分给{" "}
         {labels.map((l, k) => `${l} ${f(s.allocated[2][k], 2)}`).join("，")} 个

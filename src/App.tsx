@@ -21,7 +21,7 @@ import { completeLabCatalog } from "./data/completeLabCatalog";
 import RouteErrorBoundary from "./components/RouteErrorBoundary";
 const LessonInteractive = lazy(() => import("./components/LessonInteractive"));
 import { useStudyState, toggleCompleted, visitLesson } from "./lib/studyState";
-import { matchesLesson } from "./lib/search";
+import { lessonSearchRank, matchesLesson } from "./lib/search";
 import { hashParts, replaceHash } from "./lib/routing";
 import "./study.css";
 import "./practice.css";
@@ -218,6 +218,10 @@ function Header({ route }: { route: string }) {
   );
 }
 
+function atlasSort(value: string | null) {
+  return value === "az" || value === "route" ? value : "auto";
+}
+
 function Home({
   initialSection,
   routeQuery = "",
@@ -228,9 +232,7 @@ function Home({
   const params = new URLSearchParams(routeQuery);
   const [query, setQuery] = useState(params.get("q") || "");
   const [category, setCategory] = useState(params.get("category") || "all");
-  const [sort, setSort] = useState<"route" | "az">(
-    params.get("sort") === "az" ? "az" : "route",
-  );
+  const [sort, setSort] = useState(atlasSort(params.get("sort")));
   const [status, setStatus] = useState(params.get("status") || "all");
   const study = useStudyState();
   const completed = study.completed;
@@ -243,7 +245,7 @@ function Home({
         ? next.get("category")!
         : "all",
     );
-    setSort(next.get("sort") === "az" ? "az" : "route");
+    setSort(atlasSort(next.get("sort")));
     setStatus(
       ["done", "todo"].includes(next.get("status") || "")
         ? next.get("status")!
@@ -261,11 +263,11 @@ function Home({
     const next = { q: query, category, sort, status, ...patch };
     setQuery(next.q);
     setCategory(next.category);
-    setSort(next.sort === "az" ? "az" : "route");
+    setSort(atlasSort(next.sort));
     setStatus(next.status);
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(next))
-      if (value && value !== "all" && !(key === "sort" && value === "route"))
+      if (value && value !== "all" && !(key === "sort" && value === "auto"))
         params.set(key, value);
     replaceHash("/atlas", params);
   }
@@ -284,11 +286,16 @@ function Home({
                 : !completed.includes(lesson.id)))
           );
         })
+        .map((lesson) => ({
+          lesson,
+          rank: sort === "auto" ? lessonSearchRank(lesson, query) : 0,
+        }))
         .sort((a, b) =>
           sort === "az"
-            ? a.englishTitle.localeCompare(b.englishTitle)
-            : lessons.indexOf(a) - lessons.indexOf(b),
-        ),
+            ? a.lesson.englishTitle.localeCompare(b.lesson.englishTitle)
+            : b.rank - a.rank,
+        )
+        .map(({ lesson }) => lesson),
     [query, category, sort, status, completed],
   );
 
@@ -445,7 +452,7 @@ function Home({
         </div>
       </section>
 
-      <section className="atlas-section page-gutter" id="atlas">
+      <div className="page-gutter">
         <div className="practice-promo">
           <div>
             <strong>从 AI 全景，走到手算与实践</strong>
@@ -462,6 +469,8 @@ function Home({
           </a>
           <a href="#/practice?lab=bayes">机制推演：改参数、读图与检验证据 →</a>
         </div>
+      </div>
+      <section className="atlas-section page-gutter" id="atlas">
         <div className="atlas-heading">
           <div className="section-intro">
             <h2>选择你要理解的主题</h2>
@@ -500,9 +509,13 @@ function Home({
               <label className="sort-select">
                 排序{" "}
                 <select
+                  aria-label="排序"
                   value={sort}
                   onChange={(e) => filterChange({ sort: e.target.value })}
                 >
+                  <option value="auto">
+                    {query.trim() ? "相关度" : "默认顺序"}
+                  </option>
                   <option value="route">学习路径</option>
                   <option value="az">A–Z</option>
                 </select>
@@ -530,7 +543,7 @@ function Home({
                   q: "",
                   category: "all",
                   status: "all",
-                  sort: "route",
+                  sort: "auto",
                 })
               }
             >
