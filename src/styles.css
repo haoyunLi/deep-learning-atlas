@@ -427,6 +427,13 @@ svg {
   flex-direction: column;
   gap: 13px;
 }
+.atlas-filter-toggle {
+  display: none;
+}
+.atlas-filters {
+  display: grid;
+  gap: 12px;
+}
 .search-field {
   height: 48px;
   border: 1px solid #c7d2e2;
@@ -1545,6 +1552,33 @@ svg {
   }
   .atlas-heading .section-intro h2 {
     font-size: 25px;
+  }
+  .atlas-filter-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 44px;
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    background: white;
+    color: var(--blue);
+    text-align: left;
+  }
+  .atlas-filter-toggle span:last-child {
+    color: var(--muted);
+    font-size: 13px;
+    text-align: right;
+  }
+  .atlas-filters[data-open="false"] {
+    display: none;
+  }
+  .atlas-filters :is(button, select) {
+    min-height: 44px;
+  }
+  .search-field input {
+    font-size: 16px;
   }
   .filter-row {
     align-items: flex-start;

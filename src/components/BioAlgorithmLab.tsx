@@ -234,7 +234,7 @@ function Curve({
     </Plot>
   );
 }
-function useSequence(max: number) {
+function useSequence(max: number, startLabel = "回到起点") {
   const [step, setStep] = useState(0),
     [playing, setPlaying] = useState(false),
     [reduced, setReduced] = useState(false);
@@ -290,7 +290,7 @@ function useSequence(max: number) {
       >
         {playing ? "暂停" : "播放推演"}
       </button>
-      <button onClick={() => choose(0)}>回到起点</button>
+      <button onClick={() => choose(0)}>{startLabel}</button>
       {reduced && <small>Reduced motion：使用手动步骤。</small>}
     </div>
   );
@@ -373,16 +373,27 @@ function Notes({
     </>
   );
 }
+const emDefaults = { gene3: 5, model: "full" };
+const emMaxGeneCount = 20;
+
 function EMExperiment() {
-  const [ambient, setAmbient] = useState(5),
-    [model, setModel] = useState("full");
-  const seq = useSequence(15);
+  const [ambient, setAmbient] = useState(emDefaults.gene3),
+    [model, setModel] = useState(emDefaults.model);
+  const [fullFigures, setFullFigures] = useState(false);
+  const figuresId = useId();
+  const seq = useSequence(15, "回到第 0 步");
   const r = countMixtureEM(ambient, model !== "missing", model === "zero", 15),
     s = r.history[seq.step];
   const labels = ["Profile A", "Profile B", "Ambient"].slice(
     0,
     s.weights.length,
   );
+  const logValues = r.history.map(({ logLikelihood }) => logLikelihood);
+  const low = Math.min(...logValues);
+  const span = Math.max(...logValues) - low;
+  const curveX = (i: number) => 4 + (232 * i) / (logValues.length - 1);
+  const curveY = (value: number) =>
+    span ? 68 - ((value - low) / span) * 60 : 38;
   return (
     <>
       <h2>EM 把 molecules 分给谁？</h2>
@@ -398,7 +409,7 @@ function EMExperiment() {
             label="Gene 3 count"
             value={ambient}
             min={0}
-            max={20}
+            max={emMaxGeneCount}
             set={(v) => {
               setAmbient(v);
               seq.choose(0);
@@ -418,6 +429,19 @@ function EMExperiment() {
               ["zero", "Ambient π₀ = 0；检查 zero trapping"],
             ]}
           />
+          <div className="bio-em-reset">
+            <p>改参数会重新计算并回到第 0 步。</p>
+            <button
+              type="button"
+              onClick={() => {
+                setAmbient(emDefaults.gene3);
+                setModel(emDefaults.model);
+                seq.choose(0);
+              }}
+            >
+              恢复默认参数
+            </button>
+          </div>
         </div>
         {seq.controls}
         <div className="bio-em-result">
@@ -440,7 +464,95 @@ function EMExperiment() {
       <p className="bio-equation">
         E: r[g,k] = π[k] θ[k,g] / Σⱼπ[j]θ[j,g]　 M: π′[k] = Σg y[g]r[g,k] / N
       </p>
-      <div className="bio-figure-pair">
+      <div className="bio-em-overview">
+        <figure>
+          <figcaption>
+            E-step · Molecule allocation{" "}
+            <small>统一刻度 0–{emMaxGeneCount}</small>
+          </figcaption>
+          <div className="bio-em-bars">
+            {r.counts.map((count, g) => (
+              <div
+                key={g}
+                className="bio-em-bar"
+                role="img"
+                aria-label={`Gene ${g + 1}, count ${count}. ${labels.map((label, k) => `${label}: ${f(s.allocated[g][k], 2)}`).join(", ")}`}
+              >
+                <span>Gene {g + 1}</span>
+                <div>
+                  {s.allocated[g].map((value, k) => (
+                    <span
+                      key={k}
+                      style={{
+                        width: `${(value / emMaxGeneCount) * 100}%`,
+                        backgroundColor: colors[k],
+                      }}
+                    />
+                  ))}
+                </div>
+                <span>{count}</span>
+              </div>
+            ))}
+          </div>
+          <ul className="bio-em-legend">
+            {labels.map((label, k) => (
+              <li key={label}>
+                <span
+                  aria-hidden="true"
+                  style={{ backgroundColor: colors[k] }}
+                />
+                {label} · π {f(s.weights[k])}
+              </li>
+            ))}
+          </ul>
+        </figure>
+        <figure>
+          <figcaption>Log likelihood · Iteration {seq.step}</figcaption>
+          <div className="bio-em-curve-values">
+            <span>起点 {f(logValues[0])}</span>
+            <strong>当前 {f(s.logLikelihood)}</strong>
+          </div>
+          <svg
+            viewBox="0 0 240 76"
+            role="img"
+            aria-label={`Log likelihood through iteration 15. Current step ${seq.step}: ${f(s.logLikelihood)}`}
+          >
+            <path d="M4 68H236" stroke="#d6dfe9" />
+            <polyline
+              points={logValues
+                .map((value, i) => `${curveX(i)},${curveY(value)}`)
+                .join(" ")}
+              fill="none"
+              stroke={blue}
+              strokeWidth="2"
+            />
+            <circle
+              cx={curveX(seq.step)}
+              cy={curveY(s.logLikelihood)}
+              r="4"
+              fill={orange}
+            />
+          </svg>
+          <div className="bio-em-curve-values">
+            <span>第 0 步</span>
+            <span>第 15 步</span>
+          </div>
+        </figure>
+        <button
+          type="button"
+          className="bio-em-full-toggle"
+          aria-expanded={fullFigures}
+          aria-controls={figuresId}
+          onClick={() => setFullFigures(!fullFigures)}
+        >
+          {fullFigures ? "收起完整图" : "展开完整图"}
+        </button>
+      </div>
+      <div
+        className="bio-figure-pair bio-em-full"
+        id={figuresId}
+        data-open={fullFigures}
+      >
         <Plot
           label={`E-step expected molecule allocations at iteration ${seq.step}`}
           height={255}
@@ -479,7 +591,7 @@ function EMExperiment() {
         </Plot>
         <Curve
           label="Observed log-likelihood (constant omitted)"
-          values={r.history.map((x) => x.logLikelihood)}
+          values={logValues}
           step={seq.step}
         />
       </div>

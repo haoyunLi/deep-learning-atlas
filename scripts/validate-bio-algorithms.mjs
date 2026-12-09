@@ -526,9 +526,14 @@ for (const [kind, heading] of Object.entries(expectedHeadings)) {
   );
   assert.equal(
     (html.match(/<svg\b/g) || []).length,
-    2,
-    `${kind}: two mechanism figures render`,
+    kind === "em" ? 3 : 2,
+    `${kind}: full mechanism figures and any compact chart render`,
   );
+  if (kind === "em") {
+    assert.match(html, /展开完整图/);
+    assert.match(html, /回到第 0 步/);
+    assert.match(html, /恢复默认参数/);
+  }
   const fieldsets = [
     ...html.matchAll(/<fieldset\b[^>]*>([\s\S]*?)<\/fieldset>/g),
   ];
@@ -579,5 +584,5 @@ for (const query of [
 }
 
 console.log(
-  `PASS bio algorithms: ${checks} numeric checks; EM conservation/monotonicity/zero initialization, exhaustive planning and reference isolation, GAE terminal/truncation, exact GCN and disconnected domains, GAT edge contributions, InfoNCE finite differences; six SSR experiments with two figures, named radio groups, finite outputs, valid course links, and malformed-route recovery.`,
+  `PASS bio algorithms: ${checks} numeric checks; EM conservation/monotonicity/zero initialization, exhaustive planning and reference isolation, GAE terminal/truncation, exact GCN and disconnected domains, GAT edge contributions, InfoNCE finite differences; six SSR experiments with full figures, an EM overview and separate resets, named radio groups, finite outputs, valid course links, and malformed-route recovery.`,
 );

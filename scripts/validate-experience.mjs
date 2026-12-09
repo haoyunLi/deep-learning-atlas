@@ -459,6 +459,10 @@ const searchCases = [
   ["federated-learning", "FedAvg"],
   ["semi-supervised-self-training", "FixMatch"],
   ["automl-hpo-nas", "NAS"],
+  ["gat", "图注意力"],
+  ["count-mixture-background", "空间去卷积"],
+  ["contrastive-learning", "对比学习"],
+  ["reinforcement-learning", "强化学习"],
 ];
 for (const [id, query] of searchCases) {
   assert.ok(lessonById.has(id), `Search fixture uses a known course: ${id}`);
@@ -467,6 +471,7 @@ for (const [id, query] of searchCases) {
 assert.equal(normalizeSearch("  ＢＡＴＣＨ—ＮＯＲＭ_ / "), "batchnorm");
 for (const [query, firstId] of [
   ["GAT", "gat"],
+  ["图注意力", "gat"],
   ["ＥＭ", "expectation-maximization"],
   ["BN", "batch-normalization"],
   ["BERT", "bert"],

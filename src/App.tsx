@@ -234,6 +234,7 @@ function Home({
   const [category, setCategory] = useState(params.get("category") || "all");
   const [sort, setSort] = useState(atlasSort(params.get("sort")));
   const [status, setStatus] = useState(params.get("status") || "all");
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const study = useStudyState();
   const completed = study.completed;
   const last = lessons.find((lesson) => lesson.id === study.lastLesson);
@@ -480,76 +481,102 @@ function Home({
             <label className="search-field">
               <SearchIcon />
               <input
+                type="search"
                 value={query}
                 onChange={(e) => filterChange({ q: e.target.value })}
                 placeholder="搜索算法或概念，如 BERT、zero-shot、cohort"
                 aria-label="搜索算法或概念"
               />
             </label>
-            <div className="filter-row">
-              <div className="filters">
-                <button
-                  className={category === "all" ? "selected" : ""}
-                  aria-pressed={category === "all"}
-                  onClick={() => filterChange({ category: "all" })}
-                >
-                  全部
-                </button>
-                {categories.map((item) => (
+            <button
+              type="button"
+              className="atlas-filter-toggle"
+              aria-expanded={filtersOpen}
+              aria-controls="atlas-filters"
+              onClick={() => setFiltersOpen(!filtersOpen)}
+            >
+              <span>{filtersOpen ? "收起筛选" : "筛选"}</span>
+              <span>
+                {categories.find((item) => item.id === category)?.label ??
+                  "全部分类"}
+                {status !== "all"
+                  ? ` · ${status === "done" ? "已学" : "尚未标记"}`
+                  : ""}
+              </span>
+            </button>
+            <div
+              id="atlas-filters"
+              className="atlas-filters"
+              data-open={filtersOpen}
+            >
+              <div className="filter-row">
+                <div className="filters">
                   <button
-                    key={item.id}
-                    className={category === item.id ? "selected" : ""}
-                    aria-pressed={category === item.id}
-                    onClick={() => filterChange({ category: item.id })}
+                    className={category === "all" ? "selected" : ""}
+                    aria-pressed={category === "all"}
+                    onClick={() => filterChange({ category: "all" })}
                   >
-                    {item.label}
+                    全部
                   </button>
-                ))}
+                  {categories.map((item) => (
+                    <button
+                      key={item.id}
+                      className={category === item.id ? "selected" : ""}
+                      aria-pressed={category === item.id}
+                      onClick={() => filterChange({ category: item.id })}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+                <label className="sort-select">
+                  排序{" "}
+                  <select
+                    aria-label="排序"
+                    value={sort}
+                    onChange={(e) => filterChange({ sort: e.target.value })}
+                  >
+                    <option value="auto">
+                      {query.trim() ? "相关度" : "默认顺序"}
+                    </option>
+                    <option value="route">学习路径</option>
+                    <option value="az">A–Z</option>
+                  </select>
+                </label>
               </div>
-              <label className="sort-select">
-                排序{" "}
-                <select
-                  aria-label="排序"
-                  value={sort}
-                  onChange={(e) => filterChange({ sort: e.target.value })}
-                >
-                  <option value="auto">
-                    {query.trim() ? "相关度" : "默认顺序"}
-                  </option>
-                  <option value="route">学习路径</option>
-                  <option value="az">A–Z</option>
-                </select>
-              </label>
+              <div className="filter-row">
+                <label className="search-status-select">
+                  学习状态
+                  <select
+                    value={status}
+                    onChange={(e) => filterChange({ status: e.target.value })}
+                  >
+                    <option value="all">全部进度</option>
+                    <option value="todo">尚未标记</option>
+                    <option value="done">已学课程</option>
+                  </select>
+                </label>
+                {(query ||
+                  category !== "all" ||
+                  status !== "all" ||
+                  sort !== "auto") && (
+                  <button
+                    className="search-reset"
+                    onClick={() =>
+                      filterChange({
+                        q: "",
+                        category: "all",
+                        status: "all",
+                        sort: "auto",
+                      })
+                    }
+                  >
+                    清除搜索与筛选
+                  </button>
+                )}
+              </div>
             </div>
           </div>
-        </div>
-        <div className="filter-row">
-          <label className="search-status-select">
-            学习状态
-            <select
-              value={status}
-              onChange={(e) => filterChange({ status: e.target.value })}
-            >
-              <option value="all">全部进度</option>
-              <option value="todo">尚未标记</option>
-              <option value="done">已学课程</option>
-            </select>
-          </label>
-          {(query || category !== "all" || status !== "all") && (
-            <button
-              className="search-reset"
-              onClick={() =>
-                filterChange({
-                  q: "",
-                  category: "all",
-                  status: "all",
-                  sort: "auto",
-                })
-              }
-            >
-              清除搜索与筛选
-            </button>
-          )}
         </div>
         <div className="results-count" aria-live="polite">
           {filtered.length} 个主题 · 已学完 {completed.length}/{lessons.length}

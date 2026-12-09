@@ -144,6 +144,30 @@
 .bio-em-workspace .bio-stepper {
   margin: 0;
 }
+.bio-em-reset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 16px;
+}
+.bio-em-reset p {
+  margin: 0;
+  font-size: 13px;
+  color: #546684;
+}
+.bio-em-reset button,
+.bio-em-full-toggle {
+  min-height: 44px;
+  border: 1px solid #d6dfe9;
+  border-radius: 5px;
+  padding: 8px 12px;
+  background: white;
+  color: #245fbd;
+  text-align: left;
+}
+.bio-em-overview {
+  display: none;
+}
 .bio-em-result {
   grid-column: 2;
   grid-row: 1 / span 2;
@@ -188,6 +212,84 @@
   min-width: 660px;
   display: block;
   max-height: 360px;
+}
+@media (max-width: 760px) {
+  .bio-em-overview {
+    display: grid;
+    gap: 12px;
+    margin-block: 16px;
+  }
+  .bio-em-overview figure {
+    min-width: 0;
+    margin: 0;
+    padding: 12px;
+    background: #f7f9fc;
+    border: 1px solid #d6dfe9;
+    border-radius: 8px;
+  }
+  .bio-em-overview figcaption {
+    margin-bottom: 10px;
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .bio-em-overview figcaption small {
+    display: block;
+    margin-top: 2px;
+    color: #546684;
+    font-size: 12px;
+    font-weight: 400;
+  }
+  .bio-em-bars {
+    display: grid;
+    gap: 8px;
+  }
+  .bio-em-bar {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) 2ch;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+  .bio-em-bar > div {
+    display: flex;
+    height: 14px;
+    background: #e5ebf4;
+  }
+  .bio-em-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    padding: 0;
+    margin: 12px 0 0;
+    list-style: none;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+  .bio-em-legend li {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .bio-em-legend li span {
+    width: 8px;
+    height: 8px;
+  }
+  .bio-em-overview svg {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+  .bio-em-curve-values {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+  .bio-em-full[data-open="false"] {
+    display: none;
+  }
 }
 .bio-plot text {
   font-size: 14px;
