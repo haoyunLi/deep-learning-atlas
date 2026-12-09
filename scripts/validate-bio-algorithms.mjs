@@ -542,6 +542,18 @@ for (const [kind, heading] of Object.entries(expectedHeadings)) {
     assert.match(html, /Attention α/);
     assert.match(html, /Message αv/);
     assert.match(html, /展开完整图/);
+    const charts = [...html.matchAll(/<svg\b[^>]*>([\s\S]*?)<\/svg>/g)];
+    const result = gatExperiment();
+    for (const [index, values] of [result.weights, result.messages].entries()) {
+      const [svg, body] = charts[index];
+      assert.match(svg, /统一刻度 0–1/);
+      const barWidths = [...body.matchAll(/<rect\b[^>]*\bwidth="([^"]+)"/g)]
+        .map(([, width]) => Number(width));
+      assert.equal(barWidths.length, values.length);
+      for (const [i, value] of values.entries()) {
+        near(barWidths[i], 360 * value, "Both GAT figures use the same 0–1 bar scale");
+      }
+    }
   }
   const fieldsets = [
     ...html.matchAll(/<fieldset\b[^>]*>([\s\S]*?)<\/fieldset>/g),

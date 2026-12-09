@@ -108,6 +108,16 @@ function ExperimentCharts({
       }
     });
   }, [kind, expanded]);
+  function rememberPlot(target: EventTarget | null) {
+    if (!(target instanceof Element)) return;
+    const plot = target.closest(".bio-plot");
+    if (!plot || !root.current) return;
+    const index = Array.from(
+      root.current.querySelectorAll(".bio-plot"),
+    ).indexOf(plot);
+    const key = storageKey(kind, "last-chart");
+    if (index >= 0 && readSetting(key, -1) !== index) saveSetting(key, index);
+  }
   function rememberScroll(event: UIEvent<HTMLElement>) {
     const target = event.target;
     if (!(target instanceof HTMLElement) || !target.matches(".bio-plot"))
@@ -123,7 +133,28 @@ function ExperimentCharts({
     const key = storageKey(kind, `plot-${index}`);
     if (readSetting(key, 0) === target.scrollLeft) return;
     saveSetting(key, target.scrollLeft);
-    saveSetting(storageKey(kind, "last-chart"), index);
+    rememberPlot(target);
+  }
+  function returnToParameters(fromBottom = false) {
+    if (fromBottom) {
+      const plots = root.current?.querySelectorAll<HTMLElement>(".bio-plot");
+      const index = readSetting(storageKey(kind, "last-chart"), -1);
+      const tracked = plots?.[index]?.getBoundingClientRect();
+      if (
+        !tracked ||
+        tracked.bottom <= 0 ||
+        tracked.top >= window.innerHeight
+      ) {
+        const visible = Array.from(plots ?? []).filter((plot) => {
+          const rect = plot.getBoundingClientRect();
+          return (
+            rect.height && rect.bottom > 0 && rect.top < window.innerHeight
+          );
+        });
+        rememberPlot(visible.at(-1) ?? null);
+      }
+    }
+    jumpTo(document.getElementById("experiment-parameters"));
   }
   return (
     <section
@@ -133,25 +164,17 @@ function ExperimentCharts({
       tabIndex={-1}
       ref={root}
       onScrollCapture={rememberScroll}
+      onFocusCapture={(event) => rememberPlot(event.target)}
+      onPointerDownCapture={(event) => rememberPlot(event.target)}
     >
       <div className="bio-chart-tools">
-        <button
-          type="button"
-          onClick={() =>
-            jumpTo(document.getElementById("experiment-parameters"))
-          }
-        >
+        <button type="button" onClick={() => returnToParameters()}>
           回到参数 ↑
         </button>
       </div>
       {children}
       <div className="bio-chart-tools">
-        <button
-          type="button"
-          onClick={() =>
-            jumpTo(document.getElementById("experiment-parameters"))
-          }
-        >
+        <button type="button" onClick={() => returnToParameters(true)}>
           回到参数 ↑
         </button>
       </div>
@@ -313,21 +336,42 @@ function Bars({
   values,
   format = (x: number) => f(x),
   signed = false,
+  unitScale = false,
 }: {
   label: string;
   labels: string[];
   values: number[];
   format?: (x: number) => string;
   signed?: boolean;
+  unitScale?: boolean;
 }) {
-  const max = Math.max(1e-9, ...values.map(Math.abs));
+  const max = unitScale ? 1 : Math.max(1e-9, ...values.map(Math.abs));
   const base = signed ? 380 : 180,
     scale = (signed ? 170 : 360) / max;
+  const axisY = 45 + 38 * values.length;
   return (
-    <Plot label={label} height={80 + 38 * values.length}>
+    <Plot
+      label={unitScale ? `${label}，统一刻度 0–1` : label}
+      height={80 + 38 * values.length}
+    >
       <text x={20} y={27} className="bio-svg-title">
         {label}
       </text>
+      {unitScale &&
+        [0, 0.25, 0.5, 0.75, 1].map((tick) => (
+          <g key={tick} aria-hidden="true">
+            <line
+              x1={base + tick * scale}
+              x2={base + tick * scale}
+              y1={41}
+              y2={axisY}
+              stroke="#d6dfe9"
+            />
+            <text x={base + tick * scale} y={axisY + 19} textAnchor="middle">
+              {tick}
+            </text>
+          </g>
+        ))}
       {values.map((v, i) => (
         <g key={labels[i]}>
           <text x={20} y={63 + i * 38}>
@@ -343,7 +387,7 @@ function Bars({
           <rect
             x={v < 0 ? base + v * scale : base}
             y={46 + i * 38}
-            width={Math.max(0.5, Math.abs(v) * scale)}
+            width={unitScale ? v * scale : Math.max(0.5, Math.abs(v) * scale)}
             height={22}
             fill={colors[i % 3]}
           />
@@ -1439,11 +1483,13 @@ function GATExperiment({ returnLink }: { returnLink?: ReactNode }) {
             label="Attention α：同一 neighbor set 内归一化"
             labels={r.labels}
             values={r.weights}
+            unitScale
           />
           <Bars
             label="Message α × value：实际加进 output 的量"
             labels={r.labels}
             values={r.messages}
+            unitScale
           />
         </div>
       </ExperimentCharts>
