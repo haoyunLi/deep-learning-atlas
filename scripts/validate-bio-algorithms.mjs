@@ -529,7 +529,7 @@ for (const [kind, heading] of Object.entries(expectedHeadings)) {
   );
   assert.equal(
     (html.match(/<svg\b/g) || []).length,
-    kind === "em" ? 3 : 2,
+    kind === "em" || kind === "gcn" ? 3 : 2,
     `${kind}: full mechanism figures and any compact chart render`,
   );
   if (kind === "em") {
@@ -554,6 +554,12 @@ for (const [kind, heading] of Object.entries(expectedHeadings)) {
         near(barWidths[i], 360 * value, "Both GAT figures use the same 0–1 bar scale");
       }
     }
+  }
+  if (kind === "gcn") {
+    assert.match(html, /Layer 0 · Mean feature gap 1.000/);
+    assert.match(html, /Boundary edge 2–3 weight 1.0/);
+    assert.equal((html.match(/data-gcn-node=/g) || []).length, 6);
+    assert.match(html, /展开完整图/);
   }
   const fieldsets = [
     ...html.matchAll(/<fieldset\b[^>]*>([\s\S]*?)<\/fieldset>/g),

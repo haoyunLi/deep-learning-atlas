@@ -1207,9 +1207,16 @@ function GAEExperiment({ returnLink }: { returnLink?: ReactNode }) {
 function GCNExperiment({ returnLink }: { returnLink?: ReactNode }) {
   const [bridge, setBridge] = useExperimentSetting<number>("bridge", 1),
     [loops, setLoops] = useExperimentSetting<number>("loops", 1);
+  const [fullFigures, setFullFigures] = useExperimentSetting<boolean>(
+    "full-figures",
+    false,
+  );
+  const figuresId = useId();
   const seq = useSequence(8);
   const r = gcnExperiment(bridge, loops, 8),
     h = r.history[seq.step];
+  const nodeX = [26, 71, 116, 184, 229, 274];
+  const gap = f(r.gaps[seq.step]);
   return (
     <>
       <h2>一条跨边界 edge，怎样改变整片 tissue 的表示？</h2>
@@ -1248,8 +1255,95 @@ function GCNExperiment({ returnLink }: { returnLink?: ReactNode }) {
         Â=A+sI；Dᵢᵢ=ΣⱼÂᵢⱼ；S=D⁻¹ᐟ²ÂD⁻¹ᐟ²；h(l+1)=S h(l)
       </p>
       {seq.controls}
-      <ExperimentCharts>
-        <div className="bio-figure-pair">
+      <ExperimentCharts expanded={fullFigures}>
+        <div className="bio-gcn-overview">
+          <figure>
+            <figcaption>
+              Layer {seq.step} · Mean feature gap {gap}
+              <small>左侧均值 − 右侧均值，初始差为 1.000</small>
+            </figcaption>
+            <svg
+              viewBox="0 0 300 111"
+              role="img"
+              aria-label={`GCN Layer ${seq.step}. Mean feature gap ${gap}. Node 0–5 features: ${h.map((value) => f(value, 2)).join(", ")}. Boundary edge 2–3 weight ${f(bridge, 1)}.`}
+            >
+              <text x={71} y={16} textAnchor="middle">
+                Left domain
+              </text>
+              <text x={229} y={16} textAnchor="middle">
+                Right domain
+              </text>
+              <line
+                x1={150}
+                x2={150}
+                y1={25}
+                y2={91}
+                stroke={orange}
+                strokeDasharray="4 4"
+              />
+              {nodeX
+                .slice(0, -1)
+                .map(
+                  (x, i) =>
+                    (i !== 2 || bridge > 0) && (
+                      <line
+                        key={x}
+                        x1={x}
+                        x2={nodeX[i + 1]}
+                        y1={68}
+                        y2={68}
+                        stroke={i === 2 ? orange : blue}
+                        strokeWidth={i === 2 ? 1 + 3 * bridge : 2}
+                      />
+                    ),
+                )}
+              {h.map((value, i) => (
+                <g key={i} data-gcn-node={i}>
+                  <text x={nodeX[i]} y={41} textAnchor="middle">
+                    {i}
+                  </text>
+                  <circle
+                    cx={nodeX[i]}
+                    cy={68}
+                    r={18}
+                    fill="white"
+                    stroke={blue}
+                    strokeWidth={1.5}
+                  />
+                  <circle
+                    cx={nodeX[i]}
+                    cy={68}
+                    r={16}
+                    fill={blue}
+                    opacity={Math.min(0.28, 0.22 * value)}
+                  />
+                  <text x={nodeX[i]} y={101} textAnchor="middle">
+                    {f(value, 2)}
+                  </text>
+                </g>
+              ))}
+            </svg>
+            <p>
+              {bridge === 0
+                ? "跨边界 edge 2–3 已移除。"
+                : `橙色实线是跨边界 edge 2–3，weight = ${f(bridge, 1)}。`}
+            </p>
+          </figure>
+          <button
+            type="button"
+            className="bio-em-full-toggle"
+            aria-expanded={fullFigures}
+            aria-controls={figuresId}
+            onClick={() => setFullFigures(!fullFigures)}
+          >
+            {fullFigures ? "收起完整图" : "展开完整图"}
+          </button>
+        </div>
+        <div
+          className="bio-figure-pair bio-gcn-full"
+          id={figuresId}
+          data-open={fullFigures}
+        >
           <Plot
             label={`GCN graph at layer ${seq.step}; values ${h.map((x) => f(x)).join(", ")}`}
             height={270}
