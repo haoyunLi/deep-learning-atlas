@@ -50,5 +50,7 @@ export function lessonHref(lessonId: string, pathId?: string, currentQuery = "")
   if (pathId) next.set("path", pathId);
   for (const flag of ["animation", "sandbox", "exercise"])
     if (previous.get(flag) === "1") next.set(flag, "1");
+  const atlas = previous.get("atlas");
+  if (atlas !== null) next.set("atlas", atlas);
   return `#/lesson/${encodeURIComponent(lessonId)}${next.size ? `?${next}` : ""}`;
 }

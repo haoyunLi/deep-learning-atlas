@@ -1,4 +1,11 @@
-import { useEffect, useState, useId, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useState,
+  useId,
+  type ReactNode,
+} from "react";
+import type { Lesson } from "../data/lessons";
 import {
   countMixtureEM,
   assignmentPlanning,
@@ -8,6 +15,27 @@ import {
   contrastiveExperiment,
 } from "./bioAlgorithmMath";
 import "./bio-algorithms.css";
+
+function ExperimentControls({
+  children,
+  returnLink,
+}: {
+  children: ReactNode;
+  returnLink?: ReactNode;
+}) {
+  return (
+    <div
+      className="bio-controls"
+      id="experiment-parameters"
+      tabIndex={-1}
+      role="group"
+      aria-label="实验参数"
+    >
+      {returnLink}
+      {children}
+    </div>
+  );
+}
 
 export type BioLabKind =
   "em" | "planning" | "gae" | "gcn" | "gat" | "contrastive";
@@ -376,7 +404,7 @@ function Notes({
 const emDefaults = { gene3: 5, model: "full" };
 const emMaxGeneCount = 20;
 
-function EMExperiment() {
+function EMExperiment({ returnLink }: { returnLink?: ReactNode }) {
   const [ambient, setAmbient] = useState(emDefaults.gene3),
     [model, setModel] = useState(emDefaults.model);
   const [fullFigures, setFullFigures] = useState(false);
@@ -404,7 +432,7 @@ function EMExperiment() {
         posterior。
       </p>
       <div className="bio-em-workspace">
-        <div className="bio-controls">
+        <ExperimentControls returnLink={returnLink}>
           <Range
             label="Gene 3 count"
             value={ambient}
@@ -442,7 +470,7 @@ function EMExperiment() {
               恢复默认参数
             </button>
           </div>
-        </div>
+        </ExperimentControls>
         {seq.controls}
         <div className="bio-em-result">
           <Readout
@@ -595,6 +623,9 @@ function EMExperiment() {
           step={seq.step}
         />
       </div>
+      {returnLink && (
+        <div className="bio-course-return-bottom">{returnLink}</div>
+      )}
       <p className="bio-interpretation">
         当前 Gene 3 分给{" "}
         {labels.map((l, k) => `${l} ${f(s.allocated[2][k], 2)}`).join("，")} 个
@@ -653,7 +684,7 @@ function EMExperiment() {
     </>
   );
 }
-function PlanningExperiment() {
+function PlanningExperiment({ returnLink }: { returnLink?: ReactNode }) {
   const [gamma, setGamma] = useState(1),
     [penalty, setPenalty] = useState(1),
     [reference, setReference] = useState("BA");
@@ -666,7 +697,7 @@ function PlanningExperiment() {
         [.85,.10]；重复选同一个 cell 会在第二步扣
         penalty。只有四个方案，直接枚举就能找到此 toy objective 的最优解。
       </p>
-      <div className="bio-controls">
+      <ExperimentControls returnLink={returnLink}>
         <Range
           label="Discount γ"
           value={gamma}
@@ -703,7 +734,7 @@ function PlanningExperiment() {
         >
           恢复参数
         </button>
-      </div>
+      </ExperimentControls>
       <p className="bio-equation">
         G = score(bin 1) + γ [score(bin 2) − penalty × collision]
       </p>
@@ -807,7 +838,7 @@ function PlanningExperiment() {
     </>
   );
 }
-function GAEExperiment() {
+function GAEExperiment({ returnLink }: { returnLink?: ReactNode }) {
   const [gamma, setGamma] = useState(0.99),
     [lambda, setLambda] = useState(0.95),
     [ending, setEnding] = useState("terminal");
@@ -821,7 +852,7 @@ function GAEExperiment() {
         residual，再从最后一步向后累积 GAE。此处只有 estimator 计算，没有训练
         agent。
       </p>
-      <div className="bio-controls">
+      <ExperimentControls returnLink={returnLink}>
         <Range
           label="GAE γ"
           value={gamma}
@@ -858,7 +889,7 @@ function GAEExperiment() {
             ["truncated", "Time-limit truncation：next V=.7"],
           ]}
         />
-      </div>
+      </ExperimentControls>
       <p className="bio-equation">
         δₜ=rₜ+γV(sₜ₊₁)−V(sₜ)；Aₜ=δₜ+γλAₜ₊₁；targetₜ=Aₜ+V(sₜ)
       </p>
@@ -959,7 +990,7 @@ function GAEExperiment() {
     </>
   );
 }
-function GCNExperiment() {
+function GCNExperiment({ returnLink }: { returnLink?: ReactNode }) {
   const [bridge, setBridge] = useState(1),
     [loops, setLoops] = useState(1);
   const seq = useSequence(8);
@@ -973,7 +1004,7 @@ function GCNExperiment() {
         propagation：W=I、identity activation，没有训练。中央 bridge 控制两个
         domains 之间的信息流。
       </p>
-      <div className="bio-controls">
+      <ExperimentControls returnLink={returnLink}>
         <Range
           label="Boundary edge weight"
           value={bridge}
@@ -998,7 +1029,7 @@ function GCNExperiment() {
           }}
           hint="标准加 I 对应 1；0 可产生交替振荡。"
         />
-      </div>
+      </ExperimentControls>
       <p className="bio-equation">
         Â=A+sI；Dᵢᵢ=ΣⱼÂᵢⱼ；S=D⁻¹ᐟ²ÂD⁻¹ᐟ²；h(l+1)=S h(l)
       </p>
@@ -1129,9 +1160,11 @@ function GCNExperiment() {
     </>
   );
 }
-function GATExperiment() {
+function GATExperiment({ returnLink }: { returnLink?: ReactNode }) {
   const [temperature, setTemperature] = useState(1),
     [neighbors, setNeighbors] = useState(1);
+  const [fullFigures, setFullFigures] = useState(false);
+  const figuresId = useId();
   const r = gatExperiment(temperature, neighbors);
   return (
     <>
@@ -1142,7 +1175,7 @@ function GATExperiment() {
         values=.9、.8、.1。只推演 softmax 与 weighted aggregation，增加同样的
         boundary neighbor，观察 normalization 怎样改变。
       </p>
-      <div className="bio-controls">
+      <ExperimentControls returnLink={returnLink}>
         <Range
           label="Attention temperature τ"
           value={temperature}
@@ -1168,11 +1201,61 @@ function GATExperiment() {
         >
           恢复参数
         </button>
-      </div>
+      </ExperimentControls>
       <p className="bio-equation">
         αᵢⱼ = softmaxⱼ(eᵢⱼ/τ)；messageᵢⱼ=αᵢⱼvⱼ；outputᵢ=Σⱼmessageᵢⱼ
       </p>
-      <div className="bio-figure-pair">
+      <div className="bio-gat-overview">
+        <figure>
+          <figcaption>
+            Neighbor weights and messages
+            <small>
+              τ = {f(temperature, 2)} · {neighbors} Boundary neighbors
+            </small>
+          </figcaption>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Neighbor</th>
+                <th scope="col">Attention α</th>
+                <th scope="col">Message αv</th>
+              </tr>
+            </thead>
+            <tbody>
+              {r.labels.map((label, i) => (
+                <tr key={label}>
+                  <th scope="row">{label}</th>
+                  {[r.weights[i], r.messages[i]].map((value, column) => (
+                    <td key={column}>
+                      <span>{f(value)}</span>
+                      <div className="bio-gat-bar" aria-hidden="true">
+                        <span style={{ width: `${value * 100}%` }} />
+                      </div>
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p>
+            两列条形都用 0–1 刻度。Message 列相加得到 output {f(r.output)}。
+          </p>
+        </figure>
+        <button
+          type="button"
+          className="bio-em-full-toggle"
+          aria-expanded={fullFigures}
+          aria-controls={figuresId}
+          onClick={() => setFullFigures(!fullFigures)}
+        >
+          {fullFigures ? "收起完整图" : "展开完整图"}
+        </button>
+      </div>
+      <div
+        className="bio-figure-pair bio-gat-full"
+        id={figuresId}
+        data-open={fullFigures}
+      >
         <Bars
           label="Attention α：同一 neighbor set 内归一化"
           labels={r.labels}
@@ -1184,6 +1267,9 @@ function GATExperiment() {
           values={r.messages}
         />
       </div>
+      {returnLink && (
+        <div className="bio-course-return-bottom">{returnLink}</div>
+      )}
       <Readout
         values={[
           ["GAT stage output", f(r.output)],
@@ -1227,7 +1313,7 @@ function GATExperiment() {
     </>
   );
 }
-function ContrastiveExperiment() {
+function ContrastiveExperiment({ returnLink }: { returnLink?: ReactNode }) {
   const [temperature, setTemperature] = useState(0.2),
     [included, setIncluded] = useState("yes");
   const r = contrastiveExperiment(temperature, included === "yes"),
@@ -1246,7 +1332,7 @@ function ContrastiveExperiment() {
         negative 就构成 false negative。不同任务下，same cell type
         也可能需要区分细微状态。
       </p>
-      <div className="bio-controls">
+      <ExperimentControls returnLink={returnLink}>
         <Range
           label="InfoNCE temperature τ"
           value={temperature}
@@ -1273,7 +1359,7 @@ function ContrastiveExperiment() {
         >
           恢复参数
         </button>
-      </div>
+      </ExperimentControls>
       <p className="bio-equation">
         L = −log p(positive)；pⱼ=softmax(sⱼ/τ)；∂L/∂sⱼ = [pⱼ−1(j=positive)]/τ
       </p>
@@ -1353,12 +1439,36 @@ const components = {
   gat: GATExperiment,
   contrastive: ContrastiveExperiment,
 };
-export default function BioAlgorithmLab({ query }: { query: string }) {
-  const raw = new URLSearchParams(query).get("lab") || "em";
+export default function BioAlgorithmLab({
+  query,
+  sourceLesson,
+}: {
+  query: string;
+  sourceLesson?: Pick<Lesson, "id" | "title">;
+}) {
+  const params = new URLSearchParams(query);
+  const raw = params.get("lab") || "em";
   const kind: BioLabKind = Object.hasOwn(names, raw)
     ? (raw as BioLabKind)
     : "em";
   const Component = components[kind];
+  const focusParameters = params.get("focus") === "parameters";
+  useLayoutEffect(() => {
+    if (!focusParameters) return;
+    const target = document.getElementById("experiment-parameters");
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ behavior: "instant", block: "start" });
+  }, [kind, focusParameters, query]);
+  const reading = new URLSearchParams(params.get("reading") || "");
+  reading.set("focus", "experiment");
+  const returnLink = sourceLesson && (
+    <a
+      className="bio-course-return"
+      href={`#/lesson/${encodeURIComponent(sourceLesson.id)}?${reading}`}
+    >
+      返回原课程 <span>{sourceLesson.title}</span>
+    </a>
+  );
   return (
     <main className="bio-lab page-gutter">
       <header>
@@ -1377,18 +1487,25 @@ export default function BioAlgorithmLab({ query }: { query: string }) {
         className="bio-lab-tabs"
         aria-label="Biological algorithm experiments"
       >
-        {Object.entries(names).map(([id, name]) => (
-          <a
-            key={id}
-            href={`#/bio-algorithms?lab=${id}`}
-            aria-current={kind === id ? "page" : undefined}
-          >
-            {name}
-          </a>
-        ))}
+        {Object.entries(names).map(([id, name]) => {
+          const next = new URLSearchParams(params);
+          next.set("lab", id);
+          return (
+            <a
+              key={id}
+              href={`#/bio-algorithms?${next}`}
+              aria-current={kind === id ? "page" : undefined}
+            >
+              {name}
+            </a>
+          );
+        })}
       </nav>
       <section key={kind} className="bio-experiment">
-        <Component />
+        <Component returnLink={returnLink} />
+        {returnLink && kind !== "em" && kind !== "gat" && (
+          <div className="bio-course-return-bottom">{returnLink}</div>
+        )}
       </section>
       <footer className="bio-lab-footer">
         <h2>从假设，到可检验的结果</h2>

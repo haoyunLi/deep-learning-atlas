@@ -710,6 +710,7 @@ svg {
   font-weight: 600;
   color: var(--blue);
 }
+.lesson-search-return { display: none; }
 .aside-rule {
   height: 1px;
   background: #b9c8dd;
@@ -1657,6 +1658,14 @@ svg {
   }
   .detail-main {
     padding: 26px var(--gutter) 58px;
+  }
+  .lesson-search-return {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-bottom: 8px;
+    color: var(--blue);
+    font-size: 14px;
   }
   .detail-main h1 {
     font-size: 36px;

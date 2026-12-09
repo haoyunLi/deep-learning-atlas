@@ -37,6 +37,7 @@ assert.equal(resolveLessonNavigation(catalogue[0],undefined,catalogue).previousI
 assert.equal(resolveLessonNavigation(catalogue.at(-1),undefined,catalogue).nextId,undefined);
 assert.equal(lessonHref('attention','two-kinds-of-heads','animation=1&exercise=1&sandbox=1&path=wrong&unused=value'),'#/lesson/attention?path=two-kinds-of-heads&animation=1&sandbox=1&exercise=1');
 assert.equal(lessonHref('attention',undefined,'animation=0&exercise=bogus'),'#/lesson/attention');
+assert.equal(new URLSearchParams(lessonHref('gat',undefined,'atlas=q%3DGAT%26category%3Dfrontiers').split('?')[1]).get('atlas'),'q=GAT&category=frontiers');
 const app=readFileSync('src/App.tsx','utf8'),landscape=readFileSync('src/components/AILandscape.tsx','utf8');
 assert.ok(app.includes('lessonHref(lesson.id, path.id)'));
 assert.ok(app.includes('routeQuery={routeQuery}'));

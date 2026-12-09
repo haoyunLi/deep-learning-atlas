@@ -51,6 +51,27 @@
   margin: 24px 0;
   align-items: start;
 }
+.bio-course-return {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-content: center;
+  gap: 2px 8px;
+  grid-column: 1 / -1;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #d6dfe9;
+  border-radius: 5px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.bio-course-return span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.bio-course-return-bottom {
+  margin-block: 16px 24px;
+}
 .bio-range,
 .bio-choice {
   display: grid;
@@ -165,7 +186,8 @@
   color: #245fbd;
   text-align: left;
 }
-.bio-em-overview {
+.bio-em-overview,
+.bio-gat-overview {
   display: none;
 }
 .bio-em-result {
@@ -214,12 +236,13 @@
   max-height: 360px;
 }
 @media (max-width: 760px) {
-  .bio-em-overview {
+  .bio-em-overview,
+  .bio-gat-overview {
     display: grid;
     gap: 12px;
     margin-block: 16px;
   }
-  .bio-em-overview figure {
+  :is(.bio-em-overview, .bio-gat-overview) figure {
     min-width: 0;
     margin: 0;
     padding: 12px;
@@ -227,12 +250,12 @@
     border: 1px solid #d6dfe9;
     border-radius: 8px;
   }
-  .bio-em-overview figcaption {
+  :is(.bio-em-overview, .bio-gat-overview) figcaption {
     margin-bottom: 10px;
     font-size: 14px;
     font-weight: 600;
   }
-  .bio-em-overview figcaption small {
+  :is(.bio-em-overview, .bio-gat-overview) figcaption small {
     display: block;
     margin-top: 2px;
     color: #546684;
@@ -287,7 +310,42 @@
     font-size: 13px;
     font-variant-numeric: tabular-nums;
   }
-  .bio-em-full[data-open="false"] {
+  .bio-gat-overview table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+    color: #14284b;
+  }
+  .bio-gat-overview th,
+  .bio-gat-overview td {
+    text-align: left;
+    padding: 7px 4px;
+    border-bottom: 1px solid #d6dfe9;
+    overflow-wrap: anywhere;
+  }
+  .bio-gat-overview tbody th {
+    font-weight: 500;
+  }
+  .bio-gat-bar {
+    background: #e2e9f3;
+    height: 4px;
+    margin-top: 4px;
+  }
+  .bio-gat-bar span {
+    display: block;
+    height: 100%;
+    background: #245fbd;
+  }
+  .bio-gat-overview td:last-child .bio-gat-bar span {
+    background: #167b73;
+  }
+  .bio-gat-overview p {
+    font-size: 13px;
+    margin: 8px 0 0;
+  }
+  :is(.bio-em-full, .bio-gat-full)[data-open="false"] {
     display: none;
   }
 }

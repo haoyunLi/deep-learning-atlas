@@ -534,6 +534,12 @@ for (const [kind, heading] of Object.entries(expectedHeadings)) {
     assert.match(html, /回到第 0 步/);
     assert.match(html, /恢复默认参数/);
   }
+  if (kind === "gat") {
+    assert.match(html, /Neighbor weights and messages/);
+    assert.match(html, /Attention α/);
+    assert.match(html, /Message αv/);
+    assert.match(html, /展开完整图/);
+  }
   const fieldsets = [
     ...html.matchAll(/<fieldset\b[^>]*>([\s\S]*?)<\/fieldset>/g),
   ];

@@ -1,6 +1,8 @@
+import { useLayoutEffect, useRef } from "react";
 import { bioInferenceFigures } from "../data/bioInferenceFigures";
 import { bioGraphFigures } from "../data/bioGraphFigures";
 import "./bio-algorithms.css";
+import { bioExperimentHref } from "../lib/routing";
 const figures = { ...bioInferenceFigures, ...bioGraphFigures };
 const related: Record<string, string> = {
   "expectation-maximization": "em",
@@ -14,17 +16,51 @@ const related: Record<string, string> = {
   "contrastive-learning": "contrastive",
   scvi: "em",
 };
-export default function BioLessonFigure({ lessonId }: { lessonId: string }) {
+export default function BioLessonFigure({
+  lessonId,
+  lessonQuery = "",
+  resumeExperiment = false,
+}: {
+  lessonId: string;
+  lessonQuery?: string;
+  resumeExperiment?: boolean;
+}) {
   const figure = figures[lessonId];
+  const lab = figure?.lab || related[lessonId];
+  const opener = useRef<HTMLAnchorElement>(null);
+  useLayoutEffect(() => {
+    if (!resumeExperiment || !opener.current) return;
+    opener.current.focus({ preventScroll: true });
+    opener.current.scrollIntoView({ behavior: "instant", block: "center" });
+  }, [lessonId, resumeExperiment]);
+  if (!lab) return null;
+  const linkProps = {
+    ref: opener,
+    href: bioExperimentHref(lab, lessonId, lessonQuery),
+    onClick: (event: React.MouseEvent<HTMLAnchorElement>) => {
+      if (
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      )
+        return;
+      window.history.replaceState(
+        { ...window.history.state, resumeExperiment: true },
+        "",
+      );
+    },
+  };
   if (!figure)
-    return related[lessonId] ? (
+    return (
       <p className="lesson-research-context">
-        <a href={`#/bio-algorithms?lab=${related[lessonId]}`}>
+        <a {...linkProps}>
           把本课接到 Single-cell / Spatial：打开可计算的 biological algorithm
           lab →
         </a>
       </p>
-    ) : null;
+    );
   return (
     <figure className="bio-lesson-figure">
       <h2>{figure.question}</h2>
@@ -39,9 +75,7 @@ export default function BioLessonFigure({ lessonId }: { lessonId: string }) {
       </ol>
       <figcaption>
         <p>{figure.caption}</p>
-        <a href={`#/bio-algorithms?lab=${figure.lab}`}>
-          在相关数值实验中改变参数，检验这个机制 →
-        </a>
+        <a {...linkProps}>在相关数值实验中改变参数，检验这个机制 →</a>
       </figcaption>
     </figure>
   );

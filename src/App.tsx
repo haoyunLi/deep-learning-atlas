@@ -22,7 +22,7 @@ import RouteErrorBoundary from "./components/RouteErrorBoundary";
 const LessonInteractive = lazy(() => import("./components/LessonInteractive"));
 import { useStudyState, toggleCompleted, visitLesson } from "./lib/studyState";
 import { lessonSearchRank, matchesLesson } from "./lib/search";
-import { hashParts, replaceHash } from "./lib/routing";
+import { atlasQuery, hashParts, replaceHash } from "./lib/routing";
 import "./study.css";
 import "./practice.css";
 import "./animation.css";
@@ -272,6 +272,14 @@ function Home({
         params.set(key, value);
     replaceHash("/atlas", params);
   }
+  const searchContext = atlasQuery(
+    new URLSearchParams({
+      q: query,
+      category: category === "all" ? "" : category,
+      sort: sort === "auto" ? "" : sort,
+      status: status === "all" ? "" : status,
+    }),
+  );
   const filtered = useMemo(
     () =>
       lessons
@@ -585,7 +593,10 @@ function Home({
           {filtered.length ? (
             filtered.map((lesson, i) => (
               <div className="lesson-row" key={lesson.id}>
-                <a className="lesson-row-main" href={`#/lesson/${lesson.id}`}>
+                <a
+                  className="lesson-row-main"
+                  href={`#/lesson/${lesson.id}?${new URLSearchParams({ atlas: searchContext })}`}
+                >
                   <span className="lesson-no">
                     {String(lessons.indexOf(lesson) + 1).padStart(2, "0")}
                   </span>
@@ -663,12 +674,14 @@ function TextList({ items }: { items: string[] }) {
 function Detail({
   id,
   routeQuery = "",
+  resumeExperiment = false,
   showAnimation = false,
   showSandbox = false,
   showExercise = false,
 }: {
   id: string;
   routeQuery?: string;
+  resumeExperiment?: boolean;
   showAnimation?: boolean;
   showSandbox?: boolean;
   showExercise?: boolean;
@@ -680,6 +693,7 @@ function Detail({
     visitLesson(id);
   }, [id]);
   useLayoutEffect(() => {
+    if (resumeExperiment) return;
     window.scrollTo({ top: 0 });
     if (!showAnimation && !showSandbox && !showExercise) return;
     document
@@ -687,7 +701,7 @@ function Detail({
         showExercise ? "exercises" : showSandbox ? "sandbox" : "animation",
       )
       ?.scrollIntoView({ behavior: "instant" });
-  }, [id, showAnimation, showSandbox, showExercise]);
+  }, [id, resumeExperiment, showAnimation, showSandbox, showExercise]);
   if (!lesson)
     return (
       <div className="not-found page-gutter">
@@ -698,7 +712,13 @@ function Detail({
       </div>
     );
   const index = lessons.indexOf(lesson);
-  const requestedPath = new URLSearchParams(routeQuery).get("path");
+  const readingParams = new URLSearchParams(routeQuery);
+  const requestedPath = readingParams.get("path");
+  const fromAtlas = readingParams.has("atlas");
+  const searchContext = atlasQuery(
+    new URLSearchParams(readingParams.get("atlas") || ""),
+  );
+  const atlasHref = `#/atlas${searchContext ? `?${searchContext}` : ""}`;
   const navigation = resolveLessonNavigation(
     id,
     requestedPath,
@@ -740,8 +760,8 @@ function Detail({
   return (
     <main className="detail-layout">
       <aside className="detail-left">
-        <a className="back-link" href="#/atlas">
-          ← 返回算法图谱
+        <a className="back-link" href={atlasHref}>
+          ← {fromAtlas ? "返回找课结果" : "返回算法图谱"}
         </a>
         <div className="aside-rule" />
         <strong className="aside-title" id="lesson-toc-title">
@@ -784,6 +804,11 @@ function Detail({
         </div>
       </aside>
       <article className="detail-main">
+        {fromAtlas && (
+          <a className="lesson-search-return" href={atlasHref}>
+            ← 返回找课结果
+          </a>
+        )}
         <div className="detail-topline">
           <span>
             {String(index + 1).padStart(2, "0")} /{" "}
@@ -877,7 +902,11 @@ function Detail({
           <p>{lesson.intuition}</p>
         </section>
         <Suspense fallback={null}>
-          <BioLessonFigure lessonId={lesson.id} />
+          <BioLessonFigure
+            lessonId={lesson.id}
+            lessonQuery={routeQuery}
+            resumeExperiment={resumeExperiment}
+          />
           <BreadthLessonFigure lessonId={lesson.id} />
         </Suspense>
         <Suspense
@@ -1450,16 +1479,23 @@ function Footer() {
 }
 
 function App() {
-  const [route, setRoute] = useState(
-    () => window.location.hash.slice(1) || "/",
-  );
-  const { path, params } = hashParts(route);
+  const [locationState, setLocationState] = useState(() => ({
+    route: window.location.hash.slice(1) || "/",
+    resumeExperiment: window.history.state?.resumeExperiment === true,
+  }));
+  const { path, params } = hashParts(locationState.route);
   const routeQuery = params.toString();
   useEffect(() => {
     const update = () => {
       const next = window.location.hash.slice(1) || "/";
-      setRoute((previous) => {
-        const before = hashParts(previous).path,
+      const resumeExperiment = window.history.state?.resumeExperiment === true;
+      setLocationState((previous) => {
+        if (
+          previous.route === next &&
+          previous.resumeExperiment === resumeExperiment
+        )
+          return previous;
+        const before = hashParts(previous.route).path,
           after = hashParts(next).path;
         if (
           before !== after &&
@@ -1469,7 +1505,7 @@ function App() {
           )
         )
           window.scrollTo({ top: 0, behavior: "instant" });
-        return next;
+        return { route: next, resumeExperiment };
       });
     };
     window.addEventListener("hashchange", update);
@@ -1518,6 +1554,9 @@ function App() {
       <Detail
         id={lessonId}
         routeQuery={routeQuery}
+        resumeExperiment={
+          params.get("focus") === "experiment" || locationState.resumeExperiment
+        }
         showAnimation={params.get("animation") === "1"}
         showSandbox={params.get("sandbox") === "1"}
         showExercise={params.get("exercise") === "1"}
@@ -1529,7 +1568,14 @@ function App() {
   else if (path === "/ai-depth") page = <AIDepthLab query={routeQuery} />;
   else if (path === "/ai-labs") page = <AIBreadthLab query={routeQuery} />;
   else if (path === "/bio-algorithms")
-    page = <BioAlgorithmLab query={routeQuery} />;
+    page = (
+      <BioAlgorithmLab
+        query={routeQuery}
+        sourceLesson={lessons.find(
+          (lesson) => lesson.id === params.get("from"),
+        )}
+      />
+    );
   else if (path === "/compare") page = <Compare routeQuery={routeQuery} />;
   else if (path === "/guide") page = <ModelGuide />;
   else if (path === "/glossary") page = <GlossaryPage />;
