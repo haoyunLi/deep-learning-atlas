@@ -131,6 +131,26 @@ const c51: PaperCase = {
     failure:
       "若目标概率之和小于 1，检查上下索引相等时是否丢了整笔概率。终止状态要把未来回报项置零。",
   },
+  practice: {
+    clue: "若边界仍是 4，所有落在刻度上的回报加权平均后能超过 4 吗？",
+    see: 1,
+    tasks: [
+      {
+        prompt: "让所有回报都落在 [0, 4] 内，r 最大能设到多少？",
+        answer: 2,
+        step: 1,
+        hint: "看最右边的回报 r + 0.5 × 4。它不能超过 4，再增加一格试试。",
+        why: "r = 2 时最右边刚好是 4。再加 0.25，这一项就会被截断。投影仍保留总概率 1。",
+      },
+      {
+        prompt: "让投影后的均值比投影前恰好少 0.15。",
+        answer: 2.5,
+        step: 3,
+        hint: "最右一项的概率是 0.3。想想它超出 4 多少，才会让均值少 0.15。",
+        why: "只有最右项越界。它从 4.5 变成 4，均值少了 0.30 × 0.5 = 0.15。",
+      },
+    ],
+  },
   check: {
     prompt:
       "r = 3 时，把 [0, 4] 内的刻度从 3 个加到 51 个，能恢复 4.1 的均值吗？",
@@ -254,6 +274,26 @@ const contrastive: PaperCase = {
     failure:
       "最近邻被强行推远时，抽查高相似度负例是否其实是同一对象。先修正 False Negative，再试降温。",
   },
+  practice: {
+    clue: "看两种分母。只在负例内算出的占比，能告诉你包含正例的概率是多少吗？",
+    see: 2,
+    tasks: [
+      {
+        prompt: "让最难负例占负例梯度的 95% 以上。",
+        answer: 0.05,
+        step: 3,
+        hint: "固定三个相似度。把 τ 减半，最高分和次高分的差距在指数里会怎样变化？",
+        why: "当 τ = 0.05，第一项约占 98.17%。这里的分母只包括三个负例。",
+      },
+      {
+        prompt: "在哪一格，最难负例的梯度大小超过 2.5？",
+        answer: 0.1,
+        step: 2,
+        hint: "看 P / τ。降低 τ 时，分母缩小，正例也会挤走负例的概率。试着对照相邻两格。",
+        why: "τ = 0.10 时约为 2.58。降到 0.05，份额更集中，绝对梯度却降到约 2.38。",
+      },
+    ],
+  },
   check: {
     prompt: "最难负例占到负例梯度的 98%，可以断言什么？",
     options: [
@@ -373,6 +413,26 @@ const distillation: PaperCase = {
     failure:
       "H&E 迁移时，核对区域配准、按患者拆分，并加入打乱配对的对照。仅凭 H&E 推断的信号仍需实测 RNA 验证。",
   },
+  practice: {
+    clue: "分清训练时能看到的模态和评估时可用的输入。把评估集 RNA 给模型会改变什么？",
+    see: 3,
+    tasks: [
+      {
+        prompt: "在哪个错配比例下，训练误差达到峰值 0.5？",
+        answer: 50,
+        step: 2,
+        hint: "想想同一张图对应两种目标时，哪种混合最难同时满足。",
+        why: "两类各占一半，平均目标为 [0.5, 0.5]。无论抽到哪一类，平方距离都是 0.5。",
+      },
+      {
+        prompt: "让训练误差归零，但在正确配对上误差达到 2。",
+        answer: 100,
+        step: 3,
+        hint: "训练目标全都一致时可能零误差。检查这个一致的目标究竟指向哪个通道。",
+        why: "全部错配时 student 学到 [0, 1]。它能完美拟合错误目标，却与 [1, 0] 相差 1² + 1²。",
+      },
+    ],
+  },
   check: {
     prompt: "目标是只用 H&E 推理。怎样评估训练时使用 RNA 是否有帮助？",
     options: [
@@ -488,6 +548,26 @@ const omiclip: PaperCase = {
     failure:
       "若原始相似度有负值或总和接近 0，权重可能超界或不稳定。先看分布、图像配准和参考覆盖，再判断是否需要换权重。",
   },
+  practice: {
+    clue: "把参考库与待预测 spot 分开。相似度检索和事后核对，分别需要哪些数据？",
+    see: 0,
+    tasks: [
+      {
+        prompt: "让预测表达等于两个参考值的中点 5。",
+        answer: 0.6,
+        step: 2,
+        hint: "中点意味着两项权重各一半。A 的相似度固定在 0.60。",
+        why: "两个相似度同为 0.60，权重各为 50%，得到 (2 + 8) / 2 = 5。",
+      },
+      {
+        prompt: "让 B 拿到 60% 的预测权重。",
+        answer: 0.9,
+        step: 2,
+        hint: "目标是 s(B) / (0.60 + s(B)) = 0.60。别把相似度直接当成百分比。",
+        why: "0.90 / 1.50 = 60%。检索先选中 B，预测仍保留 A 的 40%，所以结果是 5.60。",
+      },
+    ],
+  },
   check: {
     prompt: "新 spot 只提供 H&E。哪一种做法符合这个例子的验证条件？",
     options: [
@@ -499,9 +579,157 @@ const omiclip: PaperCase = {
     why: "查询只使用新图像，训练参考仍要保留 RNA。新 spot 的实测表达留给独立评价，不能参与近邻选择。",
   },
 };
+const boundary: PaperCase = {
+  id: "boundary",
+  name: "Cyto R-CNN",
+  year: "2024",
+  ai: "segmentation-task-metrics",
+  bio: "sp03",
+  keywords: [
+    "CytoNuke",
+    "H&E",
+    "whole-cell segmentation",
+    "mask IoU",
+    "cell boundary",
+  ],
+  question: "两个 nucleus 都找对了，whole-cell mask 也对吗？",
+  source: {
+    title: "Cyto R-CNN and CytoNuke Dataset",
+    url: "https://arxiv.org/pdf/2401.15638v2#page=1",
+    where: "Fig. 2 · 核候选框与两条 mask 分支",
+    finding:
+      "先从 nucleus 提出候选区域，再用两个分支分别估计核和完整细胞。放大候选框只限定搜索范围，真正的 cell mask 还要预测。这里固定实例匹配，只比较两张 mask 的 IoU。论文的 AP 还涉及检测排序与匹配。",
+  },
+  input:
+    "两颗核位置固定，各占一列。12 列等高，参考边界在第 6 列后。竖实线是预测边界，黑框是核，圆点是同一基因的 transcript。",
+  control: {
+    label: "A 占左侧几列",
+    min: 3,
+    max: 9,
+    step: 1,
+    initial: 5,
+    unit: " 列",
+    hint: "固定第 5 列做对照，换到第 7 列。两个 IoU 谁变大？再去 Bio/CS 查同样的偏移是否带来同样的计数误差。",
+  },
+  presets: [
+    { label: "参考边界", value: 6 },
+    { label: "右移一列", value: 7 },
+  ],
+  run(cut) {
+    const ia = Math.min(6, cut),
+      ua = Math.max(6, cut),
+      ib = 12 - ua,
+      ub = 12 - ia;
+    const score = (n: number, d: number) => +((100 * n) / d).toFixed(2);
+    const a = score(ia, ua),
+      b = score(ib, ub);
+    const gap = Math.abs(cut - 6),
+      mean = score((ia / ua + ib / ub) / 2, 1);
+    return {
+      headline: "两核 IoU 都是 100%，完整细胞平均 IoU 为 " + mean + "%",
+      metrics: [
+        { label: "Cell A · IoU", value: a + "%" },
+        { label: "Cell B · IoU", value: b + "%" },
+      ],
+      plot: {
+        title: "按实例比较重叠面积",
+        max: 100,
+        unit: "%",
+        legend: ["Nucleus IoU", "Whole-cell IoU"],
+        rows: [
+          { label: "A", a: 100, b: a },
+          { label: "B", a: 100, b: b },
+        ],
+      },
+      steps: [
+        {
+          title: "先固定实例对应关系",
+          body: "预测 A 与参考 A 都含左核。B 都含右核。让核的预测范围和参考完全重合，只改变外边界。",
+          math: "核 A、B 各自的 IoU = 1 / 1 = 100%",
+          row: 0,
+        },
+        {
+          title: "A 的交集除以并集",
+          body: "高度相同，可直接数列。左侧区间重合的列数取较小值，至少出现一次的列数取较大值。",
+          math: "A　" + ia + " / " + ua + " ≈ " + a + "%",
+          row: 0,
+        },
+        {
+          title: "站到 B 的一侧重算",
+          body:
+            "B 从右边数。参考占 6 列，预测占 " +
+            (12 - cut) +
+            " 列。两边的分母未必相同。",
+          math: "B　" + ib + " / " + ub + " ≈ " + b + "%",
+          row: 1,
+        },
+        {
+          title: "平均前先看每个实例",
+          body: "两个细胞各占一票。若先把两个细胞合成前景，它始终覆盖全部 12 列，会漏掉内部边界误差。",
+          math:
+            "(" +
+            ia +
+            "/" +
+            ua +
+            " + " +
+            ib +
+            "/" +
+            ub +
+            ") / 2 ≈ " +
+            mean +
+            "%",
+          row: 1,
+        },
+      ],
+      explain: gap
+        ? "边界偏了 " +
+          gap +
+          " 列。只报核或整块前景的分数都会看到 100%。这里的平均值也无法告诉你错分的区域里有多少 transcript。"
+        : "两侧边界都与参考一致。左右各移一列，比一比平均分和移交的圆点数。",
+    };
+  },
+  decision: {
+    use: "关心 cell 形态或邻域时，分别报告 nucleus 和 whole-cell 实例指标。只有核标注时，可评价的直接对象就是核。",
+    tune: "先固定同一分辨率与独立患者划分。比较核扩张基线及独立 mask 分支，按 cell 尺寸与拥挤度分层。",
+    failure:
+      "核分数高但完整细胞低，先检查候选区域有没有裁掉细胞质，再分开看漏检、合并、拆分和已匹配实例的边界误差。",
+  },
+  practice: {
+    clue: "先想象删除图中的分隔线。整块前景会改变吗？哪种评价仍能看见这条线？",
+    see: 3,
+    tasks: [
+      {
+        prompt: "让 A 的 IoU 正好是 50%，同时保持核完全重合。",
+        answer: 3,
+        step: 1,
+        hint: "让 A 缩小到参考的一半。此时并集仍包含参考的 6 列。",
+        why: "A 只占 3 列。与参考重合 3 列，并集有 6 列，IoU 为 50%。核仍落在 A 内。",
+      },
+      {
+        prompt: "让 B 的 IoU 是 83.33%，且低于 A。",
+        answer: 7,
+        step: 2,
+        hint: "比较左右各偏一列。哪种偏移会令 B 只剩 5 列？",
+        why: "右移一列，B 为 5/6，A 为 6/7。反方向移动会交换两个分数，平均值不变。",
+      },
+    ],
+  },
+  check: {
+    prompt:
+      "把相邻两颗核对应的 cell 合并为一块，前景 IoU 仍是 100%。下一项检查选什么？",
+    options: [
+      "只重算核中心间距",
+      "分开匹配实例，检查合并及边界",
+      "增大前景显示对比度",
+    ],
+    correct: 1,
+    why: "语义前景只区分前景和背景。若要发现 merge，需要比较实例身份、漏配情况和各自的边界。",
+  },
+};
 export const paperCases: PaperCase[] = [
   c51,
   contrastive,
   distillation,
   omiclip,
+  boundary,
 ];

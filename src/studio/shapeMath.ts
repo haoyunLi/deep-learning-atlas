@@ -1,7 +1,70 @@
-import type { ShapeDefinition, ShapeStage, StudioDimensions } from "./types";
+import type {
+  ShapeDefinition,
+  ShapeField,
+  ShapeStage,
+  StudioDimensions,
+} from "./types";
 
-function integer(value: number, fallback = 1) {
-  return Number.isFinite(value) ? Math.max(1, Math.round(value)) : fallback;
+export function fieldIssue(field: ShapeField, value: number) {
+  if (
+    !Number.isInteger(value) ||
+    value < field.min ||
+    value > field.max ||
+    (value - field.min) % field.step
+  ) {
+    return field.step === 1
+      ? `请输入 ${field.min}–${field.max} 的整数`
+      : `请输入 ${field.min}–${field.max} 的整数，步长为 ${field.step}`;
+  }
+}
+
+export function firstFieldIssue(
+  definition: ShapeDefinition,
+  values: StudioDimensions,
+) {
+  for (const field of definition.fields) {
+    const issue = fieldIssue(field, values[field.key]);
+    if (issue) return `${field.label} · ${issue}`;
+  }
+}
+
+// Only explicit Break and Repair actions may replace a value. Never evaluate
+// dimensions that differ from the user's input while they are still typing.
+function boundedInput(definition: ShapeDefinition, values: StudioDimensions) {
+  return Object.fromEntries(
+    definition.fields.map(({ key, min, max, step }) => {
+      const value = Number.isFinite(values[key])
+        ? values[key]
+        : definition.defaults[key];
+      const snapped = min + step * Math.round((value - min) / step);
+      return [key, Math.min(max, Math.max(min, snapped))];
+    }),
+  );
+}
+
+function withInputChecks(definition: ShapeDefinition): ShapeDefinition {
+  const template = definition.stages(definition.defaults);
+  return {
+    ...definition,
+    makeError: (values) =>
+      definition.makeError(boundedInput(definition, values)),
+    repair: (values) => definition.repair(boundedInput(definition, values)),
+    stages(values) {
+      const issue = firstFieldIssue(definition, values);
+      if (!issue) return definition.stages(values);
+      return template.map(({ id, label, commonErrors }) => ({
+        id,
+        label,
+        commonErrors,
+        operation: "等待输入",
+        input: "—",
+        output: "暂停计算",
+        why: "请先修正标出的尺寸，或点击自动修复。",
+        parameters: "—",
+        error: issue,
+      }));
+    },
+  };
 }
 
 function stage(
@@ -43,31 +106,25 @@ const cnn: ShapeDefinition = {
     { key: "S", label: "步幅 S", min: 1, max: 4, step: 1 },
     { key: "P", label: "填充 P", min: 0, max: 6, step: 1 },
   ],
-  makeError: (values) => ({ ...values, K: integer(values.H) + 2, P: 0 }),
-  repair: (values) => ({ ...values, K: 3, S: 1, P: 1 }),
-  stages: (values) => {
-    const B = integer(values.B);
-    const Cin = integer(values.Cin);
-    const H = integer(values.H);
-    const W = integer(values.W);
-    const Cout = integer(values.Cout);
-    const K = integer(values.K);
-    const S = integer(values.S);
-    const P = Math.max(0, Math.round(values.P || 0));
+  makeError: (values) => ({
+    ...values,
+    H: Math.min(10, values.H),
+    K: 11,
+    P: 0,
+  }),
+  repair: (values) => ({
+    ...values,
+    K: Math.min(values.K, values.H + 2 * values.P, values.W + 2 * values.P),
+  }),
+  stages: ({ B, Cin, H, W, Cout, K, S, P }) => {
     const hRaw = (H + 2 * P - K) / S + 1;
     const wRaw = (W + 2 * P - K) / S + 1;
-    const valid =
-      hRaw >= 1 &&
-      wRaw >= 1 &&
-      Number.isInteger(hRaw) &&
-      Number.isInteger(wRaw);
+    const Hout = Math.floor(hRaw);
+    const Wout = Math.floor(wRaw);
+    const valid = Hout >= 1 && Wout >= 1;
     const error = valid
       ? undefined
-      : hRaw < 1 || wRaw < 1
-        ? `卷积核 K=${K} 大于补零后的输入；输出空间尺寸不再为正数。`
-        : `(H+2P−K)/S 与 (W+2P−K)/S 必须为整数；当前得到 ${hRaw.toFixed(2)} × ${wRaw.toFixed(2)}。`;
-    const Hout = Math.max(0, Math.floor(hRaw));
-    const Wout = Math.max(0, Math.floor(wRaw));
+      : `卷积核 K=${K} 放不进补零后的 ${H + 2 * P} × ${W + 2 * P} 输入。减小 K 或增加 P。`;
     return [
       stage(
         "input",
@@ -95,9 +152,12 @@ const cnn: ShapeDefinition = {
         `K=${K}, S=${S}`,
         `[${B},${Cin},${H + 2 * P},${W + 2 * P}]`,
         valid ? `[${B},${Cout},${Hout},${Wout}]` : "无法构造合法输出",
-        "每个输出位置聚合 Cin×K×K 个输入。",
+        "每个输出位置聚合 Cin×K×K 个输入。dilation 为 1 时，输出高度为 ⌊(H+2P−K)/S⌋+1，宽度同理。",
         `${Cout * Cin * K * K + Cout} parameters`,
-        ["忽略 stride 造成的整除条件。", "把 Cout 与空间尺寸混淆。"],
+        [
+          "stride 走不满最后一个窗口时，误用四舍五入。",
+          "把 Cout 与空间尺寸混淆。",
+        ],
         error,
       ),
       stage(
@@ -105,7 +165,7 @@ const cnn: ShapeDefinition = {
         "读出",
         "Global average pool",
         valid ? `[${B},${Cout},${Hout},${Wout}]` : "上游错误",
-        `[${B},${Cout}]`,
+        valid ? `[${B},${Cout}]` : "无法读出",
         "池化去掉空间轴，保留每个通道的总体响应。",
         "0",
         ["分类任务中直接 flatten 巨大特征图导致参数暴涨。"],
@@ -127,20 +187,15 @@ const rnn: ShapeDefinition = {
     { key: "H", label: "Hidden H", min: 1, max: 512, step: 1 },
     { key: "L", label: "真实长度 L", min: 1, max: 128, step: 1 },
   ],
-  makeError: (values) => ({ ...values, L: integer(values.T) + 3 }),
-  repair: (values) => ({
-    ...values,
-    L: Math.min(integer(values.L), integer(values.T)),
-  }),
-  stages: (values) => {
-    const B = integer(values.B);
-    const T = integer(values.T);
-    const D = integer(values.D);
-    const H = integer(values.H);
-    const L = integer(values.L);
+  makeError: (values) => {
+    const T = Math.min(values.T, 127);
+    return { ...values, T, L: T + 1 };
+  },
+  repair: (values) => ({ ...values, T: Math.max(values.L, values.T) }),
+  stages: ({ B, T, D, H, L }) => {
     const error =
       L > T
-        ? `真实长度 L=${L} 不能超过 padding 后的序列轴 T=${T}。`
+        ? `真实长度 L=${L} 超过序列轴 T=${T}。修复会加长 T，保留真实 token。`
         : undefined;
     return [
       stage(
@@ -174,7 +229,7 @@ const rnn: ShapeDefinition = {
         error ? "上游错误" : `packed: ΣLᵢ × ${D}`,
         error ? "无法计算" : `states: [${B},${T},${H}]`,
         "hidden state 把过去压缩为固定宽度状态。",
-        `约 ${3 * (D * H + H * H + H)} GRU parameters`,
+        `${3 * (D * H + H * H + 2 * H)} parameters · 单层单向 GRU，含两组 bias`,
         ["误把最后一个 padding 位置当作最后状态。", "长序列未做梯度裁剪。"],
         error ? "先修复长度张量。" : undefined,
       ),
@@ -182,11 +237,12 @@ const rnn: ShapeDefinition = {
         "head",
         "逐 token 读出",
         "Linear(H→K)",
-        `[${B},${T},${H}]`,
-        `[${B},${T},K]`,
+        error ? "上游错误" : `[${B},${T},${H}]`,
+        error ? "无法读出" : `[${B},${T},K]`,
         "序列标注保留时间轴；序列分类则选择有效末状态或池化。",
         "H×K+K",
         ["任务是序列分类却对每个 padding token 计算 loss。"],
+        error ? "先修复长度张量。" : undefined,
       ),
     ];
   },
@@ -204,21 +260,31 @@ const attention: ShapeDefinition = {
     { key: "H", label: "Heads H", min: 1, max: 32, step: 1 },
     { key: "Dh", label: "Head 宽度 Dh", min: 1, max: 128, step: 1 },
   ],
-  makeError: (values) => ({ ...values, Dh: integer(values.Dh) + 1 }),
+  makeError: (values) => ({
+    ...values,
+    Dh:
+      values.H * values.Dh !== values.D
+        ? values.Dh
+        : values.Dh === 128
+          ? 127
+          : values.Dh + 1,
+  }),
   repair: (values) => {
-    const D = integer(values.D);
-    const H = integer(values.H);
-    return D % H === 0 ? { ...values, Dh: D / H } : { ...values, H: 1, Dh: D };
+    // Keep D fixed and minimize the change to H. H=8 is always feasible on
+    // this model's 8..512 (step 8) grid. Resolve ties toward fewer heads.
+    const { D, H } = values;
+    let best = 8;
+    for (let heads = 1; heads <= 32; heads++) {
+      if (D % heads || D / heads > 128) continue;
+      const delta = Math.abs(heads - H) - Math.abs(best - H);
+      if (delta < 0 || (delta === 0 && heads < best)) best = heads;
+    }
+    return { ...values, H: best, Dh: D / best };
   },
-  stages: (values) => {
-    const B = integer(values.B);
-    const T = integer(values.T);
-    const D = integer(values.D);
-    const H = integer(values.H);
-    const Dh = integer(values.Dh);
+  stages: ({ B, T, D, H, Dh }) => {
     const error =
       D !== H * Dh
-        ? `D 必须等于 H × Dh；当前 ${D} ≠ ${H} × ${Dh} = ${H * Dh}。`
+        ? `D 必须等于 H × Dh。当前 ${D} ≠ ${H} × ${Dh} = ${H * Dh}。修复时保留 D，优先选最接近的可行 H。`
         : undefined;
     return [
       stage(
@@ -281,27 +347,24 @@ const unet: ShapeDefinition = {
     { key: "base", label: "基础通道", min: 8, max: 128, step: 8 },
     { key: "depth", label: "下采样层数", min: 1, max: 6, step: 1 },
   ],
-  makeError: (values) => ({ ...values, H: integer(values.H) + 1 }),
+  makeError: (values) => ({
+    ...values,
+    H: values.H % 2 ? values.H : values.H === 512 ? 511 : values.H + 1,
+  }),
   repair: (values) => {
-    const factor = 2 ** integer(values.depth);
+    const factor = 2 ** values.depth;
     return {
       ...values,
-      H: Math.ceil(integer(values.H) / factor) * factor,
-      W: Math.ceil(integer(values.W) / factor) * factor,
+      H: Math.ceil(values.H / factor) * factor,
+      W: Math.ceil(values.W / factor) * factor,
     };
   },
-  stages: (values) => {
-    const B = integer(values.B);
-    const C = integer(values.C);
-    const H = integer(values.H);
-    const W = integer(values.W);
-    const base = integer(values.base);
-    const depth = integer(values.depth);
+  stages: ({ B, C, H, W, base, depth }) => {
     const factor = 2 ** depth;
     const valid = H % factor === 0 && W % factor === 0;
     const error = valid
       ? undefined
-      : `H 与 W 必须能被 2^depth=${factor} 整除；当前 ${H}×${W} 会让 skip connection 对不齐。`;
+      : `本例每层缩小一半，未做裁剪。H 与 W 需被 2^depth=${factor} 整除。把 ${H} × ${W} 向上补齐，预测后再去掉补边。`;
     const hb = Math.floor(H / factor);
     const wb = Math.floor(W / factor);
     return [
@@ -322,7 +385,9 @@ const unet: ShapeDefinition = {
         `[${B},${C},${H},${W}]`,
         valid
           ? `[${B},${base * factor},${hb},${wb}]`
-          : `近似 [${B},${base * factor},${hb},${wb}]`,
+          : hb && wb
+            ? `取整后 [${B},${base * factor},${hb},${wb}]`
+            : "空间轴缩至 0",
         "分辨率下降，通道增加，并保存每层 skip。",
         "随 depth 约四倍增长",
         ["奇数尺寸在 pool 时被向下取整。"],
@@ -344,7 +409,7 @@ const unet: ShapeDefinition = {
         "像素分类头",
         "1×1 convolution",
         valid ? `[${B},${base},${H},${W}]` : "上游错误",
-        `[${B},K,${H},${W}]`,
+        valid ? `[${B},K,${H},${W}]` : "无法读出",
         "每个像素映射为 K 类 logits。",
         "base×K+K",
         ["CrossEntropy 前错误地先做 softmax。"],
@@ -366,19 +431,20 @@ const gnn: ShapeDefinition = {
     { key: "H", label: "Hidden H", min: 1, max: 512, step: 1 },
     { key: "maxIndex", label: "最大节点索引", min: 0, max: 256, step: 1 },
   ],
-  makeError: (values) => ({ ...values, maxIndex: integer(values.N) + 2 }),
+  makeError: (values) => ({
+    ...values,
+    E: Math.max(1, values.E),
+    maxIndex: values.N,
+  }),
   repair: (values) => ({
     ...values,
-    maxIndex: Math.max(0, integer(values.N) - 1),
+    maxIndex: values.E
+      ? Math.min(values.N - 1, values.maxIndex)
+      : values.maxIndex,
   }),
-  stages: (values) => {
-    const N = integer(values.N);
-    const E = Math.max(0, Math.round(values.E || 0));
-    const D = integer(values.D);
-    const H = integer(values.H);
-    const maxIndex = Math.max(0, Math.round(values.maxIndex || 0));
+  stages: ({ N, E, D, H, maxIndex }) => {
     const error =
-      maxIndex >= N
+      E > 0 && maxIndex >= N
         ? `edge_index 含节点 ${maxIndex}，但 N=${N} 时合法索引只到 ${N - 1}。`
         : undefined;
     return [
@@ -388,7 +454,9 @@ const gnn: ShapeDefinition = {
         "读取稀疏图",
         `x: [${N},${D}]`,
         `edge_index: [2,${E}]`,
-        "节点特征和连接关系分开存储。",
+        E
+          ? "节点特征和连接关系分开存储。真实数据需重建 ID 映射，直接截断索引会连错节点。"
+          : "空图没有待检查的边索引。聚合时应明确孤立节点的默认输出。",
         "0",
         ["把边表写成 [E,2] 却未转置。", "节点 ID 未重新映射到连续整数。"],
         error,
@@ -436,7 +504,7 @@ export const shapeDefinitions: ShapeDefinition[] = [
   attention,
   unet,
   gnn,
-];
+].map(withInputChecks);
 export const shapeDefinitionById = new Map(
   shapeDefinitions.map((definition) => [definition.id, definition]),
 );
@@ -446,4 +514,28 @@ export function firstShapeError(
   values: StudioDimensions,
 ) {
   return definition.stages(values).find((item) => item.error)?.error;
+}
+
+// The numerical equality beside the controls explains what passed.
+export function contractReadout(
+  definition: ShapeDefinition,
+  values: StudioDimensions,
+) {
+  const issue = firstShapeError(definition, values);
+  if (issue) return issue;
+  const { D, H, Dh, W, K, P, S, T, L, depth, N, E, maxIndex } = values;
+  switch (definition.id) {
+    case "attention":
+      return `D = H × Dh · ${D} = ${H} × ${Dh}。拆分前后每个 token 都有 ${D} 个元素。`;
+    case "cnn":
+      return `输出 ${Math.floor((H + 2 * P - K) / S) + 1} × ${Math.floor((W + 2 * P - K) / S) + 1}。滑窗只计能完整放下卷积核的位置，步幅除不尽时向下取整。`;
+    case "rnn":
+      return `L ≤ T · ${L} ≤ ${T}。这条序列有 ${T - L} 个 padding 位置。`;
+    case "unet":
+      return `每个空间轴除以 ${2 ** depth}，瓶颈为 ${H / 2 ** depth} × ${W / 2 ** depth}。逐层放大可对齐 skip。`;
+    case "gnn":
+      return E
+        ? `最大索引 ${maxIndex} 在 0–${N - 1} 内。这里假设节点从 0 连续编号。`
+        : "E = 0，空边表没有最大索引。此时需单独处理孤立节点。";
+  }
 }

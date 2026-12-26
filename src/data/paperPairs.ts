@@ -11,6 +11,30 @@ type PaperPair = {
 };
 
 export const paperPairs: Record<string, PaperPair> = {
+  boundary: {
+    name: "VitaminP",
+    title:
+      "VitaminP: cross-modal learning enables whole-cell segmentation from routine histology",
+    url: "https://arxiv.org/abs/2604.23799v1",
+    where: "预印本 v1 · Fig. 1a · Dual、Syn 与 Flex",
+    contrast:
+      "Cyto R-CNN 用核候选框引导两条分支。VitaminP 研究配对 H&E 与 mIF 提供的跨模态监督。比较方法前，要先对齐测试时能看到的信息。",
+    prompt:
+      "未来只有一张 H&E。手里已有配准的训练图像对。验证集应该交给模型哪些输入？",
+    options: [
+      {
+        label: "输入真实 mIF",
+        math: "Dual ← H&E + 配准的 mIF",
+        why: "可以评估双模态条件。但用真实 mIF 得到的分数无法直接回答只给 H&E 时会怎样。可将它单列为额外信息对照。",
+      },
+      {
+        label: "只输入 H&E",
+        math: "Flex ← H&E　或　Syn ← H&E → 合成 mIF",
+        why: "两条路径都可从 H&E 出发。Syn 系统内部生成 mIF，不能再把这张生成图当独立真值。另用留出的真实边界评价两者。",
+      },
+    ],
+    lesson: "mask-rcnn",
+  },
   c51: {
     name: "Decision Transformer",
     title: "Decision Transformer: Reinforcement Learning via Sequence Modeling",

@@ -39,21 +39,27 @@ export function bioExperimentHref(
 }
 
 // Keep reading context in internal routes only. Never accept an arbitrary return URL.
+const results = [
+  ["transfer", "返回这组变式题", ["topic", "at"]],
+  [
+    "compare",
+    "返回方法对比",
+    ["a", "b", "axis", "at", "guide", "from", "reading"],
+  ],
+  ["guide", "返回选型指南", ["task", "context", "at"]],
+  ["animations", "返回实验结果列表", ["q", "kind", "category", "at"]],
+  ["glossary", "返回术语表", ["q", "group", "at", "guide"]],
+] as const;
 export function resultLink(params: URLSearchParams) {
-  for (const source of ["animations", "glossary"]) {
+  for (const [source, label, fields] of results) {
     if (!params.has(source)) continue;
     const saved = new URLSearchParams(params.get(source) || "");
     const result = new URLSearchParams();
-    for (const key of source === "animations"
-      ? ["q", "kind", "category", "at"]
-      : ["q", "group", "at"]) {
+    for (const key of fields) {
       const value = saved.get(key);
       if (value) result.set(key, value);
     }
-    return {
-      href: "#/" + source + (result.size ? "?" + result : ""),
-      label: source === "animations" ? "返回实验结果列表" : "返回术语表",
-    };
+    return { href: "#/" + source + (result.size ? "?" + result : ""), label };
   }
 }
 
@@ -73,7 +79,14 @@ export function exampleLessonReturn(
 ) {
   const reading = new URLSearchParams(params.get("reading") || "");
   const next = new URLSearchParams({ focus });
-  for (const key of ["path", "atlas", "animations", "glossary"]) {
+  for (const key of [
+    "path",
+    "atlas",
+    "animations",
+    "glossary",
+    "guide",
+    "compare",
+  ]) {
     if (reading.has(key)) next.set(key, reading.get(key) || "");
   }
   return next;

@@ -8,6 +8,28 @@ import { bioExperimentHref } from "../lib/routing";
 import { lessons } from "../data/lessons";
 import { lessonSearchRank, matchesLesson } from "../lib/search";
 
+function lastExperiment() {
+  try {
+    const id = window.sessionStorage.getItem("ai:active-paper");
+    return paperLinks.find((p) => p.id === id && !p.pair);
+  } catch {
+    return undefined;
+  }
+}
+
+// Link directly to the matching Bio/CS case, without passing the learner's query.
+const biologyCases: Record<string, [string, string]> = {
+  enact: ["ENACT", "enact"],
+  bin2cell: ["Bin2cell", "enact&part=compare"],
+  sthd: ["STHD", "sthd"],
+  cellpose: ["Cellpose", "sthd&part=compare"],
+  scdesign3: ["scDesign3", "scdesign3"],
+  cellphonedb: ["CellPhoneDB", "scdesign3&part=compare"],
+  csgo: ["CSGO", "boundary"],
+  mesmer: ["Mesmer", "boundary&part=compare"],
+  tissuenet: ["TissueNet", "boundary&part=compare"],
+};
+
 // Offer one concrete next action alongside the best course match. Keep
 // the course as the first link and carry its search context into the lab.
 function quickExperiment(id: string, search: string) {
@@ -73,6 +95,9 @@ export default function LessonFinder({ lastId }: { lastId?: string }) {
         ]
       : matches.length && quickExperiment(matches[0].lesson.id, search);
   const last = lessons.find((l) => l.id === lastId);
+  const active = lastExperiment();
+  const term = normalizeSearch(query);
+  const other = Object.hasOwn(biologyCases, term) ? biologyCases[term] : null;
   return (
     <div className="lesson-finder">
       <form
@@ -91,7 +116,7 @@ export default function LessonFinder({ lastId }: { lastId?: string }) {
         <input
           type="search"
           aria-label="快速找课"
-          placeholder="搜 EM、图卷积…"
+          placeholder="搜 EM、梯度爆炸或课号…"
           value={draft}
           onChange={(e) => edit(e.target.value)}
           autoComplete="off"
@@ -107,8 +132,23 @@ export default function LessonFinder({ lastId }: { lastId?: string }) {
           <p role="status">
             {matches.length
               ? "找到 " + matches.length + " 节课"
-              : "没有匹配的课程，试试更短的词。"}
+              : other
+                ? "这篇论文有对应的 Bio/CS 实验。"
+                : "没有匹配的课程，试试更短的词。"}
           </p>
+          {other && (
+            <a
+              className="finder-bio"
+              href={
+                "https://haoyunli.github.io/intro-to-bio-for-computational-biology/paper-lab.html?case=" +
+                other[1]
+              }
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Bio/CS · {other[0]} 论文实验 ↗
+            </a>
+          )}
           {matches.slice(0, 3).map(({ lesson }, i) => (
             <div className="finder-match" key={lesson.id}>
               <a
@@ -150,7 +190,19 @@ export default function LessonFinder({ lastId }: { lastId?: string }) {
           )}
           <a href="#/landscape">探索 AI 全景 →</a>
           <a href="#/bio-algorithms?lab=em">Spatial 实验 →</a>
-          <a href="#/papers">论文实验 →</a>
+          <a
+            href={
+              active
+                ? "#/papers?case=" + active.id + "&part=resume"
+                : "#/papers"
+            }
+          >
+            {active
+              ? "接着算 · " +
+                (active.id === "distillation" ? "蒸馏" : active.name)
+              : "论文实验"}{" "}
+            →
+          </a>
           <a href="#/review">复习错题 →</a>
         </div>
       )}

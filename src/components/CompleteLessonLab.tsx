@@ -566,7 +566,13 @@ export function CompleteLabPlayer({
   );
 }
 
-export default function CompleteLessonLab({ lesson }: { lesson: Lesson }) {
+export default function CompleteLessonLab({
+  lesson,
+  children,
+}: {
+  lesson: Lesson;
+  children?: React.ReactNode;
+}) {
   const [lab, setLab] = useState<CompleteLab | null>(null),
     [error, setError] = useState(""),
     [attempt, setAttempt] = useState(0);
@@ -594,6 +600,7 @@ export default function CompleteLessonLab({ lesson }: { lesson: Lesson }) {
       className="complete-lesson-lab"
       aria-label={`${lesson.title}的参数与中间计算实验`}
     >
+      {children}
       {error ? (
         <div role="alert">
           <p>{error}</p>

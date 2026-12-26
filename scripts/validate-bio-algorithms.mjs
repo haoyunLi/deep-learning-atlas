@@ -23,6 +23,7 @@ const {
   assignmentPlanning,
   gaeExperiment,
   gcnExperiment,
+  gcnNodeUpdate,
   gatExperiment,
   contrastiveExperiment,
 } = module.exports;
@@ -325,6 +326,13 @@ for (const bridge of [0, 0.1, 0.5, 1]) {
         );
         if (bridge === 0 && i >= 3)
           near(value, 0, "A disconnected domain receives no signal");
+        const update = gcnNodeUpdate(result, i, l + 1);
+        near(update.feature, value, "Messages add to the current feature");
+        near(update.rowSum, total(result.normalized[i]), "Selected row sum");
+        near(update.received, (i === 2 || i === 3)
+          ? result.normalized[i][5 - i] * result.history[l][5 - i]
+          : 0, "Only a boundary neighbor can send a direct cross-domain message");
+        assert.ok(update.terms.every(t => t.weight > 0 && t.input === result.history[l][t.from]));
         if (i > 2 + l + 1)
           near(value, 0, "Signal cannot travel beyond the layer's hop count");
       }),
@@ -583,6 +591,9 @@ for (const [kind, heading] of Object.entries(expectedHeadings)) {
     assert.match(html, /Layer 0 · Mean feature gap 1.000/);
     assert.match(html, /Boundary edge 2–3 weight 1.0/);
     assert.equal((html.match(/data-gcn-node=/g) || []).length, 6);
+    assert.equal((html.match(/查看 Node [0-5] 推导/g) || []).length, 12);
+    assert.match(html,/预览 Layer 0 → 1/);
+    assert.match(html,/逐边检查 Node 2/);
     assert.match(html, /展开完整图/);
   }
   const fieldsets = [

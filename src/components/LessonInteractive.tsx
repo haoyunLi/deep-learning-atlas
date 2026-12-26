@@ -54,11 +54,18 @@ export default function LessonInteractive({
   const paper = paperLinks.find((p) => p.lesson === lesson.id);
   const params = new URLSearchParams(reading);
   const origin = resultLink(params);
+  const savedSearch = new URLSearchParams(
+    atlasQuery(new URLSearchParams(params.get("atlas") || "")),
+  );
+  savedSearch.set("at", lesson.id);
   const search =
-    origin?.href ||
-    (params.has("atlas")
-      ? "#/atlas?" + atlasQuery(new URLSearchParams(params.get("atlas") || ""))
-      : "");
+    origin?.href || (params.has("atlas") ? "#/atlas?" + savedSearch : "");
+  const back =
+    origin && params.has("compare") && jump === "animation" ? (
+      <a className="lesson-context-back" href={origin.href}>
+        ← {origin.label}
+      </a>
+    ) : null;
   return part === "quiz" ? (
     <LessonExercises
       key={lesson.id + (retry || "")}
@@ -161,9 +168,13 @@ export default function LessonInteractive({
         </p>
       )}
       {completeLabCatalog[lesson.id] ? (
-        <CompleteLessonLab key={lesson.id} lesson={lesson} />
+        <CompleteLessonLab key={lesson.id} lesson={lesson}>
+          {back}
+        </CompleteLessonLab>
       ) : (
-        <AnimatedExplainer key={lesson.id} lesson={lesson} />
+        <AnimatedExplainer key={lesson.id} lesson={lesson}>
+          {back}
+        </AnimatedExplainer>
       )}
       <FoundationContrasts key={`contrast-${lesson.id}`} lessonId={lesson.id} />
       <HandCalculationSandbox

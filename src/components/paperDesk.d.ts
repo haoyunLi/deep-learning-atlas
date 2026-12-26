@@ -13,9 +13,10 @@ export function mountPaperLab(
     tabs: string[];
     lesson: (entry: PaperCase | (typeof paperPairs)[string]) => string;
     related: { url: string; label: string };
+    resume: boolean;
     compare: boolean;
     site: "bio" | "ai";
-    similarity: number;
+    inputValue: number;
     trip: string;
   },
 ): () => void;

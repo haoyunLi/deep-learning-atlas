@@ -33,8 +33,12 @@ export default function PaperLab({ query }: { query: string }) {
       sketch: paperSketch,
       tabs,
       site: "ai",
+      resume: params.get("part") === "resume",
       trip,
-      similarity: Number(params.get("similarity")) / 100,
+      inputValue:
+        current.id === "boundary"
+          ? Number(params.get("cut"))
+          : Number(params.get("similarity")) / 100,
       compare: params.get("part") === "compare",
       back: source
         ? "#/lesson/" +
@@ -46,22 +50,27 @@ export default function PaperLab({ query }: { query: string }) {
       lesson: (entry) =>
         "#/lesson/" + ("lesson" in entry ? entry.lesson : entry.ai),
       related:
-        current.id === "omiclip"
+        current.id === "boundary"
           ? {
-              label: "Bio/CS · 看独立验证误差 ↗",
-              url: "https://haoyunli.github.io/intro-to-bio-for-computational-biology/paper-lab.html?case=omiclip",
+              label: "Bio/CS · 看 G 计数转移 ↗",
+              url: "https://haoyunli.github.io/intro-to-bio-for-computational-biology/paper-lab.html?case=boundary",
             }
-          : current.bio
+          : current.id === "omiclip"
             ? {
-                label: "Bio/CS · 跨模态证据链 ↗",
-                url:
-                  "https://haoyunli.github.io/intro-to-bio-for-computational-biology/textbook.html#" +
-                  current.bio,
+                label: "Bio/CS · 看独立验证误差 ↗",
+                url: "https://haoyunli.github.io/intro-to-bio-for-computational-biology/paper-lab.html?case=omiclip",
               }
-            : {
-                label: "Bio/CS · 空间分型实验 ↗",
-                url: "https://haoyunli.github.io/intro-to-bio-for-computational-biology/paper-lab.html?case=sthd",
-              },
+            : current.bio
+              ? {
+                  label: "Bio/CS · 跨模态证据链 ↗",
+                  url:
+                    "https://haoyunli.github.io/intro-to-bio-for-computational-biology/textbook.html#" +
+                    current.bio,
+                }
+              : {
+                  label: "Bio/CS · 空间分型实验 ↗",
+                  url: "https://haoyunli.github.io/intro-to-bio-for-computational-biology/paper-lab.html?case=sthd",
+                },
     });
   }, [query]);
   return <main ref={root} className="paper-lab" />;

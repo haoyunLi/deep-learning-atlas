@@ -35,5 +35,10 @@ export type PaperCase = {
     explain: string; // dynamic mechanism
   };
   decision: { use: string; tune: string; failure: string }; // how choose, settings, debug
+  practice: {
+    clue: string;
+    see: number; // zero-based calculation for the final check
+    tasks: { prompt: string; answer: number; step: number; hint: string; why: string }[];
+  };
   check: { prompt: string; options: string[]; correct: number; why: string }; // 0-based
 };

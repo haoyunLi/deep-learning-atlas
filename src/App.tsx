@@ -11,6 +11,7 @@ import {
   useEffect,
   useLayoutEffect,
   useMemo,
+  useRef,
   useState,
 } from "react";
 import { categories, lessons, type Lesson } from "./data/lessons";
@@ -44,8 +45,10 @@ import "./study.css";
 import "./practice.css";
 import "./animation.css";
 import "./research.css";
+const Transfer = lazy(() => import("./components/Transfer"));
 const StudyReview = lazy(() => import("./components/StudyReview"));
 const GlossaryPage = lazy(() => import("./components/GlossaryPage"));
+const Compare = lazy(() => import("./components/Compare"));
 const ModelGuide = lazy(() => import("./components/ModelGuide"));
 const PracticeHub = lazy(() => import("./components/PracticeHub"));
 const StudioPage = lazy(() => import("./components/studio/StudioPage"));
@@ -252,7 +255,11 @@ function Home({
   const [category, setCategory] = useState(params.get("category") || "all");
   const [sort, setSort] = useState(atlasSort(params.get("sort")));
   const [status, setStatus] = useState(params.get("status") || "all");
-  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(
+    () => window.history.state?.atlasOpen === true,
+  );
+  const [resumeRow, setResumeRow] = useState<string | null>(null);
+  const editing = useRef(false);
   const study = useStudyState();
   const completed = study.completed;
   const bookmark = tabLesson();
@@ -283,6 +290,8 @@ function Home({
     }>,
   ) {
     const next = { q: query, category, sort, status, ...patch };
+    setResumeRow(null);
+    editing.current = true;
     setQuery(next.q);
     setCategory(next.category);
     setSort(atlasSort(next.sort));
@@ -329,12 +338,27 @@ function Home({
     [query, category, sort, status, completed],
   );
 
+  const requestedRow = params.get("at");
   useLayoutEffect(() => {
-    if (initialSection)
+    if (!initialSection) return;
+    if (editing.current && !requestedRow && initialSection === "atlas") {
+      editing.current = false;
+      return;
+    }
+    editing.current = false;
+    const at = initialSection === "atlas" ? requestedRow : null;
+    const target = at && document.getElementById("atlas-row-" + at);
+    if (target) {
+      setResumeRow(at);
+      target.scrollIntoView({ behavior: "instant", block: "center" });
+      target.querySelector("a")?.focus({ preventScroll: true });
+    } else {
+      setResumeRow(null);
       document
         .getElementById(initialSection)
         ?.scrollIntoView({ behavior: "instant" });
-  }, [initialSection]);
+    }
+  }, [initialSection, requestedRow]);
 
   return (
     <main>
@@ -367,6 +391,7 @@ function Home({
         </div>
         <div className="study-summary-links">
           {last && <a href={resumeReading(last.id)}>继续：{last.title} →</a>}
+          <a href="#/transfer">变式混练 →</a>
           <a href="#/review">学习记录与错题复习 →</a>
         </div>
       </section>
@@ -604,15 +629,52 @@ function Home({
             </div>
           </div>
         </div>
-        <div className="results-count" aria-live="polite">
-          {filtered.length} 个主题 · 已学完 {completed.length}/{lessons.length}
+        <div className="results-count">
+          <span aria-live="polite">
+            {filtered.length} 个主题 · 已学完 {completed.length}/
+            {lessons.length}
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setFiltersOpen(true);
+              const search = document.querySelector<HTMLInputElement>(
+                "#atlas .search-field input",
+              );
+              search?.focus({ preventScroll: true });
+              search?.scrollIntoView({ block: "start", behavior: "instant" });
+            }}
+          >
+            搜索与筛选 ↑
+          </button>
         </div>
         <div className="lesson-list">
           {filtered.length ? (
             filtered.map((lesson, i) => (
-              <div className="lesson-row" key={lesson.id}>
+              <div
+                className="lesson-row"
+                id={"atlas-row-" + lesson.id}
+                data-resumed={resumeRow === lesson.id || undefined}
+                key={lesson.id}
+              >
                 <a
                   className="lesson-row-main"
+                  onClick={(event) => {
+                    if (
+                      event.metaKey ||
+                      event.ctrlKey ||
+                      event.shiftKey ||
+                      event.altKey
+                    )
+                      return;
+                    const context = new URLSearchParams(searchContext);
+                    context.set("at", lesson.id);
+                    window.history.replaceState(
+                      { ...window.history.state, atlasOpen: filtersOpen },
+                      "",
+                      "#/atlas?" + context,
+                    );
+                  }}
                   href={`#/lesson/${lesson.id}?${new URLSearchParams({ atlas: searchContext })}`}
                 >
                   <span className="lesson-no">
@@ -641,6 +703,7 @@ function Home({
                   title={
                     completed.includes(lesson.id) ? "取消完成" : "标记已学"
                   }
+                  aria-pressed={completed.includes(lesson.id)}
                 >
                   {completed.includes(lesson.id) ? "✓ 已学" : "○ 标记"}
                 </button>
@@ -727,12 +790,13 @@ function Detail({
   const completed = study.completed;
   const readingParams = new URLSearchParams(routeQuery);
   const section = readingSection(readingParams);
+  const fromTransfer = readingParams.has("transfer");
   useLayoutEffect(() => {
-    if (lesson) rememberReading(id, routeQuery);
-  }, [id, routeQuery, lesson]);
+    if (lesson && !fromTransfer) rememberReading(id, routeQuery);
+  }, [id, routeQuery, lesson, fromTransfer]);
   useEffect(() => {
-    visitLesson(id);
-  }, [id]);
+    if (!fromTransfer) visitLesson(id);
+  }, [id, fromTransfer]);
   useLayoutEffect(() => {
     if (section && !resumeExperiment) {
       const target = document.getElementById(section);
@@ -775,10 +839,18 @@ function Detail({
   const requestedPath = readingParams.get("path");
   const fromAtlas = readingParams.has("atlas");
   const origin = resultLink(readingParams);
+  const returnHere =
+    origin && (readingParams.has("compare") || fromTransfer) ? (
+      <a className="lesson-context-back" href={origin.href}>
+        ← {origin.label}
+      </a>
+    ) : null;
   const searchContext = atlasQuery(
     new URLSearchParams(readingParams.get("atlas") || ""),
   );
-  const atlasHref = `#/atlas${searchContext ? `?${searchContext}` : ""}`;
+  const searchReturn = new URLSearchParams(searchContext);
+  if (fromAtlas) searchReturn.set("at", id);
+  const atlasHref = `#/atlas${searchReturn.size ? `?${searchReturn}` : ""}`;
   const navigation = resolveLessonNavigation(
     id,
     requestedPath,
@@ -792,6 +864,17 @@ function Detail({
   const related = lesson.compareTo
     .map((other) => lessons.find((item) => item.id === other))
     .filter((item): item is Lesson => Boolean(item));
+  const compareParams = new URLSearchParams({
+    a: lesson.id,
+    b: related[0]?.id || (lesson.id === "rnn" ? "transformer" : "rnn"),
+    from: lesson.id,
+  });
+  const entry = new URLSearchParams();
+  for (const name of ["atlas", "path", "guide", "animations", "glossary"]) {
+    if (readingParams.has(name)) entry.set(name, readingParams.get(name) || "");
+  }
+  if (entry.size) compareParams.set("reading", entry.toString());
+  const compareHref = "#/compare?" + compareParams;
   const pathways = conceptPaths
     .map((path) => ({
       path,
@@ -972,6 +1055,7 @@ function Detail({
           </nav>
         </details>
         <section className="detail-section intuition-section" id="intuition">
+          {section === "intuition" && returnHere}
           <h2>
             一句话直觉 <span>Intuition</span>
           </h2>
@@ -1045,6 +1129,7 @@ function Detail({
           <a href="#/practice">打开实践工坊 →</a>
         </div>
         <section className="detail-section" id="mechanics">
+          {section === "mechanics" && returnHere}
           <h2>
             机制拆解 <span>How it works</span>
           </h2>
@@ -1066,6 +1151,7 @@ function Detail({
           </div>
         </section>
         <section className="detail-section" id="usage">
+          {section === "usage" && returnHere}
           <h2>
             什么时候用 <span>When to use</span>
           </h2>
@@ -1084,6 +1170,7 @@ function Detail({
           </div>
         </section>
         <section className="detail-section" id="tuning">
+          {section === "tuning" && returnHere}
           <h2>
             先调这些 <span>First knobs</span>
           </h2>
@@ -1105,12 +1192,14 @@ function Detail({
           </div>
         </section>
         <section className="detail-section" id="modify">
+          {section === "modify" && returnHere}
           <h2>
             怎么改 <span>Modify and extend</span>
           </h2>
           <TextList items={lesson.modifications} />
         </section>
         <section className="detail-section" id="pitfalls">
+          {section === "pitfalls" && returnHere}
           <h2>
             常见问题 <span>Failure modes</span>
           </h2>
@@ -1137,6 +1226,16 @@ function Detail({
           />
         </Suspense>
         <section className="detail-section" id="related">
+          {section === "related" && origin && (
+            <a className="lesson-context-back" href={origin.href}>
+              ← {origin.label}
+            </a>
+          )}
+          {section === "related" && fromAtlas && (
+            <a className="lesson-context-back" href={atlasHref}>
+              ← 继续找课
+            </a>
+          )}
           <h2>
             放在一起看 <span>Compare nearby ideas</span>
           </h2>
@@ -1152,11 +1251,11 @@ function Detail({
                 </a>
               ))}
             </div>
-          ) : (
-            <a className="text-link" href="#/compare">
-              打开算法对比 <ArrowIcon />
-            </a>
-          )}
+          ) : null}
+          <a className="text-link compare-related" href={compareHref}>
+            {related[0] ? "和 " + related[0].title + " 对比" : "对比其他方法"}{" "}
+            <ArrowIcon />
+          </a>
         </section>
         {pathways.length > 0 && (
           <section className="detail-section concept-connections">
@@ -1236,265 +1335,13 @@ function Detail({
               <p>{setting.start}</p>
             </div>
           ))}
-          <a
-            href={`#/compare?a=${lesson.id}&b=${related[0]?.id || "neural-networks"}`}
-            className="notes-link"
-          >
+          <a href={compareHref} className="notes-link">
             对比其他算法 <ArrowIcon />
           </a>
         </div>
       </aside>
     </main>
   );
-}
-
-const compareRows: {
-  label: string;
-  field: keyof Lesson;
-  format?: (value: Lesson[keyof Lesson]) => string;
-}[] = [
-  { label: "一句话直觉", field: "intuition" },
-  { label: "核心机制", field: "core" },
-  {
-    label: "适用场景",
-    field: "whenToUse",
-    format: (value) => (value as string[]).join(" "),
-  },
-  {
-    label: "边界与替代",
-    field: "limits",
-    format: (value) => (value as string[]).join(" "),
-  },
-  {
-    label: "上手步骤",
-    field: "howToUse",
-    format: (value) => (value as string[]).join(" "),
-  },
-  {
-    label: "优先调参",
-    field: "tuning",
-    format: (value) => (value as string[]).join(" "),
-  },
-  {
-    label: "配置起点",
-    field: "settings",
-    format: (value) =>
-      (value as Lesson["settings"])
-        .map((item) => `${item.name}：${item.start} ${item.adjust}`)
-        .join(" "),
-  },
-  {
-    label: "常见问题",
-    field: "pitfalls",
-    format: (value) => (value as string[]).join(" "),
-  },
-];
-
-const comparisonInsights: Record<string, string> = {
-  "batch-normalization|layer-normalization":
-    "BatchNorm 对指定通道跨 batch/空间求统计，通常在 eval 使用 running statistics；LayerNorm 对每个样本/token 的特征轴现算统计。先核对输入形状、统计轴与预训练架构；梯度累积不会合并 BN 每次 forward 的统计量。",
-  "random-forest|xgboost":
-    "随机森林用 bootstrap 与特征随机性训练多棵树并平均，XGBoost 顺序添加新树来修正当前目标的梯度。表格任务先比较两种基线，固定数据切分、缺失值处理与搜索预算；XGBoost 的学习率、深度和轮数需要联合控制。",
-  "gcn|graphsage":
-    "GCN 使用归一化邻接聚合；GraphSAGE 强调邻居采样和共享的聚合函数，适合大图上的批量训练与新节点表示。归纳能力还取决于特征、可见边和评估设计，不能仅靠模型名称判断是否泄漏。",
-  "ddim|ddpm":
-    "DDPM 常采用随机反向采样；DDIM 可复用相同噪声预测训练目标，用不同的路径与时间子序列生成。η=0 时，固定初始噪声与条件的 DDIM 轨迹是确定的；减少步数后仍需评估质量和实际延迟。",
-  "flow-matching|latent-diffusion":
-    "Latent diffusion 说明去噪在压缩的 latent 表示中进行；flow matching 说明以速度场为训练目标并通过积分生成。两者描述不同设计轴，flow matching 也可以在 latent 空间中工作，不能把它们视作完全互斥的家族。",
-  "retrieval-augmented-generation|transfer-lora":
-    "RAG 在推理时检索外部资料，再据此生成；LoRA 通过低秩参数更新改变模型行为。知识需要更新、追溯来源时先检查检索，输出格式或任务行为需稳定适配时比较微调；两种方式可以组合，并分别评估检索与生成错误。",
-  "off-policy-evaluation|offline-rl":
-    "Offline RL 从固定日志学习策略；OPE 估计指定策略的预期回报，是评估工具。两者都受日志覆盖影响；没有 action support 或可信行为概率时，重要性采样不能凭空补齐缺失证据。",
-  "attention-heads|prediction-heads":
-    "Attention head 是注意力模块里的并行 Q/K/V 分支，用来从不同表示子空间汇聚上下文；prediction head 是 backbone 后接的任务输出模块，把表示转成类别、数值、token 或 mask。它们可以同时出现在一个模型中，但位置与作用不同。",
-  "few-shot-learning|zero-shot-learning":
-    "Zero-shot 的目标任务没有标注示例；few-shot 允许少量示例。比较时固定任务、模型、测试集与标签空间，明确示例是放进 prompt、用于参数适配还是用于原型计算；这三种 few-shot 实现方式不同。",
-  "few-shot-learning|in-context-learning":
-    "Few-shot 描述可用标注样例很少的任务设置；in-context learning 是把示例放入 prompt、在推理时不更新权重的一种实现。Few-shot 也可以通过微调或 metric-based 方法完成。",
-  "cohort-design|data-leakage":
-    "Cohort 先定义哪些个体在什么时间进入研究、何时预测、观察什么结局；leakage 检查模型是否读取了预测时不可用的信息，或让同一个体同时进入训练与测试。时间窗口和切分单位要一起设计。",
-  "domain-shift|external-validation":
-    "Domain shift 指部署环境的数据关系与训练时不同；external validation 用新时间、地点或人群的独立数据测这种变化对性能的影响。外部验证能揭示问题，但不能单独证明漂移的原因。",
-  "rnn|transformer":
-    "RNN 逐步更新 hidden state，适合流式输入或较小序列基线；Transformer 用 attention 直接连接位置，训练时更容易并行，但长序列的注意力成本要单独测。",
-  "bert|gpt-language-model":
-    "BERT 双向读取完整输入，优先用于分类、抽取和表示；GPT 式 LM 用因果掩码预测下一个 token，优先用于开放式生成。两者的预训练目标与可见上下文不同。",
-  "resnet|vit":
-    "ResNet 的卷积先验适合从局部纹理逐层建特征；ViT 把 patch 当 token 交给 attention。先用相近参数量、预训练数据和输入分辨率比较，不能只比模型名称。",
-  "nnunet|unet":
-    "U-Net 是编码器、解码器和跳接构成的分割架构；nnU-Net 是依据数据指纹自动配置预处理、网络、训练与后处理的完整流程。需要强医学分割基线时先跑 nnU-Net，再决定改哪里。",
-  "moco|simclr":
-    "SimCLR 主要使用同一 batch 内的负例，依赖批量和增强质量；MoCo 以动量编码器维护跨 batch 队列。显存限制 batch 时先比较 MoCo，同时检查队列负例是否过时。",
-  "byol|simclr":
-    "SimCLR 明确拉近正例、拉远负例；BYOL 用在线网络预测动量目标网络，不依赖显式负例。比较时固定 encoder、数据增强和下游评估，避免把训练配方差异误当作目标函数差异。",
-  "q-learning|sarsa":
-    "Q-learning 的目标使用下一状态最大 Q，是 off-policy；SARSA 使用当前行为策略实际选出的下一动作，是 on-policy。探索动作有风险时，SARSA 会把这种风险纳入学习目标。",
-  "dqn|ppo":
-    "DQN 用 replay 训练离散动作的 Q 网络，属于 off-policy value-based；PPO 用新采轨迹更新策略，属于 on-policy policy-based。先看动作空间和交互成本，再比较样本效率与训练稳定性。",
-  "ppo|sac":
-    "PPO 反复用一批新 rollout 做有限更新，随后重采；SAC 可复用旧经验并加入 entropy 目标。连续控制且交互昂贵时先比较 SAC，有大规模稳定模拟器时 PPO 常是清晰基线。",
-  "knn|svm":
-    "kNN 预测时查训练样本的邻居，表现取决于距离和存储库；SVM 在训练时学习最大间隔边界。小数据先同时跑，两者都要在训练集内完成缩放和选参。",
-  "diffusion|gan":
-    "GAN 通过生成器与判别器对抗训练，采样通常较快；扩散模型学逐步去噪，采样通常需要多步。比较质量时同时报告多样性、失败案例、训练稳定性与推理延迟。",
-  "adamw|gradient-descent":
-    "SGD 按梯度与全局学习率更新，可加入 momentum；AdamW 用梯度一、二阶动量做参数级自适应更新，并把 weight decay 解耦。两者都要认真调学习率和调度。",
-};
-
-function Compare({ routeQuery = "" }: { routeQuery?: string }) {
-  const params = new URLSearchParams(routeQuery);
-  const valid = (id: string | null, fallback: string) =>
-    lessons.some((l) => l.id === id) ? id! : fallback;
-  const [first, setFirst] = useState(valid(params.get("a"), "rnn"));
-  const [second, setSecond] = useState(valid(params.get("b"), "transformer"));
-  useEffect(() => {
-    const next = new URLSearchParams(routeQuery);
-    setFirst(valid(next.get("a"), "rnn"));
-    setSecond(valid(next.get("b"), "transformer"));
-  }, [routeQuery]);
-  function pick(left: string, right: string) {
-    setFirst(left);
-    setSecond(right);
-    replaceHash("/compare", new URLSearchParams({ a: left, b: right }));
-  }
-  const a = lessons.find((item) => item.id === first),
-    b = lessons.find((item) => item.id === second);
-  const insight = comparisonInsights[[first, second].sort().join("|")];
-  return (
-    <main className="utility-page page-gutter">
-      <div className="utility-heading">
-        <a href="#/atlas">← 算法图谱</a>
-        <h1>把两种方法放在一起看。</h1>
-        <p>Compare algorithms · 从机制、适用问题到调参方法，逐项看清差异。</p>
-      </div>
-      <div className="comparison-presets">
-        <span>常看对比</span>
-        {[
-          ["rnn", "transformer", "RNN ↔ Transformer"],
-          ["bert", "gpt-language-model", "BERT ↔ GPT"],
-          ["resnet", "vit", "ResNet ↔ ViT"],
-          ["unet", "nnunet", "U-Net ↔ nnU-Net"],
-          ["simclr", "moco", "SimCLR ↔ MoCo"],
-          ["simclr", "byol", "SimCLR ↔ BYOL"],
-          ["q-learning", "sarsa", "Q-learning ↔ SARSA"],
-          ["dqn", "ppo", "DQN ↔ PPO"],
-          ["ppo", "sac", "PPO ↔ SAC"],
-          ["knn", "svm", "kNN ↔ SVM"],
-          ["gan", "diffusion", "GAN ↔ Diffusion"],
-          ["gradient-descent", "adamw", "SGD ↔ AdamW"],
-          ["prediction-heads", "attention-heads", "输出 Head ↔ Attention Head"],
-          ["zero-shot-learning", "few-shot-learning", "Zero-shot ↔ Few-shot"],
-          ["few-shot-learning", "in-context-learning", "Few-shot ↔ ICL"],
-          ["cohort-design", "data-leakage", "Cohort ↔ Leakage"],
-          ["domain-shift", "external-validation", "Shift ↔ 外部验证"],
-          [
-            "batch-normalization",
-            "layer-normalization",
-            "BatchNorm ↔ LayerNorm",
-          ],
-          ["random-forest", "xgboost", "Random Forest ↔ XGBoost"],
-          ["gcn", "graphsage", "GCN ↔ GraphSAGE"],
-          ["ddpm", "ddim", "DDPM ↔ DDIM"],
-          [
-            "latent-diffusion",
-            "flow-matching",
-            "Latent diffusion ↔ Flow matching",
-          ],
-          ["retrieval-augmented-generation", "transfer-lora", "RAG ↔ LoRA"],
-          ["offline-rl", "off-policy-evaluation", "Offline RL ↔ OPE"],
-        ].map(([left, right, label]) => (
-          <button
-            key={label}
-            onClick={() => {
-              pick(left, right);
-            }}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-      <div className="comparison-pickers">
-        <label>
-          算法 A
-          <select value={first} onChange={(e) => pick(e.target.value, second)}>
-            <LessonOptions />
-          </select>
-        </label>
-        <label>
-          算法 B
-          <select value={second} onChange={(e) => pick(first, e.target.value)}>
-            <LessonOptions />
-          </select>
-        </label>
-      </div>
-      {a && b && (
-        <>
-          <div className="comparison-course-links">
-            <a href={`#/lesson/${first}`}>阅读 A：{a.title} →</a>
-            <a href={`#/lesson/${second}`}>阅读 B：{b.title} →</a>
-            <span>当前地址可直接分享这一组对比。</span>
-          </div>
-          {first === second && (
-            <p className="comparison-same" role="status">
-              当前两侧选择了同一课程。更换一侧可以查看不同方法的差异。
-            </p>
-          )}
-          {insight && (
-            <div className="comparison-insight">
-              <strong>差别与选择 / Key distinction</strong>
-              <p>{insight}</p>
-            </div>
-          )}
-          {a.category !== b.category && (
-            <p className="comparison-axis-note">
-              学习方向：
-              {categories.find((c) => c.id === a.category)?.label} 与{" "}
-              {categories.find((c) => c.id === b.category)?.label}
-              。比较前请对齐任务、数据和指标，再判断它们各自的作用与组合方式。
-            </p>
-          )}
-          <div className="comparison-table" role="table">
-            <div className="comparison-row comparison-head" role="row">
-              <span role="columnheader">比较维度</span>
-              <strong role="columnheader">
-                {a.title}
-                <small>{a.englishTitle}</small>
-              </strong>
-              <strong role="columnheader">
-                {b.title}
-                <small>{b.englishTitle}</small>
-              </strong>
-            </div>
-            {compareRows.map((row) => (
-              <div className="comparison-row" role="row" key={row.label}>
-                <strong role="rowheader">{row.label}</strong>
-                <p role="cell">
-                  {row.format ? row.format(a[row.field]) : String(a[row.field])}
-                </p>
-                <p role="cell">
-                  {row.format ? row.format(b[row.field]) : String(b[row.field])}
-                </p>
-              </div>
-            ))}
-          </div>
-        </>
-      )}
-    </main>
-  );
-}
-
-function LessonOptions() {
-  return categories.map((category) => (
-    <optgroup label={category.label} key={category.id}>
-      {lessons
-        .filter((item) => item.category === category.id)
-        .map((item) => (
-          <option value={item.id} key={item.id}>
-            {item.title} · {item.englishTitle}
-          </option>
-        ))}
-    </optgroup>
-  ));
 }
 
 function Concepts({ selectedPath }: { selectedPath?: string }) {
@@ -1636,6 +1483,7 @@ function App() {
     "/guide": "选型指南",
     "/glossary": "术语表",
     "/review": "学习记录",
+    "/transfer": "变式混练",
     "/studio": "学习工作台",
     "/studio/code": "代码实验",
     "/studio/shapes": "张量形状调试器",
@@ -1690,7 +1538,7 @@ function App() {
               ? "动效实验室"
               : "Spatial Assignment"}
         </a>
-        <h1>平均计数一样，超过阈值的概率呢？</h1>
+        <h1>平均计数一样，达到阈值的概率呢？</h1>
         <AssignmentRisk
           key={params.get("bin") ?? "resume"}
           initial={initial}
@@ -1737,9 +1585,11 @@ function App() {
       />
     );
   else if (path === "/compare") page = <Compare routeQuery={routeQuery} />;
-  else if (path === "/guide") page = <ModelGuide />;
+  else if (path === "/guide") page = <ModelGuide routeQuery={routeQuery} />;
   else if (path === "/glossary")
     page = <GlossaryPage routeQuery={routeQuery} />;
+  else if (path === "/transfer")
+    page = <Transfer key={routeQuery} query={routeQuery} />;
   else if (path === "/review") page = <StudyReview />;
   else if (
     path === "/studio" ||

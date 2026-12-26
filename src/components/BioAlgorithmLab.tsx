@@ -8,6 +8,7 @@ import {
   useState,
   useId,
   type UIEvent,
+  type KeyboardEvent,
   type ReactNode,
 } from "react";
 import type { Lesson } from "../data/lessons";
@@ -16,6 +17,7 @@ import {
   assignmentPlanning,
   gaeExperiment,
   gcnExperiment,
+  gcnNodeUpdate,
   gatExperiment,
   contrastiveExperiment,
 } from "./bioAlgorithmMath";
@@ -296,10 +298,12 @@ function Plot({
   label,
   children,
   height = 280,
+  interactive = false,
 }: {
   label: string;
   children: ReactNode;
   height?: number;
+  interactive?: boolean;
 }) {
   return (
     <div
@@ -308,7 +312,11 @@ function Plot({
       role="region"
       aria-label={`${label}，可横向滚动`}
     >
-      <svg viewBox={`0 0 660 ${height}`} role="img" aria-label={label}>
+      <svg
+        viewBox={`0 0 660 ${height}`}
+        role={interactive ? "group" : "img"}
+        aria-label={label}
+      >
         {children}
       </svg>
     </div>
@@ -1390,6 +1398,13 @@ function GAEExperiment({ returnLink }: { returnLink?: ReactNode }) {
   );
 }
 function GCNExperiment({ returnLink }: { returnLink?: ReactNode }) {
+  const [selected, setSelected] = useExperimentSetting<number>("node", 2);
+  const [openWeights, setOpenWeights] = useExperimentSetting<boolean>(
+    "weights",
+    false,
+  );
+  const node =
+    Number.isInteger(selected) && selected >= 0 && selected < 6 ? selected : 2;
   const [bridge, setBridge] = useExperimentSetting<number>("bridge", 1),
     [loops, setLoops] = useExperimentSetting<number>("loops", 1);
   const [fullFigures, setFullFigures] = useExperimentSetting<boolean>(
@@ -1400,6 +1415,28 @@ function GCNExperiment({ returnLink }: { returnLink?: ReactNode }) {
   const seq = useSequence(8);
   const r = gcnExperiment(bridge, loops, 8),
     h = r.history[seq.step];
+  const update = gcnNodeUpdate(r, node, seq.step);
+  const calculationId = useId();
+  const nodeProps = (i: number) => {
+    const select = () => {
+      seq.pause();
+      setSelected(i);
+    };
+    return {
+      role: "button",
+      tabIndex: 0,
+      className: "bio-gcn-node",
+      "aria-label": `查看 Node ${i} 推导，当前值 ${f(h[i])}`,
+      "aria-pressed": i === node,
+      "aria-controls": calculationId,
+      onClick: select,
+      onKeyDown: (e: KeyboardEvent<SVGGElement>) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        select();
+      },
+    };
+  };
   const nodeX = [26, 71, 116, 184, 229, 274];
   const gap = f(r.gaps[seq.step]);
   const alternativeBridge = bridge === 0 ? 1 : 0;
@@ -1485,7 +1522,7 @@ function GCNExperiment({ returnLink }: { returnLink?: ReactNode }) {
             </figcaption>
             <svg
               viewBox="0 0 300 111"
-              role="img"
+              role="group"
               aria-label={`GCN Layer ${seq.step}. Mean feature gap ${gap}. Node 0–5 features: ${h.map((value) => f(value, 2)).join(", ")}. Boundary edge 2–3 weight ${f(bridge, 1)}.`}
             >
               <text x={71} y={16} textAnchor="middle">
@@ -1519,7 +1556,14 @@ function GCNExperiment({ returnLink }: { returnLink?: ReactNode }) {
                     ),
                 )}
               {h.map((value, i) => (
-                <g key={i} data-gcn-node={i}>
+                <g key={i} data-gcn-node={i} {...nodeProps(i)}>
+                  <rect
+                    x={nodeX[i] - 22}
+                    y={24}
+                    width={44}
+                    height={86}
+                    fill="transparent"
+                  />
                   <text x={nodeX[i]} y={41} textAnchor="middle">
                     {i}
                   </text>
@@ -1554,7 +1598,7 @@ function GCNExperiment({ returnLink }: { returnLink?: ReactNode }) {
             type="button"
             className="bio-em-full-toggle"
             aria-expanded={fullFigures}
-            aria-controls={figuresId}
+            aria-controls={`${figuresId} ${figuresId}-curve`}
             onClick={() => setFullFigures(!fullFigures)}
           >
             {fullFigures ? "收起完整图" : "展开完整图"}
@@ -1568,6 +1612,7 @@ function GCNExperiment({ returnLink }: { returnLink?: ReactNode }) {
           <Plot
             label={`GCN graph at layer ${seq.step}; values ${h.map((x) => f(x)).join(", ")}`}
             height={270}
+            interactive
           >
             <text x={20} y={28} className="bio-svg-title">
               Node features · Layer {seq.step}
@@ -1593,7 +1638,14 @@ function GCNExperiment({ returnLink }: { returnLink?: ReactNode }) {
               />
             ))}
             {h.map((v, i) => (
-              <g key={i}>
+              <g key={i} {...nodeProps(i)}>
+                <rect
+                  x={23 + i * 105}
+                  y={52}
+                  width={84}
+                  height={152}
+                  fill="transparent"
+                />
                 <circle
                   cx={65 + i * 105}
                   cy={130}
@@ -1624,6 +1676,83 @@ function GCNExperiment({ returnLink }: { returnLink?: ReactNode }) {
               Blue: feature h · dashed orange: biological boundary assumption
             </text>
           </Plot>
+        </div>
+        <div id={calculationId} className="bio-gcn-sum">
+          <div aria-live={seq.playing ? "off" : "polite"} aria-atomic="true">
+            <strong>
+              Node {node} · {seq.step === 0 && "预览 "}Layer {update.target - 1}{" "}
+              → {update.target}
+            </strong>
+            <table>
+              <caption>点节点看上一层的贡献。合计用未舍入的值。</caption>
+              <thead>
+                <tr>
+                  <th scope="col">来源</th>
+                  <th scope="col">权重 S</th>
+                  <th scope="col">输入 h</th>
+                  <th scope="col">S × h</th>
+                </tr>
+              </thead>
+              <tbody>
+                {update.terms.map((t) => (
+                  <tr key={t.from} data-cross={t.kind === "跨界"}>
+                    <th scope="row">
+                      {t.from} · {t.kind}
+                    </th>
+                    <td>{f(t.weight)}</td>
+                    <td>{f(t.input)}</td>
+                    <td>{f(t.message)}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row">合计</th>
+                  <td>{f(update.rowSum)}</td>
+                  <td></td>
+                  <td>{f(update.feature)}</td>
+                </tr>
+              </tfoot>
+            </table>
+            <p>
+              Node {node} 收到的直接跨界贡献为 {f(update.received)}。
+              {bridge === 0
+                ? "两侧断开，右侧一直为 0。左侧的值仍可因 degree normalization 改变。"
+                : node !== 2 && node !== 3
+                  ? "它不直接跨界，其他区域的信号可能经多层传到这里。"
+                  : "跨界边的权重还要乘上来源节点的值。"}
+            </p>
+          </div>
+          <details open={openWeights}>
+            <summary
+              onClick={(e) => {
+                e.preventDefault();
+                seq.pause();
+                setOpenWeights((old) => !old);
+              }}
+            >
+              逐边检查 Node {node} 的权重
+            </summary>
+            {update.terms.map((t) => (
+              <p key={t.from}>
+                {t.from} → {node}　S[{node}, {t.from}] ={" "}
+                {f(r.adjacency[node][t.from], 1)} / √({f(r.degrees[node], 1)} ×{" "}
+                {f(r.degrees[t.from], 1)}) ≈ {f(t.weight)}。
+              </p>
+            ))}
+            <p>
+              Symmetric normalization 的 row sum 不一定是
+              1，输出不是概率，也不一定落在原 feature 范围。试把跨界边设为
+              0、Self-loop 设为 1，再看第一层 Node 1。 它会超过
+              1，原因是左右两条边和自身的权重之和大于 1。
+            </p>
+          </details>
+        </div>
+        <div
+          className="bio-figure-pair bio-gcn-full"
+          id={`${figuresId}-curve`}
+          data-open={fullFigures}
+        >
           <Curve
             label="Mean feature gap：left − right"
             values={r.gaps}
@@ -1639,29 +1768,10 @@ function GCNExperiment({ returnLink }: { returnLink?: ReactNode }) {
         values={[
           ["Layer", `${seq.step}`],
           ["Boundary message coefficient S₂₃", f(r.normalized[2][3])],
-          ["Node 2 row sum", f(r.normalized[2].reduce((a, b) => a + b, 0))],
+          [`Node ${node} row sum`, f(update.rowSum)],
           ["Mean feature gap", f(r.gaps[seq.step])],
         ]}
       />
-      <details className="bio-notes">
-        <summary>逐边检查 Node 2：degree normalization 与 message</summary>
-        {r.normalized[2].map(
-          (w, j) =>
-            w > 0 && (
-              <p key={j}>
-                j={j}：S₂ⱼ = {f(r.adjacency[2][j])} / √({f(r.degrees[2])} ×{" "}
-                {f(r.degrees[j])}) = {f(w)}；下一层 contribution = {f(w)} ×{" "}
-                {f(h[j])} = {f(w * h[j])}
-              </p>
-            ),
-        )}
-        <p>
-          下一层 Node 2 ={" "}
-          {f(r.normalized[2].reduce((a, w, j) => a + w * h[j], 0))}。Symmetric
-          normalization 的 row sum 不一定是 1，输出不是概率，也不一定落在原
-          feature 范围。
-        </p>
-      </details>
       <Question
         prompt="增大 depth 后边界变模糊，最先排查什么？"
         options={[

@@ -827,3 +827,66 @@ output,
   margin-inline-start: 14px;
   white-space: nowrap;
 }
+
+/* Keep long result lists navigable without obscuring the next lesson. */
+#atlas .results-count {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:6px;
+  color:#455d78;
+  font-size:14px;
+  text-align:left;
+  margin:15px 0 0;
+  background:white;
+  border-bottom:1px solid var(--line);
+}
+#atlas .lesson-list {border-top:0}
+#atlas .results-count button {
+  border:0;
+  min-height:44px;
+  color:var(--blue-dark);
+  padding:0 2px;
+  font-size:14px;
+  white-space:nowrap;
+  background:transparent;
+}
+#atlas .results-count button:hover{text-decoration:underline;text-underline-offset:4px}
+#atlas .search-field input {scroll-margin-top:84px}
+#atlas .lesson-row {scroll-margin-top:70px}
+#atlas .lesson-row[data-resumed] {background:var(--blue-pale);box-shadow:inset 3px 0 var(--blue)}
+#atlas .progress-control {
+  color:#3b5578;
+  font-size:13px;
+  min-height:44px;
+  padding:5px;
+  bottom:0;
+}
+#atlas .progress-control.done{color:#114f94;font-weight:650}
+#atlas .progress-control:hover{text-decoration:underline;text-underline-offset:4px}
+#atlas .lesson-row-main:focus-visible{outline-offset:-3px}
+#atlas .lesson-row-main {scroll-margin-top:60px}
+@media(max-width:760px){
+  #atlas .results-count{font-size:13px}
+  #atlas .lesson-row-main {padding:14px 4px 13px 0;}
+  #atlas .lesson-row-main > svg {display:none}
+  #atlas .lesson-row-main {grid-template-columns:42px minmax(0,1fr);padding-right:58px;gap:8px}
+  #atlas .lesson-title em {color:#405777;font-size:13px;overflow-wrap:anywhere}
+  #atlas .lesson-title strong {overflow-wrap:anywhere}
+  #atlas .lesson-no {font-size:19px;text-align:center;padding-right:3px}
+  #atlas .progress-control {right:0;bottom:50%;transform:translateY(50%);min-width:54px}
+}
+@media(max-width:540px){
+  .lesson-finder .finder-routes{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:0 10px;
+  }
+  .finder-routes .finder-resume {grid-column:1/-1}
+}
+
+.detail-section .compare-related{display:inline-flex;align-items:center;min-height:44px;gap:10px;margin-top:10px;color:var(--blue);font-size:14px;}
+.detail-main .lesson-context-back{display:flex;align-items:center;width:fit-content;min-height:44px;font-size:14px;color:var(--blue);font-weight:600}

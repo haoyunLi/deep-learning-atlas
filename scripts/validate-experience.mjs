@@ -66,6 +66,14 @@ for (let share = 5; share <= 95; share += 5) {
     );
     close(weights[0] + weights[1], p);
     close(weights[0] + weights[2], q);
+    for (const cutoff of [6, 10, 12]) {
+      const trial = assignmentRisk(share, mode, cutoff);
+      const expected = cutoff === 6 ? p + q - joint : cutoff === 10 ? p : joint;
+      close(trial.chances[mode], expected);
+      close(trial.mean, mean);
+      close(trial.variance, variance);
+      assert.deepEqual([...trial.included], [...counts].map((n) => n >= cutoff));
+    }
     close(
       weights.reduce((s, w, i) => s + (counts[i] >= 12 ? w : 0), 0),
       joint,
@@ -91,6 +99,7 @@ for (const args of [
 ]) {
   assert.throws(() => assignmentRisk(...args), /Unknown probability/);
 }
+assert.throws(() => assignmentRisk(80, 1, 7), /threshold/);
 const trialValues = new Map();
 const history = {
   state: { course: "attention" },
@@ -553,6 +562,8 @@ for (const [id, query] of searchCases) {
 assert.equal(normalizeSearch("  ＢＡＴＣＨ—ＮＯＲＭ_ / "), "batchnorm");
 for (const [query, firstId] of [
   ["卷积", "cnn"],
+  ["回归", "linear-regression-ols"],
+  ["分配", "spatial-assignment"],
   ["零样本", "zero-shot-learning"],
   ["少样本", "few-shot-learning"],
   ["自注意力", "attention"],

@@ -1,20 +1,126 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, type MouseEvent } from "react";
+import { replaceHash } from "../lib/routing";
 import { lessons } from "../data/lessons";
 import { guideTasks } from "../data/modelGuide";
 import "../guidance.css";
+import "./model-guide.css";
 
 const lessonById = new Map(lessons.map((lesson) => [lesson.id, lesson]));
 
-export default function ModelGuide() {
-  const [taskId, setTaskId] = useState(guideTasks[0].id);
-  const [contexts, setContexts] = useState<Record<string, string>>({});
-  const task = guideTasks.find((item) => item.id === taskId) ?? guideTasks[0];
+const contextKey = "dla-guide-context:";
+function focusSection(id: string, position: ScrollLogicalPosition = "start") {
+  const element = document.getElementById(id);
+  if (!element) return;
+  element.focus({ preventScroll: true });
+  if (id === "guidance-task-result") {
+    // The global 90 px scroll padding would leave the previous task's label
+    // above the selected one on phones. Here the site header scrolls away.
+    window.scrollBy({
+      top: element.getBoundingClientRect().top - 18,
+      behavior: "instant",
+    });
+  } else element.scrollIntoView({ behavior: "instant", block: position });
+}
+
+export default function ModelGuide({
+  routeQuery = "",
+}: {
+  routeQuery?: string;
+}) {
+  const params = new URLSearchParams(routeQuery);
+  const task =
+    guideTasks.find((item) => item.id === params.get("task")) ?? guideTasks[0];
   const context =
-    task.contexts.find((item) => item.id === contexts[task.id]) ??
+    task.contexts.find((item) => item.id === params.get("context")) ??
     task.contexts[0];
+  const at = params.get("at");
+  const contexts = useRef<Record<string, string>>({});
+  const changedHere = useRef(false);
+
+  useLayoutEffect(() => {
+    contexts.current[task.id] = context.id;
+    try {
+      window.sessionStorage.setItem(contextKey + task.id, context.id);
+    } catch {
+      /* In-memory switching still works. */
+    }
+    // Switching a radio must not steal keyboard focus or jump as text reflows.
+    if (changedHere.current) {
+      changedHere.current = false;
+      return;
+    }
+    if (at && document.getElementById("guide-at-" + at)) {
+      focusSection("guide-at-" + at);
+    } else if (routeQuery) focusSection("guidance-task-result");
+  }, [routeQuery, task, context, at]);
+
+  function chooseTask(item: typeof task) {
+    let previous = contexts.current[item.id];
+    try {
+      previous ||= window.sessionStorage.getItem(contextKey + item.id) || "";
+    } catch {
+      /* Session storage may be unavailable. */
+    }
+    const chosen =
+      item.contexts.find((option) => option.id === previous) ??
+      item.contexts[0];
+    if (item.id === task.id) focusSection("guidance-task-result");
+    replaceHash(
+      "/guide",
+      new URLSearchParams({ task: item.id, context: chosen.id }),
+    );
+  }
+  function chooseCondition(id: string) {
+    changedHere.current = true;
+    replaceHash("/guide", new URLSearchParams({ task: task.id, context: id }));
+  }
+  function origin(anchor: string) {
+    return new URLSearchParams({
+      task: task.id,
+      context: context.id,
+      at: anchor,
+    }).toString();
+  }
+  // Keep Back on the exact result even when the initial URL was just #/guide.
+  // Leave modified clicks alone so opening a second tab does not move this one.
+  function trail(anchor: string) {
+    return (event: MouseEvent<HTMLAnchorElement>) => {
+      if (
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey ||
+        event.defaultPrevented
+      )
+        return;
+      window.history.replaceState(
+        window.history.state,
+        "",
+        "#/guide?" + origin(anchor),
+      );
+    };
+  }
+  function course(id: string, anchor = id) {
+    return `#/lesson/${id}?${new URLSearchParams({ guide: origin(anchor) })}`;
+  }
+  function compare(a: string, b: string, anchor = "compare") {
+    return "#/compare?" + new URLSearchParams({ a, b, guide: origin(anchor) });
+  }
   const recommendations = context.recommendationIds.map((id) =>
     task.recommendations.find((item) => item.lessonId === id)!,
   );
+
+  const [first, second, third] = recommendations;
+  function editConditions() {
+    if (!at) focusSection("guidance-task-result");
+    else
+      replaceHash(
+        "/guide",
+        new URLSearchParams({ task: task.id, context: context.id }),
+      );
+  }
+  const toTasks = () => focusSection("guide-task-" + task.id, "center");
 
   return (
     <main className="guidance-page guidance-model-guide page-gutter">
@@ -23,10 +129,9 @@ export default function ModelGuide() {
           ← 算法图谱
         </a>
         <span className="guidance-eyebrow">MODEL GUIDE / 从问题出发</span>
-        <h1>下一步，该试哪条路？</h1>
+        <h1>从任务选模型</h1>
         <p>
-          选任务，再回答一个与它相关的问题。收敛到 2–3
-          个可比较的起点，带着设置、边界与评估方法开始实验。
+          先选任务和数据条件，再比较 2–3 个方案的初始设置、适用边界和评估方法。
         </p>
       </header>
 
@@ -42,14 +147,17 @@ export default function ModelGuide() {
                 key={item.id}
                 aria-pressed={task.id === item.id}
                 aria-controls="guidance-task-result"
-                onClick={() => setTaskId(item.id)}
+                id={"guide-task-" + item.id}
+                onClick={() => chooseTask(item)}
               >
                 <span className="guidance-task-number">
                   {String(index + 1).padStart(2, "0")}
                 </span>
                 <span>
                   <strong>{item.title}</strong>
-                  <span lang="en">{item.english}</span>
+                  {item.english.toLowerCase() !== item.title.toLowerCase() && (
+                    <span lang="en">{item.english}</span>
+                  )}
                 </span>
                 <span className="guidance-task-arrow" aria-hidden="true">
                   →
@@ -62,10 +170,16 @@ export default function ModelGuide() {
         <section
           id="guidance-task-result"
           className="guidance-task-result"
+          tabIndex={-1}
           aria-labelledby="guidance-task-title"
         >
           <div className="guidance-task-intro">
-            <span className="guidance-eyebrow">{task.english}</span>
+            <div className="guide-task-tools">
+              <span className="guidance-eyebrow">{task.english}</span>
+              <button type="button" onClick={toTasks}>
+                改选任务 ↑
+              </button>
+            </div>
             <h2 id="guidance-task-title">{task.title}</h2>
             <p>{task.description}</p>
           </div>
@@ -86,12 +200,7 @@ export default function ModelGuide() {
                     name={`guidance-context-${task.id}`}
                     value={item.id}
                     checked={context.id === item.id}
-                    onChange={() =>
-                      setContexts((previous) => ({
-                        ...previous,
-                        [task.id]: item.id,
-                      }))
-                    }
+                    onChange={() => chooseCondition(item.id)}
                   />
                   <span>{item.label}</span>
                 </label>
@@ -103,18 +212,51 @@ export default function ModelGuide() {
             <span className="guidance-eyebrow">先建立参照 / BASELINE</span>
             <p>{context.baseline}</p>
           </div>
-          <div className="guidance-option-heading">
+          <div
+            className="guidance-option-heading"
+            id="guide-at-results"
+            tabIndex={-1}
+          >
             <h3>
               <span>03</span> 带着理由比较
             </h3>
             <p role="status" aria-live="polite">
-              {task.title} · {recommendations.length} 个起点
+              {context.label} · {recommendations.length} 个起点
             </p>
+          </div>
+          <div className="guide-comparison" id="guide-at-compare" tabIndex={-1}>
+            <a
+              href={compare(first.lessonId, second.lessonId)}
+              onClick={trail("compare")}
+            >
+              {first.name} ↔ {second.name} <span>并排比较 →</span>
+            </a>
+            {third && (
+              <details
+                key={task.id + context.id}
+                open={at === "alternate"}
+                id="guide-at-alternate"
+                tabIndex={-1}
+              >
+                <summary>与 {third.name} 比较</summary>
+                {[first, second].map((item) => (
+                  <a
+                    key={item.lessonId}
+                    href={compare(item.lessonId, third.lessonId, "alternate")}
+                    onClick={trail("alternate")}
+                  >
+                    {item.name} ↔ {third.name} →
+                  </a>
+                ))}
+              </details>
+            )}
           </div>
           <div className="guidance-recommendations">
             {recommendations.map((recommendation, index) => (
               <article
                 className="guidance-recommendation"
+                id={"guide-at-" + recommendation.lessonId}
+                tabIndex={-1}
                 key={`${task.id}-${recommendation.lessonId}`}
               >
                 <header>
@@ -141,11 +283,12 @@ export default function ModelGuide() {
                 </p>
                 <a
                   className="guidance-course-link"
-                  href={`#/lesson/${recommendation.lessonId}`}
+                  href={course(recommendation.lessonId)}
+                  onClick={trail(recommendation.lessonId)}
                 >
                   学习原理与完整配方 <span aria-hidden="true">↗</span>
                   <span className="guidance-sr-only">
-                    ：{recommendation.name}
+                    · {recommendation.name}
                   </span>
                 </a>
               </article>
@@ -169,21 +312,47 @@ export default function ModelGuide() {
           </section>
           <section
             className="guidance-preparation"
+            id="guide-at-preparation"
+            tabIndex={-1}
             aria-labelledby="guidance-preparation-title"
           >
             <h3 id="guidance-preparation-title">动手前，补齐这几块</h3>
             <div className="guidance-lesson-links">
               {task.preparationIds.map((id) => (
-                <a key={id} href={`#/lesson/${id}`}>
+                <a
+                  key={id}
+                  href={course(id, "preparation")}
+                  onClick={trail("preparation")}
+                >
                   {lessonById.get(id)?.title ?? id}{" "}
                   <span aria-hidden="true">↗</span>
                 </a>
               ))}
             </div>
           </section>
-          <div className="guidance-guide-actions">
-            <a href="#/compare">并排比较模型 →</a>
-            <a href="#/glossary">查术语 →</a>
+          <div
+            className="guidance-guide-actions"
+            id="guide-at-glossary"
+            tabIndex={-1}
+          >
+            <a
+              href={compare(first.lessonId, second.lessonId)}
+              onClick={trail("compare")}
+            >
+              并排比较模型 →
+            </a>
+            <a
+              href={
+                "#/glossary?" +
+                new URLSearchParams({ guide: origin("glossary") })
+              }
+              onClick={trail("glossary")}
+            >
+              查术语 →
+            </a>
+            <button type="button" onClick={editConditions}>
+              修改条件 ↑
+            </button>
           </div>
         </section>
       </div>

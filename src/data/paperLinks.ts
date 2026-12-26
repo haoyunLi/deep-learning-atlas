@@ -1,5 +1,26 @@
 // Keep the calculators and drawings out of the home page bundle.
 export const paperLinks = [
+  {
+    id: "boundary",
+    name: "Cyto R-CNN",
+    lesson: "segmentation-task-metrics",
+    terms: [
+      "Cyto R-CNN",
+      "CytoNuke",
+      "whole-cell segmentation",
+      "完整细胞分割",
+      "细胞边界",
+      "cell mask",
+      "mask IoU",
+    ],
+  },
+  {
+    id: "boundary",
+    name: "VitaminP",
+    lesson: "mask-rcnn",
+    terms: ["VitaminP", "跨模态分割", "mIF"],
+    pair: true,
+  },
   { id: "contrastive", name: "InfoNCE", lesson: "infonce", terms: ["InfoNCE"] },
   {
     id: "omiclip",

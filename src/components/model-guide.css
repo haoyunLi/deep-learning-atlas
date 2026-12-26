@@ -1,0 +1,206 @@
+.guidance-model-guide.guidance-page {
+  max-width: 1400px;
+  padding-top: 30px;
+}
+.guidance-model-guide .guidance-heading {
+  margin-bottom: 25px;
+}
+.guidance-model-guide .guidance-heading h1 {
+  font-size: clamp(28px, 3.5vw, 42px);
+  margin-block: 8px;
+}
+.guidance-model-guide .guidance-back {
+  margin-bottom: 20px;
+}
+.guidance-model-guide .guidance-task-buttons button {
+  min-height: 66px;
+  padding: 8px 10px;
+  overflow-wrap: anywhere;
+}
+.guidance-model-guide .guidance-task-buttons button > span:nth-child(2) > span {
+  margin-top: 3px;
+}
+.guidance-model-guide .guidance-task-intro {
+  padding-top: 8px;
+}
+.guide-task-tools,
+.guide-comparison {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0 16px;
+}
+.guidance-model-guide .guidance-task-intro h2 {
+  margin: 0 0 8px;
+}
+.guide-task-tools button,
+.guidance-model-guide .guidance-guide-actions button {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--blue-dark);
+  white-space: nowrap;
+  font-size: 14px;
+  min-height: 44px;
+  text-underline-offset: 4px;
+}
+.guidance-model-guide .guidance-task-result,
+.guidance-model-guide [id^="guide-at-"] {
+  overflow-wrap: anywhere;
+}
+.guidance-model-guide [tabindex="-1"]:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 4px;
+}
+.guidance-model-guide .guidance-context {
+  margin: 18px 0;
+}
+.guidance-model-guide .guidance-context-options label {
+  min-height: 44px;
+  font-size: 14px;
+  padding: 9px 12px;
+}
+.guidance-model-guide .guidance-baseline {
+  padding: 14px 18px;
+}
+.guidance-model-guide .guidance-option-heading {
+  margin: 24px 0 6px;
+}
+.guidance-model-guide .guidance-option-heading p,
+.guidance-model-guide .guidance-option-role {
+  font-size: 12px;
+  line-height: 1.6;
+  color: #485c78;
+}
+.guide-comparison {
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.guide-comparison a,
+.guide-comparison summary {
+  display: block;
+  color: var(--blue-dark);
+  font-size: 14px;
+  line-height: 1.7;
+  padding-block: 10px;
+  min-height: 44px;
+}
+.guide-comparison > a {
+  font-weight: 600;
+}
+.guide-comparison > a span {
+  white-space: nowrap;
+  margin-left: 6px;
+}
+.guide-comparison summary {
+  cursor: pointer;
+  display: list-item;
+}
+.guide-comparison summary:focus-visible {
+  outline: 3px solid var(--blue);
+  outline-offset: 3px;
+}
+.guide-comparison a:hover,
+.guide-task-tools button:hover,
+.guidance-model-guide .guidance-guide-actions button:hover,
+.guidance-model-guide .guidance-course-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.guidance-model-guide .guidance-course-link,
+.guidance-model-guide .guidance-guide-actions a,
+.guidance-model-guide .guidance-lesson-links a {
+  min-height: 44px;
+  font-size: 14px;
+  padding-block: 10px;
+  line-height: 1.7;
+}
+.guidance-model-guide .guidance-guide-actions {
+  gap: 0 18px;
+  align-items: center;
+  margin-top: 14px;
+}
+.guidance-model-guide .guidance-limitation,
+.guidance-model-guide .guidance-recommendation ul {
+  font-size: 14px;
+  line-height: 1.75;
+}
+.guidance-model-guide .guidance-limitation {
+  margin-bottom: 0;
+  color: #465d7b;
+}
+@media (max-width: 760px) {
+  .guidance-model-guide.guidance-page {
+    padding-top: 18px;
+  }
+  .guidance-model-guide .guidance-back {
+    margin-bottom: 12px;
+  }
+  .guidance-model-guide .guidance-heading {
+    margin-bottom: 18px;
+  }
+  .guidance-model-guide .guidance-task-buttons {
+    margin-top: 10px;
+  }
+  .guidance-model-guide .guidance-task-buttons button {
+    gap: 4px;
+    padding: 8px 4px;
+  }
+  .guidance-model-guide
+    .guidance-task-buttons
+    button
+    > span:nth-child(2)
+    > span {
+    font-size: 11px;
+    line-height: 1.4;
+  }
+  .guidance-model-guide .guidance-task-arrow {
+    display: none;
+  }
+  .guidance-model-guide .guidance-task-intro h2 {
+    font-size: 25px;
+    line-height: 1.32;
+  }
+  .guidance-model-guide .guidance-task-intro p {
+    line-height: 1.7;
+    color: #465d7b;
+  }
+  .guide-task-tools .guidance-eyebrow {
+    letter-spacing: 0.04em;
+    line-height: 1.45;
+  }
+  .guidance-model-guide .guidance-context-options {
+    gap: 6px;
+  }
+  .guidance-model-guide .guidance-context legend {
+    margin-bottom: 8px;
+  }
+  .guidance-model-guide .guidance-context-options label {
+    padding: 8px;
+    line-height: 1.55;
+  }
+  .guidance-model-guide .guidance-context {
+    margin: 14px 0;
+  }
+  .guidance-model-guide .guidance-baseline {
+    padding: 12px;
+  }
+  .guidance-model-guide .guidance-baseline p {
+    margin-top: 6px;
+    line-height: 1.7;
+  }
+  .guidance-model-guide .guidance-option-heading {
+    margin: 18px 0 0;
+  }
+  .guidance-model-guide .guidance-recommendation {
+    padding: 16px 14px 10px;
+  }
+  .guidance-model-guide .guidance-recommendation h4 {
+    font-size: 20px;
+  }
+  .guidance-model-guide .guidance-reason {
+    margin: 12px 0;
+    line-height: 1.75;
+  }
+}

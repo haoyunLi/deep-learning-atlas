@@ -373,6 +373,58 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
+.bio-gcn-node {
+  cursor: pointer;
+}
+.bio-gcn-node:is(:hover, :focus-visible, [aria-pressed="true"])
+  circle:first-of-type {
+  stroke: #184998;
+  stroke-width: 3;
+}
+.bio-gcn-node[aria-pressed="true"] text {
+  font-weight: 700;
+  text-decoration: underline;
+}
+.bio-gcn-sum {
+  margin: 16px auto;
+  max-width: 660px;
+  line-height: 1.65;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.bio-gcn-sum table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.bio-gcn-sum caption {
+  padding: 3px 0 8px;
+  text-align: left;
+  color: #526885;
+}
+.bio-gcn-sum :is(th, td) {
+  text-align: right;
+  padding: 5px 2px;
+  border-bottom: 1px solid #d6dfe9;
+}
+.bio-gcn-sum th:first-child {
+  text-align: left;
+}
+.bio-gcn-sum [data-cross="true"] {
+  color: #914215;
+}
+.bio-gcn-sum tfoot {
+  color: #184998;
+  font-weight: 650;
+}
+.bio-gcn-sum p {
+  margin: 6px 0 0;
+  line-height: 1.65;
+}
+.bio-gcn-sum summary {
+  padding: 11px 0;
+  color: #184998;
+  cursor: pointer;
+}
 .bio-plot {
   overflow-x: auto;
   background: #f7f9fc;

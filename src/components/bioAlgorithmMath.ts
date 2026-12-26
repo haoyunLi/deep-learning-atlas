@@ -131,6 +131,35 @@ export function gcnExperiment(bridge = 1, selfLoop = 1, layers = 8) {
   };
 }
 
+// The visible layer is the destination. At layer 0 preview the first update.
+export function gcnNodeUpdate(
+  graph: ReturnType<typeof gcnExperiment>,
+  node: number,
+  layer: number,
+) {
+  const target = Math.max(1, layer);
+  const terms = graph.normalized[node].flatMap((weight, from) => {
+    if (!weight) return [];
+    const input = graph.history[target - 1][from];
+    return [
+      {
+        from,
+        weight,
+        input,
+        message: weight * input,
+        kind: from === node ? "自身" : from < 3 === node < 3 ? "同侧" : "跨界",
+      },
+    ];
+  });
+  return {
+    target,
+    terms,
+    rowSum: sum(terms.map((t) => t.weight)),
+    received: sum(terms.filter((t) => t.kind === "跨界").map((t) => t.message)),
+    feature: sum(terms.map((t) => t.message)),
+  };
+}
+
 export function gatExperiment(temperature = 1, distractors = 1) {
   // Given post-activation edge logits. Temperature is a teaching extension (original GAT uses 1).
   const labels = [

@@ -1,4 +1,4 @@
-import { replaceHash, resultContext } from "../lib/routing";
+import { replaceHash, resultContext, resultLink } from "../lib/routing";
 import { useLayoutEffect, useMemo } from "react";
 import { lessons } from "../data/lessons";
 import {
@@ -28,10 +28,13 @@ export default function GlossaryPage({
 }) {
   const params = new URLSearchParams(routeQuery);
   const query = params.get("q") ?? "";
+  const guide = params.get("guide");
+  const origin = guide ? resultLink(new URLSearchParams({ guide })) : undefined;
   const group =
     glossaryGroups.find((g) => g.id === params.get("group"))?.id ?? "all";
   function search(q: string, category: GlossaryGroup | "all") {
     const next = new URLSearchParams();
+    if (guide && origin) next.set("guide", guide);
     if (q) next.set("q", q);
     if (category !== "all") next.set("group", category);
     replaceHash("/glossary", next);
@@ -53,8 +56,8 @@ export default function GlossaryPage({
   return (
     <main className="guidance-page guidance-glossary page-gutter">
       <header className="guidance-heading">
-        <a className="guidance-back" href="#/atlas">
-          ← 算法图谱
+        <a className="guidance-back" href={origin?.href ?? "#/atlas"}>
+          ← {origin?.label ?? "算法图谱"}
         </a>
         <span className="guidance-eyebrow">GLOSSARY / 随读随查</span>
         <h1>术语，讲人话。</h1>
@@ -191,7 +194,9 @@ export default function GlossaryPage({
       )}
       <aside className="guidance-endnote">
         <p>知道这些词，还是不确定从哪种方法开始？</p>
-        <a href="#/guide">按任务找到起点 →</a>
+        <a href={origin?.href ?? "#/guide"}>
+          {origin?.label ?? "按任务找到起点"} →
+        </a>
       </aside>
     </main>
   );

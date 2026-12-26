@@ -1,0 +1,306 @@
+.lesson-exercises .exercise-card,
+.study-review-list article,
+.study-review .study-resume {
+  overflow-wrap: anywhere;
+}
+.detail-section.lesson-exercises,
+.lesson-exercises .exercise-card,
+.study-review #review-queue {
+  scroll-margin-top: 20px;
+}
+.study-review-list article {
+  scroll-margin-top: 114px;
+}
+.lesson-exercises > p a {
+  color: var(--blue-dark);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.exercise-card :is(summary, .practice-button),
+.exercise-variation button,
+.review-filters button,
+.review-count button {
+  min-height: 44px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.exercise-card .practice-button:disabled {
+  color: #50627b;
+  background: #f5f7fa;
+  opacity: 1;
+  cursor: default;
+}
+.exercise-card :is(summary, textarea):focus-visible,
+.study-review summary:focus-visible {
+  outline: 3px solid #9e5e37;
+  outline-offset: 2px;
+}
+.exercise-card summary {
+  color: var(--blue-dark);
+  padding: 10px 0;
+  line-height: 1.65;
+  font-weight: 600;
+}
+.exercise-card .exercise-options {
+  grid-template-columns: minmax(0, 1fr);
+  margin-bottom: 6px;
+}
+.exercise-card .exercise-options label {
+  min-height: 44px;
+  font-size: 14px;
+}
+.exercise-card .exercise-options .exercise-mistake {
+  border-color: #ab6834;
+  background: #fff6e8;
+}
+.exercise-card .exercise-options label:has(input:disabled) {
+  cursor: default;
+}
+.exercise-reason {
+  margin-bottom: 8px;
+}
+.exercise-reason textarea {
+  width: 100%;
+  display: block;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.6;
+  padding: 8px;
+  border-radius: 4px;
+  border: 1px solid #98acc3;
+  resize: vertical;
+}
+.exercise-card small,
+.review-count {
+  font-size: 13px;
+  color: #4b617e;
+  line-height: 1.75;
+}
+.exercise-card .exercise-feedback {
+  scroll-margin-block: 20px;
+  margin: 12px 0 4px;
+  padding: 12px 16px;
+}
+.exercise-card .exercise-feedback p,
+.exercise-card details p,
+.exercise-card .exercise-variation li {
+  font-size: 14px;
+  line-height: 1.8;
+  margin: 0 0 8px;
+  color: #273c56;
+}
+.exercise-card .exercise-feedback .exercise-thought {
+  padding-left: 10px;
+  border-left: 2px solid #8d9cac;
+  white-space: pre-line;
+  color: #43566d;
+}
+.exercise-source code {
+  display: block;
+  white-space: pre-wrap;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--ink);
+  margin-bottom: 8px;
+}
+.exercise-variation,
+.exercise-return {
+  border-top: 1px solid var(--line);
+}
+.exercise-variation [role="group"] {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: minmax(0, 1fr);
+  margin-bottom: 8px;
+}
+.exercise-variation [role="group"] button {
+  border: 1px solid #bfcfe0;
+  border-radius: 4px;
+  background: white;
+  text-align: left;
+  line-height: 1.55;
+  padding: 8px 12px;
+  color: var(--ink);
+}
+.exercise-variation [role="group"] button:disabled {
+  cursor: default;
+}
+.exercise-variation
+  [role="group"]
+  button:is([aria-pressed="true"], :enabled:hover) {
+  border-color: var(--blue);
+  background: var(--blue-pale);
+}
+.exercise-variation [role="status"] {
+  padding-top: 6px;
+  font-size: 14px;
+  scroll-margin-block: 18px;
+}
+.exercise-variation ol {
+  margin: 8px 0 0;
+  padding-left: 22px;
+}
+.exercise-variation [role="status"] button,
+.review-count button {
+  color: var(--blue-dark);
+  border: 0;
+  background: none;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.exercise-return {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0 22px;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.exercise-return .review-next {
+  color: var(--blue-dark);
+  font-weight: 600;
+  min-height: 44px;
+  padding: 10px 0;
+}
+.exercise-return .review-cleared {
+  color: #2c6548;
+  padding-top: 8px;
+}
+.study-review.utility-page {
+  max-width: 1160px;
+  margin: 0 auto;
+}
+.study-review .utility-heading h1 {
+  font-size: clamp(26px, 4vw, 42px);
+}
+.study-review .study-metrics {
+  margin: 20px 0 0;
+}
+.study-review .study-resume {
+  padding-block: 10px;
+  font-size: 14px;
+}
+.study-review h2 {
+  margin: 24px 0 14px;
+}
+.study-review h2 span {
+  display: inline-block;
+  margin: 0 0 0 8px;
+}
+.review-filters {
+  display: flex;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+  gap: 0 15px;
+}
+.review-filters button {
+  border: 0;
+  padding: 0 2px;
+  background: none;
+  color: var(--ink);
+  line-height: 1.7;
+}
+.review-filters span {
+  font-variant-numeric: tabular-nums;
+}
+.review-filters button[aria-pressed="true"] {
+  color: var(--blue-dark);
+  font-weight: 700;
+  box-shadow: inset 0 -3px var(--blue);
+}
+.study-review .study-review-list {
+  gap: 0;
+}
+.review-count {
+  padding: 12px 0 4px;
+}
+.review-count button {
+  margin-left: 6px;
+}
+.study-review .study-review-list article {
+  padding: 14px 0;
+  border: none;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+}
+.study-review-list article h3 {
+  margin: 0 0 8px;
+  font-size: 17px;
+  line-height: 1.5;
+}
+.study-review-list article > div {
+  display: flex;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+.study-review-list article > div > strong {
+  flex-basis: 100%;
+  font-weight: 500;
+}
+.study-review-list article details[open] {
+  flex-basis: 100%;
+}
+.study-review-list details p {
+  margin: 0;
+}
+@media (max-width: 600px) {
+  .detail-section.lesson-exercises > p {
+    font-size: 14px;
+  }
+  .detail-section.lesson-exercises h2 {
+    margin-bottom: 10px;
+  }
+  .study-review.utility-page {
+    padding-top: 22px;
+  }
+  .study-review .utility-heading h1 {
+    margin-top: 18px;
+  }
+  .exercise-card .exercise-feedback {
+    padding: 10px 12px;
+  }
+  .study-review .study-metrics > div {
+    padding: 10px 12px;
+  }
+  .study-review .study-metrics strong {
+    font-size: 20px;
+  }
+  .study-review .study-metrics span {
+    margin-top: 4px;
+  }
+  .study-review h2 {
+    margin-top: 15px;
+    font-size: 21px;
+  }
+  .study-review h2 span {
+    font-size: 13px;
+    margin-left: 0;
+  }
+  .review-filters {
+    column-gap: 8px;
+    justify-content: space-between;
+  }
+  .study-review-list article > div {
+    column-gap: 12px;
+  }
+}
+
+.study-review .review-transfer {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  width: fit-content;
+  color: var(--blue);
+  font-size: 15px;
+  line-height: 1.65;
+  margin-top: 10px;
+}
+
+.exercise-return .review-back-mixed {
+  display: inline-flex;
+  min-height: 44px;
+  color: var(--blue-dark);
+  align-items: center;
+}

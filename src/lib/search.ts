@@ -1,5 +1,6 @@
 import { paperLinks } from "../data/paperLinks";
-import type { Lesson } from "../data/lessons";
+import { glossaryEntries } from "../data/glossary";
+import { lessons, type Lesson } from "../data/lessons";
 export const searchAliases: Record<string, string[]> = {
   "learning-paradigms": [
     "ai",
@@ -84,8 +85,22 @@ export const searchAliases: Record<string, string[]> = {
   "batch-normalization": ["bn", "batchnorm", "批归一化"],
   "layer-normalization": ["ln", "layernorm", "层归一化", "rmsnorm"],
   "mixed-precision": ["amp", "fp16", "bf16", "混合精度"],
-  "learning-rate-schedules": ["lr", "scheduler", "warmup", "学习率调度"],
+  "learning-rate-schedules": [
+    "lr",
+    "scheduler",
+    "warmup",
+    "学习率调度",
+    "learning rate",
+    "学习率",
+  ],
   "gradient-clipping": ["clip grad", "梯度裁剪"],
+  "linear-regression-ols": [
+    "回归",
+    "线性回归",
+    "regression",
+    "普通最小二乘",
+    "OLS",
+  ],
   "logistic-regression": ["逻辑回归", "logistic"],
   "gaussian-mixture-model": ["gmm", "高斯混合"],
   "reward-model": ["rm", "奖励模型"],
@@ -207,6 +222,114 @@ export const searchAliases: Record<string, string[]> = {
     "在线学习",
   ],
 };
+// Phrases students use when looking for a symptom, a data type or a paper.
+// Keep them separate from the displayed terminology.
+const studyQuestions: Record<string, string[]> = {
+  "count-likelihoods": [
+    "负二项",
+    "负二项分布",
+    "NB 分布",
+    "NB2",
+    "RNA 计数",
+    "基因表达计数",
+    "过度离散",
+    "过离散",
+  ],
+  "pseudobulk-hierarchy": [
+    "单细胞差异表达",
+    "伪批量",
+    "donor 伪重复",
+    "单细胞重复",
+  ],
+  "bio-gcn-propagation": [
+    "空间图卷积",
+    "跨界传播",
+    "跨边界",
+    "边界泄漏",
+    "空间图过平滑",
+  ],
+  "bio-graph-construction": ["GNN 空间", "空间 GNN", "空间邻居", "建图半径"],
+  "spatial-assignment": [
+    "EM 归属",
+    "单细胞 EM",
+    "bin-to-cell assignment",
+    "Bin2cell",
+    "ENACT",
+    "bin 分配",
+    "分配",
+    "归属",
+    "空间分割",
+    "SC09",
+  ],
+  "spatial-mdp-design": ["RL bin", "RL 归属", "空间强化学习", "bin-to-cell RL"],
+  "structured-assignment-inference": ["分配不确定性", "分配概率"],
+  "ligand-receptor-inference": ["CellPhoneDB"],
+  "meta-learning-maml": [
+    "元学习",
+    "meta learning 小样本",
+    "元学习 小样本",
+    "metalearning",
+    "metalearning maml",
+    "mataleaning",
+  ],
+  "agent-workflows": ["AI agent", "AI 智能体", "AI agents", "Agent 工作流"],
+  "tool-calling-contracts": [
+    "agent tool",
+    "agent 工具调用",
+    "工具调用",
+    "function calling",
+  ],
+  transformer: ["transformer 注意力", "transformer attention"],
+  knn: ["K 最近邻", "k 近邻", "k 近邻算法", "KNN 分类"],
+  "gradient-clipping": [
+    "梯度爆炸",
+    "梯度过大",
+    "exploding gradients",
+    "训练不稳定",
+  ],
+  backpropagation: ["梯度消失", "梯度传播", "vanishing gradients"],
+  "gradient-descent": [
+    "loss 不降",
+    "loss 不下降",
+    "损失不降",
+    "学不动",
+    "不收敛",
+  ],
+  "mixed-precision": ["NaN", "梯度溢出", "训练 NaN"],
+  regularization: ["验证差", "训练好 验证差", "过拟合怎么办", "防止过拟合"],
+  "class-imbalance": [
+    "数据不平衡",
+    "类别不均衡",
+    "样本不平衡",
+    "正负样本不平衡",
+  ],
+  "segmentation-task-metrics": [
+    "Cellpose",
+    "分割指标",
+    "分割评估",
+    "分割 Dice",
+    "分割 IoU",
+  ],
+  "model-evaluation": ["训练误差", "测试集", "验证集", "模型评估"],
+  "retrieval-augmented-generation": [
+    "检索增强生成",
+    "RAG 评估",
+    "RAG 检索",
+    "RAG 评价",
+  ],
+  "domain-shift": ["线上变差", "分布漂移", "数据漂移"],
+  "distillation-pruning": ["配对 蒸馏", "跨模态 蒸馏", "RNA 蒸馏"],
+  scvi: ["单细胞基因表达", "单细胞 VAE", "scRNA VAE"],
+  "bayes-decision-thresholds": ["分类阈值", "调整阈值", "决策阈值"],
+  "nested-group-validation": [
+    "按患者划分",
+    "按 donor 划分",
+    "患者泄漏",
+    "按病人分组",
+  ],
+};
+for (const [id, names] of Object.entries(studyQuestions))
+  searchAliases[id] = [...new Set([...(searchAliases[id] ?? []), ...names])];
 for (const paper of paperLinks) {
   searchAliases[paper.lesson] = [
     ...new Set([...(searchAliases[paper.lesson] ?? []), ...paper.terms]),
@@ -221,6 +344,8 @@ export function normalizeSearch(value: string) {
 // Short names must not silently match letters inside longer words (GAT in propagation).
 // Other short strings still support prefix search while a learner is typing.
 const abbreviations = new Set([
+  "nb",
+  "nan",
   "gat",
   "ppo",
   "llm",
@@ -263,51 +388,97 @@ const abbreviations = new Set([
     .flat()
     .filter((v) => /^[a-z]{2,3}$/.test(v)),
 ]);
-export function matchesLesson(lesson: Lesson, query: string, extra = "") {
-  const terms = query.trim().split(/\s+/).filter(Boolean).map(normalizeSearch);
-  const fields = [
-    lesson.id,
-    lesson.title,
-    lesson.englishTitle,
-    lesson.summary,
-    ...(searchAliases[lesson.id] || []),
-    extra,
-  ];
-  const text = fields.join(" ").normalize("NFKC").toLowerCase();
-  const haystack = normalizeSearch(text);
-  return terms.every((term) => {
-    if (abbreviations.has(term)) {
-      return (
-        new RegExp("(^|[^a-z0-9])" + term + "([^a-z0-9]|$)").test(text) ||
-        fields.some((f) => normalizeSearch(f) === term)
-      );
-    }
-    return haystack.includes(term);
-  });
+// Keep the course number in sync with the unfiltered catalogue even in A–Z order.
+const lessonNumbers = new Map(lessons.map((lesson, i) => [lesson.id, i + 1]));
+const termsByLesson = new Map<string, string[]>();
+for (const term of glossaryEntries) {
+  for (const id of term.lessonIds) {
+    const names = termsByLesson.get(id) ?? [];
+    names.push(term.english, term.chinese, ...term.aliases);
+    termsByLesson.set(id, names);
+  }
 }
-
-// Keep broad matches discoverable, but prefer names and whole words over
-// incidental matches such as “GAT” inside “propagation”.
-export function lessonSearchRank(lesson: Lesson, query: string) {
-  const phrase = normalizeSearch(query);
-  if (!phrase) return 0;
-
+function asNumber(query: string) {
+  const m = query
+    .normalize("NFKC")
+    .trim()
+    .match(/^(?:(?:第|#|lesson)\s*)?(\d{1,3})(?:\s*(?:节课?|课))?$/i);
+  if (!m) return 0;
+  const n = Number(m[1]);
+  return n > 0 && n <= lessons.length ? n : 0;
+}
+const index = new WeakMap<Lesson, ReturnType<typeof indexRow>>();
+function indexRow(lesson: Lesson) {
   const titles = [lesson.id, lesson.title, lesson.englishTitle];
-  const aliases = searchAliases[lesson.id] ?? [];
-  if (titles.some((title) => normalizeSearch(title) === phrase)) return 4;
-  if (aliases.some((alias) => normalizeSearch(alias) === phrase)) return 3;
-
-  const words = (value: string) =>
-    value
+  const aliases = searchAliases[lesson.id] || [];
+  const glossary = termsByLesson.get(lesson.id) || [];
+  const names = [...titles, ...aliases];
+  const fields = [...names, lesson.summary, ...glossary];
+  const tokens = (text: string) =>
+    text
       .normalize("NFKC")
       .toLowerCase()
       .match(/[a-z0-9]+/g) ?? [];
-  const tokens = words(query);
-  const containsWholeQuery = (fields: string[]) => {
-    const indexed = new Set(fields.flatMap(words));
-    return tokens.length > 0 && tokens.every((token) => indexed.has(token));
+  const compact = fields.map(normalizeSearch);
+  return {
+    compact,
+    exact: new Set(compact),
+    titles: new Set(titles.map(normalizeSearch)),
+    aliases: new Set(aliases.map(normalizeSearch)),
+    glossary: new Set(glossary.map(normalizeSearch)),
+    names: new Set(names.flatMap(tokens)),
+    summary: new Set(tokens(lesson.summary)),
+    words: new Set(fields.flatMap(tokens)),
   };
-  if (containsWholeQuery([...titles, ...aliases])) return 2;
-  if (containsWholeQuery([lesson.summary])) return 1;
-  return 0;
+}
+function row(lesson: Lesson) {
+  const data = index.get(lesson);
+  if (data) return data;
+  const fresh = indexRow(lesson);
+  index.set(lesson, fresh);
+  return fresh;
+}
+export function matchesLesson(lesson: Lesson, query: string, extra = "") {
+  if (!query.trim()) return true;
+  const number = asNumber(query);
+  if (number) return lessonNumbers.get(lesson.id) === number;
+  const r = row(lesson);
+  if (r.exact.has(normalizeSearch(query))) return true;
+  const parts = query.trim().split(/\s+/).map(normalizeSearch).filter(Boolean);
+  if (!parts.length) return false;
+  return parts.every((term) => {
+    if (abbreviations.has(term)) {
+      return (
+        r.words.has(term) ||
+        r.exact.has(term) ||
+        Boolean(
+          extra &&
+          new RegExp("(^|[^a-z0-9])" + term + "([^a-z0-9]|$)").test(
+            extra.normalize("NFKC").toLowerCase(),
+          ),
+        )
+      );
+    }
+    return (
+      r.compact.some((f) => f.includes(term)) ||
+      !!(extra && normalizeSearch(extra).includes(term))
+    );
+  });
+}
+export function lessonSearchRank(lesson: Lesson, query: string) {
+  const phrase = normalizeSearch(query);
+  if (!phrase) return 0;
+  const r = row(lesson);
+  if (r.titles.has(phrase)) return 4;
+  if (r.aliases.has(phrase)) return 3;
+  if (r.glossary.has(phrase)) return 2.5;
+  const tokens =
+    query
+      .normalize("NFKC")
+      .toLowerCase()
+      .match(/[a-z0-9]+/g) ?? [];
+  const whole = (fields: Set<string>) =>
+    tokens.length > 0 && tokens.every((t) => fields.has(t));
+  if (whole(r.names)) return 2;
+  return whole(r.summary) ? 1 : 0;
 }

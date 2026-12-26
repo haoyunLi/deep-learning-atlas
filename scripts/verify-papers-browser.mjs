@@ -98,6 +98,65 @@ try {
     );
     await click("[data-next]");
     assert.equal(await value(), "0.6");
+    await click("[data-pin]");
+    await click("[data-challenge]");
+    await click("[data-test-value]");
+    assert.match(await el(".pl-verify p").innerText(), /符合目标/);
+    await click('[data-task="1"]');
+    await click("[data-test-value]");
+    assert.match(await el(".pl-verify p").innerText(), /还不符合/);
+    await click("[data-why]");
+    await click("[data-solved]");
+    assert.equal(await value(), "0.9");
+    await click("[data-test-value]");
+    await click("[data-practice-step]");
+    const pinned = async () => {
+      assert.match(await el(".pl-saved").innerText(), /0\.60/);
+      assert.match(await el(".pl-was").innerText(), /0\.60/);
+      assert.equal(await page.locator(".pl-track em:visible").count(), 4);
+      assert.equal(await page.locator(".pl-before:visible").count(), 2);
+      assert.match(await el('[data-task="0"]').innerText(), /✓/);
+      assert.match(await el('[data-task="1"]').innerText(), /✓/);
+      assert.equal(
+        await el('[data-task="1"]').getAttribute("aria-pressed"),
+        "true",
+      );
+      assert.equal(await value(), "0.9");
+    };
+    await pinned();
+    await page.reload();
+    await ready("omiclip");
+    await pinned();
+    await el(".pl-nudge").evaluate((e) =>
+      e.scrollIntoView({ block: "center", behavior: "instant" }),
+    );
+    const y = async () => (await el(".pl-nudge").boundingBox()).y;
+    const top = await y();
+    await click('[data-nudge="-1"]');
+    assert.equal(await value(), "0.85");
+    assert.ok(Math.abs((await y()) - top) < 2);
+    assert.equal(await el("[data-test-value]").isEnabled(), true);
+    await click('[data-nudge="1"]');
+    await click("[data-swap]");
+    assert.equal(await value(), "0.6");
+    assert.match(await el(".pl-saved").innerText(), /0\.90/);
+    await click("[data-unpin]");
+    await click("[data-retry]");
+    assert.equal(await el(".pl-was").isVisible(), false);
+    assert.doesNotMatch(await el('[data-task="1"]').innerText(), /✓/);
+    assert.match(await el('[data-task="0"]').innerText(), /✓/);
+    await click('[data-answer="0"]');
+    if (await el("[data-reveal]").isVisible()) {
+      assert.doesNotMatch(await el(".pl-feedback").innerText(), /正确选项/);
+      await click("[data-examine]");
+      await click('[data-jump="check"]');
+      await click("[data-reveal]");
+      assert.match(await el(".pl-feedback").innerText(), /正确选项/);
+    }
+    assert.equal(
+      await page.evaluate(() => document.documentElement.scrollWidth),
+      width,
+    );
     assert.deepEqual(errors, []);
     await page.close();
     console.log(

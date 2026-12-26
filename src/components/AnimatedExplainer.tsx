@@ -175,7 +175,13 @@ function remember(key: string, state: Progress) {
 function validStep(n: number | undefined, count: number) {
   return n !== undefined && Number.isInteger(n) && n >= 0 && n < count ? n : 0;
 }
-export default function AnimatedExplainer({ lesson }: { lesson: Lesson }) {
+export default function AnimatedExplainer({
+  lesson,
+  children,
+}: {
+  lesson: Lesson;
+  children?: React.ReactNode;
+}) {
   const lab = parameterLabs[lesson.id];
   const visualSpec = lab ?? legacyAnimationSpecs[lesson.id];
   const key = "atlas.walkthrough.v1." + lesson.id;
@@ -333,6 +339,7 @@ export default function AnimatedExplainer({ lesson }: { lesson: Lesson }) {
       data-playing={!flow && playing && !reducedMotion && visible}
       aria-label={`${spec.title}${flow ? "步骤导览" : "动效图"}`}
     >
+      {children}
       <div className="animated-explainer-heading">
         <div>
           <h2>{spec.title}</h2>

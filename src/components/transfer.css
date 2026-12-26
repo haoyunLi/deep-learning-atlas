@@ -1,0 +1,234 @@
+.transfer-page {
+  max-width: 1000px;
+  margin: 0 auto;
+  padding-block: 24px 80px;
+  overflow-wrap: anywhere;
+  min-height: max(80vh, 600px);
+}
+.transfer-page a,
+.transfer-top label {
+  font-size: 14px;
+  color: var(--blue);
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  line-height: 1.5;
+}
+.transfer-page a:hover {
+  text-decoration: underline;
+}
+.transfer-top,
+.transfer-progress,
+.transfer-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+}
+.transfer-top label {
+  gap: 10px;
+  color: #526783;
+}
+.transfer-top select {
+  padding: 0 8px;
+  font-size: 16px;
+  max-width: 230px;
+  height: 44px;
+  color: var(--ink);
+  background: white;
+  border: 1px solid #9eafc3;
+  border-radius: 4px;
+}
+.transfer-page h1 {
+  font: 650 clamp(26px, 4vw, 40px)/1.4 var(--serif);
+  margin: 20px 0 8px;
+}
+.transfer-intro,
+.transfer-count,
+.transfer-before {
+  font-size: 14px;
+  line-height: 1.7;
+  color: #465d79;
+  margin: 8px 0 18px;
+}
+.transfer-round {
+  border-top: 2px solid var(--ink);
+  scroll-margin-top: 18px;
+}
+.transfer-round:focus,
+.transfer-feedback:focus {
+  outline: none;
+}
+.transfer-progress {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 18px;
+}
+.transfer-progress strong {
+  font-size: 15px;
+}
+.transfer-progress [role="list"] {
+  display: flex;
+  gap: 6px;
+}
+.transfer-progress [role="listitem"] {
+  font-size: 13px;
+  color: #465d79;
+  display: grid;
+  place-items: center;
+  background: #eef2f6;
+  min-width: 26px;
+  height: 26px;
+  border-radius: 4px;
+}
+.transfer-progress [aria-current="step"] {
+  background: var(--ink);
+  color: white;
+}
+.transfer-progress [data-mark="✓"] {
+  background: #def1e8;
+  color: #175939;
+}
+.transfer-progress [data-mark="×"] {
+  background: #fbebdb;
+  color: #803910;
+}
+.transfer-page h2 {
+  font: 650 clamp(19px, 2.4vw, 25px)/1.6 var(--serif);
+  margin: 14px 0;
+}
+.transfer-options {
+  display: grid;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+.transfer-options button {
+  display: grid;
+  grid-template-columns: 1.35em 1fr auto;
+  gap: 10px;
+  padding: 12px 14px;
+  font: inherit;
+  line-height: 1.65;
+  text-align: left;
+  border: 1px solid #b9c8d9;
+  background: #fff;
+  color: var(--ink);
+  border-radius: 4px;
+}
+.transfer-options button:enabled:hover {
+  background: #f0f5fc;
+  border-color: var(--blue);
+}
+.transfer-options button:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.transfer-options [data-state="correct"] {
+  background: #edf8f0;
+  border-color: #45886c;
+  color: #155333;
+}
+.transfer-options [data-state="wrong"] {
+  background: #fff5ed;
+  border-color: #9c6631;
+  color: #7c3d1b;
+}
+.transfer-options em {
+  font-style: normal;
+  font-weight: 700;
+}
+.transfer-feedback {
+  border-left: 3px solid var(--blue);
+  background: #f4f8fe;
+  padding: 16px 20px;
+  scroll-margin-block: 16px;
+}
+.transfer-page ol {
+  padding-left: 22px;
+  font-size: 15px;
+  line-height: 1.75;
+  color: #2f4561;
+}
+.transfer-page li + li {
+  margin-top: 8px;
+}
+.transfer-actions button {
+  font-size: 15px;
+  color: white;
+  font-weight: 600;
+  border: 1px solid var(--blue);
+  background: var(--blue);
+  min-height: 44px;
+  border-radius: 4px;
+  padding: 8px 14px;
+}
+.transfer-actions .transfer-secondary {
+  background: white;
+  color: var(--blue);
+}
+.transfer-page .transfer-report {
+  list-style: none;
+  padding: 0;
+}
+.transfer-report details {
+  border-top: 1px solid var(--line);
+}
+.transfer-report summary {
+  padding: 12px 0;
+  cursor: pointer;
+  font-weight: 600;
+}
+.transfer-report [data-correct] {
+  margin-right: 8px;
+  color: #984816;
+}
+.transfer-report [data-correct="true"] {
+  color: #156545;
+}
+@media (max-width: 600px) {
+  .transfer-page {
+    padding-top: 12px;
+  }
+  .transfer-top label {
+    gap: 0;
+    font-size: 0;
+  }
+  .transfer-top select {
+    max-width: clamp(150px, 54vw, 216px);
+    padding-inline: 4px;
+  }
+  .transfer-page h1 {
+    margin-top: 12px;
+  }
+  .transfer-intro,
+  .transfer-count {
+    font-size: 13px;
+    margin-bottom: 10px;
+  }
+  .transfer-progress {
+    padding-block: 10px;
+    margin-bottom: 10px;
+  }
+  .transfer-progress [role="list"] {
+    gap: 4px;
+  }
+  .transfer-progress [role="listitem"] {
+    min-width: 22px;
+    height: 24px;
+  }
+  .transfer-progress strong {
+    font-size: 14px;
+  }
+  .transfer-page h2 {
+    margin-top: 10px;
+  }
+  .transfer-options button {
+    padding: 10px;
+    gap: 4px;
+    font-size: 15px;
+  }
+  .transfer-feedback {
+    padding: 14px 12px;
+  }
+}

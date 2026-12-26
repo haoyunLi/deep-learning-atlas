@@ -43,12 +43,28 @@
   border-radius: 5px;
   padding: 9px;
 }
+.risk-cutoffs {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 12px;
+  margin: 6px 0 12px;
+  font-weight: 600;
+  color: #163e75;
+}
+.risk-cutoffs [role="group"],
 .risk-choices {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 6px;
 }
-.risk-choices button[aria-pressed="true"] {
+.risk-choices span {
+  display: block;
+  font-variant-numeric: tabular-nums;
+  font-size: 16px;
+  font-weight: 650;
+}
+.assignment-risk button[aria-pressed="true"] {
   color: white;
   background: #1f559f;
   border-color: #1f559f;
@@ -100,13 +116,23 @@
   height: 100%;
   background: #2057a4;
 }
-.risk-row:nth-of-type(2) i {
+.risk-row[data-included="true"] b {
+  border-bottom: 2px solid #a14c1c;
+  justify-self: start;
+  color: #914215;
+}
+.risk-row[data-included="true"] i {
   background: repeating-linear-gradient(125deg, #a14c1c 0 4px, #f7c599 4px 6px);
 }
 .risk-note {
   padding: 12px 16px;
   background: #f2f6fb;
   border-left: 3px solid #1f559f;
+}
+.risk-note strong {
+  display: block;
+  color: #914215;
+  margin-bottom: 4px;
 }
 .assignment-risk details {
   border-bottom: 1px solid #d4deea;

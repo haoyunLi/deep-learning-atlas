@@ -1,0 +1,194 @@
+.shape-controls .shape-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 72px;
+  gap: 4px 10px;
+  align-items: center;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+}
+.shape-field label {
+  grid-column: 1/-1;
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 600;
+}
+.shape-controls .shape-field label > span {
+  font-size: 12px;
+  font-weight: 400;
+  color: #526785;
+  font-variant-numeric: tabular-nums;
+}
+.shape-field .shape-number {
+  font-size: 14px;
+  width: 100%;
+  min-height: 34px;
+}
+.shape-field input[type="range"] {
+  min-height: 32px;
+  margin: 0;
+}
+.shape-number[aria-invalid="true"] {
+  border-color: var(--studio-red);
+  background: #fff5f3;
+}
+.shape-issue,
+.shape-unused {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--studio-red);
+}
+.shape-unused {
+  color: var(--muted);
+}
+.shape-controls .shape-error-buttons button span {
+  display: block;
+  white-space: nowrap;
+  font-size: 11px;
+}
+.shape-controls .shape-error-buttons button {
+  min-height: 44px;
+  line-height: 1.5;
+  font-size: 12px;
+}
+.shape-layout button:disabled {
+  cursor: default;
+  color: #596a81;
+  background: #f5f7fa;
+}
+.shape-controls .shape-alert {
+  padding: 10px;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.shape-controls .shape-alert strong {
+  font-size: 11px;
+  letter-spacing: 0.03em;
+}
+.shape-controls .shape-alert p {
+  font-size: 13px;
+  line-height: 1.55;
+}
+.shape-alert .shape-delta {
+  font-variant-numeric: tabular-nums;
+  border-top: 1px solid currentColor;
+  padding-top: 6px;
+}
+.shape-control-footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.shape-control-footer button {
+  flex-shrink: 0;
+  min-height: 44px;
+  background: none;
+  color: var(--blue-dark);
+  font-size: 13px;
+  border: 0;
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.shape-control-footer small {
+  font-size: 12px;
+  color: #50647e;
+}
+.shape-pipeline li.active.has-error > button {
+  box-shadow: inset 0 -3px var(--studio-red);
+}
+.shape-pipeline li > button code {
+  font-size: 12px;
+}
+.shape-pipeline li > button em {
+  font-size: 12px;
+}
+@media (max-width: 960px) {
+  .shape-model-tabs[role="tablist"] {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    overflow: visible;
+    margin-bottom: 18px;
+  }
+  .shape-model-tabs[role="tablist"] button {
+    grid-column: span 2;
+    padding: 8px 6px;
+    border-bottom: 1px solid var(--line);
+    line-height: 1.35;
+    text-align: left;
+    min-height: 48px;
+    overflow-wrap: anywhere;
+  }
+  .shape-model-tabs[role="tablist"] button:nth-last-child(-n + 2) {
+    grid-column: span 3;
+  }
+  .shape-model-tabs[role="tablist"] span {
+    color: #435975;
+    font-size: 11px;
+  }
+  .shape-ledger > div[role="table"] {
+    overflow: visible;
+  }
+  .shape-ledger > div[role="table"] button {
+    grid-template-columns: 30px minmax(0, 1fr);
+    gap: 6px;
+    min-width: 0;
+    padding: 12px;
+  }
+  .shape-ledger > div[role="table"] button > [data-label] {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr);
+    grid-column: 1/-1;
+    font-size: 13px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+  }
+  .shape-ledger [data-label]::before {
+    content: attr(data-label);
+    color: #54637a;
+    font: 12px/1.65 sans-serif;
+  }
+}
+@media (max-width: 800px) {
+  .shape-layout .shape-pipeline {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    overflow: visible;
+  }
+  .shape-layout .shape-pipeline li > button {
+    display: grid;
+    grid-template-columns: 32px minmax(0, 1fr);
+    gap: 4px 12px;
+    min-height: 0;
+    text-align: left;
+    padding: 10px;
+    border-bottom: 1px solid var(--line);
+  }
+  .shape-pipeline .shape-node {
+    grid-row: 1/4;
+    margin: 0;
+  }
+  .shape-pipeline .shape-arrow {
+    display: none;
+  }
+  .shape-pipeline li > button em {
+    min-height: 0;
+    margin: 0;
+  }
+  .shape-pipeline li > button code {
+    font-size: 13px;
+    text-align: left;
+    line-height: 1.45;
+  }
+  .shape-field .shape-number {
+    font-size: 16px;
+    min-height: 40px;
+  }
+  .shape-field input[type="range"] {
+    min-height: 40px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shape-layout .shape-pipeline li.active .shape-node {
+    animation: none;
+  }
+}

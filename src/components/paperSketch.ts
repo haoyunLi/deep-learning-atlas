@@ -194,9 +194,58 @@ function loki(value: number, step: number) {
   );
 }
 
+function cellBoundary(cut: number, step: number) {
+  const offset = 16,
+    w = 24,
+    edge = offset + w * cut;
+  const points = [0, 1, 0, 1, 1, 3, 2, 0, 1, 1, 1, 1];
+  const label = (x: number, y: number, s: string, color = ink) =>
+    `<text x="${x}" y="${y}" text-anchor="middle" fill="${color}" font-size="13" font-weight="600">${s}</text>`;
+  const sketch = points
+    .map((count, i) => {
+      const x = offset + w * i;
+      const changed = i < cut !== i < 6;
+      return (
+        `<rect x="${x}" y="23" width="${w}" height="58" fill="${i < cut ? "#d8efeb" : "#fbe6d6"}" stroke="white"/>` +
+        (i === 1 || i === 10
+          ? `<rect x="${x + 2}" y="29" width="20" height="46" rx="8" stroke="${ink}" stroke-width="${step === 0 ? 2.4 : 1.5}" fill="none"/>`
+          : "") +
+        Array.from(
+          { length: count },
+          (_, j) =>
+            `<circle cx="${x + 12}" cy="${52 + (j - (count - 1) / 2) * 16}" r="4.1" fill="${i < cut ? "#006c65" : "#993805"}" stroke="white"/>`,
+        ).join("") +
+        (changed
+          ? `<rect x="${x + 1}" y="24" width="${w - 2}" height="56" stroke="${ink}" stroke-width="${step === 1 ? 1.9 : 1.1}" stroke-dasharray="4 3" fill="none"/>`
+          : "") +
+        label(x + 12, 97, String(i + 1), changed ? ink : "#52677c")
+      );
+    })
+    .join("");
+  return svg(
+    "参考分界在第 6 列后，预测在第 " +
+      cut +
+      " 列后。A 在左，B 在右，虚框内是归属改变的列。各列 G 计数为 " +
+      points.join("、"),
+    sketch +
+      label(35, 16, "A", "#006c65") +
+      label(285, 16, "B", "#993805") +
+      `<path d="M160 18V81" stroke="${ink}" stroke-dasharray="3 3" stroke-width="2"/><path d="M${edge} 18V81" stroke="${ink}" stroke-width="2.5"/><path d="M${edge - 5} 18h10l-5 6z" fill="${ink}"/>` +
+      label(edge, 14, "预测 " + cut) +
+      label(
+        160,
+        114,
+        cut === 6 ? "与参考重合" : "虚框内换归属 · 参考在第 6 列后",
+      ),
+  );
+}
 export function paperSketch(id: string, value: number, step: number): string {
   if (!Number.isFinite(value)) return "";
   switch (id) {
+    case "boundary":
+      return Number.isInteger(value) && value >= 3 && value <= 9
+        ? cellBoundary(value, step)
+        : "";
     case "c51":
       return projection(value, step);
     case "contrastive":

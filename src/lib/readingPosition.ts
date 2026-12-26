@@ -25,7 +25,14 @@ export function rememberReading(
 ) {
   const params = new URLSearchParams(query);
   const clean = new URLSearchParams();
-  for (const name of ["path", "atlas", "animations", "glossary"]) {
+  for (const name of [
+    "path",
+    "atlas",
+    "animations",
+    "glossary",
+    "guide",
+    "compare",
+  ]) {
     if (params.has(name)) clean.set(name, params.get(name) || "");
   }
   if (section && sections.has(section)) clean.set("section", section);

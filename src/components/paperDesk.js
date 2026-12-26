@@ -53,12 +53,13 @@ export function mountPaperLab(
     lesson,
     related,
     compare,
+    resume,
     site,
-    similarity,
+    inputValue,
     trip,
   },
 ) {
-  const { id, name, control, check, decision, source } = current;
+  const { id, name, control, check, practice, decision, source } = current;
   const pair = pairs[id];
   const key = site + ":paper-lab-v1:" + id;
   const read = () => {
@@ -81,14 +82,25 @@ export function mountPaperLab(
     ) < 1e-6;
   const validated = (initial) => ({
     value: validValue(initial.value) ? initial.value : control.initial,
+    reference: validValue(initial.reference) ? initial.reference : null,
+    open: initial.open === true,
+    task: index(initial.task, practice.tasks.length),
+    tried: practice.tasks.map((_, i) =>
+      validValue(initial.tried?.[i]) ? initial.tried[i] : null,
+    ),
+    tips: practice.tasks.map((_, i) => index(initial.tips?.[i], 3)),
+    revealed: initial.revealed === true,
+    revisit: initial.revisit === true,
     step: index(initial.step, 4),
     answer: index(initial.answer, check.options.length, -1),
     pair: index(initial.pair, 2),
   });
   const state = validated(read());
   const incoming =
-    id === "omiclip" && validValue(similarity) && history.state?.paperId !== id;
-  if (incoming) state.value = similarity;
+    ["omiclip", "boundary"].includes(id) &&
+    validValue(inputValue) &&
+    history.state?.paperId !== id;
+  if (incoming) state.value = inputValue;
   const fmt = (n) => String(Number(n.toFixed(4)));
   const escape = (s) =>
     String(s).replace(
@@ -115,6 +127,7 @@ export function mountPaperLab(
     contrastive: "Contrastive",
     distillation: "Distillation",
     omiclip: "OmiCLIP",
+    boundary: "Cell mask",
   };
   const initialPlot = current.run(state.value).plot;
   root.innerHTML = `
@@ -129,25 +142,51 @@ export function mountPaperLab(
         <p class="pl-input"><b>教学假设</b>　${escape(current.input)}</p>
         <div class="pl-sketch"></div>
         <div class="pl-control">
+          <div class="pl-tools">
+            <button data-challenge aria-expanded="false" aria-controls="pl-challenge">反推参数 · 2 题</button>
+            <button data-pin>固定对照</button>
+          </div>
+          <div id="pl-challenge" hidden>
+            <div class="pl-choices">${current.practice.tasks.map((_, i) => button("task", i, "第 " + (i + 1) + " 题")).join("")}</div>
+            <p class="pl-problem"></p>
+          </div>
           <label for="pl-slider">${escape(control.label)} <output for="pl-slider"></output></label>
           <div class="pl-range"><span>${control.min}</span><input type="range" id="pl-slider" autocomplete="off" min="${control.min}" max="${control.max}" step="${control.step}" aria-describedby="pl-hint"><span>${control.max}</span></div>
           <div class="pl-buttons">${current.presets.map((p, i) => button("preset", i, p.label)).join("")}<button data-reset>重置参数</button></div>
           <dl class="pl-metrics"></dl>
+          <div class="pl-saved" hidden><b></b><button data-swap>交换</button><button data-unpin>取消对照</button></div>
+          <div id="pl-verify" class="pl-verify" hidden>
+            <div class="pl-buttons">
+              <button data-test-value>验证当前值</button>
+              <button data-tip>看提示</button>
+              <button data-why>看解法</button>
+            </div>
+            <p role="status"></p>
+            <button data-solved hidden></button>
+            <button data-practice-step>查看计算 ↓</button>
+            <button data-retry hidden>清除本题记录</button>
+          </div>
           <p class="pl-headline" role="status"></p>
           <p id="pl-hint">${escape(control.hint)}</p>
         </div>
       </div>
-      <div class="pl-results">
+      <div class="pl-results" data-section="plot" tabindex="-1">
         <figure>
           <figcaption>${escape(initialPlot.title)}<small>0 – ${initialPlot.max} ${escape(initialPlot.unit)}</small></figcaption>
           <div class="pl-legend"><span></span><span></span></div>
-          ${initialPlot.rows.map((row) => `<div class="pl-row"><b>${escape(row.label)}</b>${[0, 1].map(() => '<div class="pl-track"><i></i></div><span></span>').join("")}</div>`).join("")}
+          ${initialPlot.rows.map((row) => `<div class="pl-row"><b>${escape(row.label)}</b>${[0, 1].map(() => '<div class="pl-track"><i></i><em hidden></em></div><span></span>').join("")}</div>`).join("")}
+        <p class="pl-reference" hidden></p>
         </figure>
-        <section class="pl-steps" aria-label="逐步计算">
+        <div class="pl-nudge" aria-label="边看图边调参数" role="group">
+          <button data-nudge="-1" aria-label="降低一格">−</button>
+          <button data-jump="parameter" title="回到参数"></button>
+          <button data-nudge="1" aria-label="增加一格">＋</button>
+        </div>
+        <section tabindex="-1" data-section="steps" class="pl-steps" aria-label="逐步计算">
           <div class="pl-stepbar"><b>逐步计算</b>${[1, 2, 3, 4].map((n) => button("step", n - 1, n)).join("")}<button data-next>下一步</button></div>
-          <div class="pl-step" aria-live="polite" aria-atomic="true"><h2></h2><p class="pl-body"></p><p class="pl-math"></p></div>
-        </section>
-        <p class="pl-explain"></p>${id === "omiclip" ? href(related.url, related.label, "pl-transfer") : ""}
+          <div class="pl-step" aria-live="polite" aria-atomic="true"><h2></h2><p class="pl-body"></p><p class="pl-math"></p><p class="pl-was" hidden></p></div>
+        <button data-jump="check" hidden>回到检验题 ↓</button></section>
+        <p class="pl-explain"></p>${id === "omiclip" || id === "boundary" ? href(related.url, related.label, "pl-transfer") : ""}
         <button class="pl-up" data-jump="parameter">↑ 回到参数</button>
       </div>
     </div>
@@ -185,7 +224,7 @@ export function mountPaperLab(
     <section class="pl-reading" data-section="check" tabindex="-1">
       <div><h2>检验理解</h2><p>${escape(check.prompt)}</p></div>
       <div class="pl-quiz">${check.options.map((o, i) => button("answer", i, o)).join("")}
-        <div role="status"><p class="pl-feedback"></p></div><button data-clear>重新作答</button>
+        <div role="status"><p class="pl-feedback"></p></div><div class="pl-actions"><button data-examine>回看计算 ↑</button><button data-reveal>完整解析</button><button data-clear>重新作答</button></div>
       </div>
     </section>
     <div class="pl-bottom">${href(back, backText, "pl-back")}${href(related.url, related.label)}</div>
@@ -194,6 +233,7 @@ export function mountPaperLab(
   const save = () => {
     try {
       sessionStorage.setItem(key, JSON.stringify(state));
+      sessionStorage.setItem(site + ":active-paper", id);
     } catch {
       /* still usable in private mode */
     }
@@ -203,27 +243,102 @@ export function mountPaperLab(
       el.setAttribute("aria-pressed", String(i === selected)),
     );
   }
+  const valueText = (v) =>
+    (id === "omiclip" || id === "contrastive" ? v.toFixed(2) : fmt(v)) +
+    (control.unit || "");
+  function drawTools() {
+    const { value, reference, task, open, tips, tried } = state;
+    const exercise = practice.tasks[task];
+    const hasTrial = tried[task] !== null;
+    const solved = tried[task] === exercise.answer;
+    const toggle = one("[data-challenge]");
+    toggle.textContent = open ? "收起练习 ↑" : "反推参数 · 2 题 ↓";
+    toggle.setAttribute("aria-expanded", String(open));
+    one("#pl-challenge").hidden = one(".pl-verify").hidden = !open;
+    const pinned = reference !== null;
+    one(".pl-saved").hidden = one(".pl-reference").hidden = !pinned;
+    const pin = one("[data-pin]");
+    pin.textContent = pinned ? "更新对照" : "固定对照";
+    pin.disabled = reference === value;
+    if (pinned) {
+      const previous = valueText(reference);
+      one(".pl-saved b").textContent = "对照 " + previous;
+      one("[data-swap]").disabled = reference === value;
+      one(".pl-reference").textContent =
+        "竖线标出 " + control.label + " = " + previous + " 时的数值";
+    }
+    const compact = one(".pl-nudge [data-jump]");
+    compact.textContent = control.label + " " + valueText(value) + " ↑";
+    compact.setAttribute("aria-label", compact.textContent + " 回到参数");
+    one('[data-nudge="-1"]').disabled = value <= control.min;
+    one('[data-nudge="1"]').disabled = value >= control.max;
+    one("[data-challenge]").setAttribute(
+      "aria-controls",
+      "pl-challenge pl-verify",
+    );
+    if (!open) return;
+    pressed("[data-task]", task);
+    all("[data-task]").forEach(
+      (el, i) =>
+        (el.textContent =
+          "第 " +
+          (i + 1) +
+          " 题" +
+          (tried[i] === practice.tasks[i].answer ? " ✓" : "")),
+    );
+    one(".pl-problem").textContent = exercise.prompt;
+    const response = one(".pl-verify p");
+    const sample = hasTrial ? valueText(tried[task]) : "";
+    const lead = !hasTrial
+      ? ""
+      : (tried[task] !== value ? "上次验证 " + sample : "当前 " + sample) +
+        (solved ? " 符合目标。" : " 还不符合条件。");
+    const detail =
+      solved || tips[task] === 2
+        ? exercise.why
+        : tips[task] === 1 || hasTrial
+          ? exercise.hint
+          : "";
+    const message = lead + detail;
+    if (response.textContent !== message) response.textContent = message;
+    response.hidden = !message;
+    one("[data-test-value]").textContent =
+      solved && tried[task] === value ? "已验证 ✓" : "验证当前值";
+    one("[data-test-value]").disabled = solved && tried[task] === value;
+    one("[data-tip]").hidden = hasTrial || tips[task] > 0;
+    one("[data-why]").hidden =
+      solved || tips[task] === 2 || (!hasTrial && !tips[task]);
+    const revisit = one("[data-solved]");
+    revisit.hidden = (!solved && tips[task] !== 2) || value === exercise.answer;
+    revisit.textContent = "代入 " + valueText(exercise.answer);
+    one("[data-retry]").hidden = !hasTrial && !tips[task];
+    one("[data-practice-step]").textContent =
+      "看第 " + (exercise.step + 1) + " 步 ↓";
+  }
   function render() {
     const { value, step } = state;
-    if (id === "omiclip") {
+    if (id === "omiclip" || id === "boundary") {
+      const suffix =
+        id === "boundary"
+          ? "&cut=" + value
+          : "&similarity=" + Math.round(value * 100);
       all(".pl-transfer,.pl-bottom a:last-child").forEach(
-        (a) =>
-          (a.href =
-            related.url +
-            "&similarity=" +
-            Math.round(value * 100) +
-            (trip ? "&pass=" + trip : "")),
+        (a) => (a.href = related.url + suffix + (trip ? "&pass=" + trip : "")),
       );
       const transfer = one(".pl-transfer");
-      transfer.textContent = "带入 " + value.toFixed(2) + " · " + related.label;
+      transfer.textContent =
+        "带入 " +
+        (id === "boundary" ? value + " 列" : value.toFixed(2)) +
+        " · " +
+        related.label;
     }
     const data = current.run(value);
     const item = data.steps[step];
     range.value = String(value);
-    const reading =
-      (id === "omiclip" || id === "contrastive"
-        ? value.toFixed(2)
-        : fmt(value)) + (control.unit || "");
+    const reading = valueText(value);
+    const previous =
+      state.reference === null ? null : current.run(state.reference);
+    drawTools();
     range.setAttribute("aria-valuetext", reading);
     one("output").textContent = reading;
     one(".pl-sketch").innerHTML = sketch(id, value, step);
@@ -233,8 +348,8 @@ export function mountPaperLab(
     );
     one(".pl-metrics").innerHTML = data.metrics
       .map(
-        (m) =>
-          `<div><dt>${escape(m.label)}</dt><dd>${escape(m.value)}</dd></div>`,
+        (m, i) =>
+          `<div><dt>${escape(m.label)}</dt><dd>${escape(m.value)}</dd>${previous ? '<dd class="pl-before">对照 ' + escape(previous.metrics[i].value) + "</dd>" : ""}</div>`,
       )
       .join("");
     one(".pl-headline").textContent = data.headline;
@@ -248,6 +363,14 @@ export function mountPaperLab(
       const row = plot.rows[i];
       for (const [j, n] of [row.a, row.b].entries()) {
         el.querySelectorAll("i")[j].style.width = (n / plot.max) * 100 + "%";
+        const marker = el.querySelectorAll("em")[j];
+        marker.hidden = !previous;
+        let oldValue;
+        if (previous) {
+          const old = previous.plot.rows[i];
+          oldValue = j === 0 ? old.a : old.b;
+          marker.style.left = (oldValue / plot.max) * 100 + "%";
+        }
         const unit = plot.unit === "%" ? "%" : "";
         const label = el.querySelectorAll(":scope > span")[j];
         label.innerHTML =
@@ -256,6 +379,9 @@ export function mountPaperLab(
           " </span>" +
           (unit === "%" ? String(Number(n.toFixed(2))) : fmt(n)) +
           unit;
+        if (previous)
+          label.querySelector(".pl-sr").textContent +=
+            "对照 " + fmt(oldValue) + unit + "，当前 ";
       }
     });
     pressed("[data-step]", step);
@@ -269,6 +395,16 @@ export function mountPaperLab(
     one(".pl-step h2").textContent = step + 1 + " / 4　" + item.title;
     one(".pl-body").textContent = item.body;
     one(".pl-step .pl-math").textContent = item.math;
+    const proof = one(".pl-was");
+    proof.hidden = !previous;
+    if (previous)
+      proof.textContent =
+        "对照 " +
+        valueText(state.reference) +
+        "　" +
+        (previous.steps[step].math === item.math
+          ? "这一步没有变化。"
+          : previous.steps[step].math);
   }
   function showPair() {
     pressed("[data-option]", state.pair);
@@ -281,13 +417,16 @@ export function mountPaperLab(
     pressed("[data-answer]", answer);
     const feedback = one(".pl-feedback");
     feedback.hidden = answer === -1;
-    one("[data-clear]").hidden = answer === -1;
+    one(".pl-actions").hidden = answer === -1;
+    one("[data-reveal]").hidden = answer === check.correct || state.revealed;
+    one("[data-jump=check]").hidden = !state.revisit;
     if (answer !== -1) {
       feedback.textContent =
-        (answer === check.correct
-          ? "答对了。"
-          : "再想一步。正确选项是「" + check.options[check.correct] + "」。") +
-        check.why;
+        answer === check.correct
+          ? "答对了。" + check.why
+          : state.revealed
+            ? "正确选项是「" + check.options[check.correct] + "」。" + check.why
+            : "再想一步。" + practice.clue;
     }
   }
   function jump(part) {
@@ -298,6 +437,13 @@ export function mountPaperLab(
       block: part === "parameter" ? "center" : "start",
       behavior: "instant",
     });
+  }
+  function focusCalculation() {
+    const step = one(".pl-steps");
+    const plot = one(".pl-results");
+    const height =
+      step.getBoundingClientRect().bottom - plot.getBoundingClientRect().top;
+    jump(height < window.innerHeight - 105 ? "plot" : "steps");
   }
   const controller = new AbortController();
   const options = { signal: controller.signal };
@@ -316,22 +462,81 @@ export function mountPaperLab(
       const button = event.target.closest("button");
       if (!button) return;
       const action = button.dataset;
+      const nudgeTop =
+        "nudge" in action ? button.getBoundingClientRect().top : null;
       if ("jump" in action) return jump(action.jump);
       if ("option" in action) {
         state.pair = Number(action.option);
         showPair();
       } else if ("answer" in action || "clear" in action) {
+        state.revealed = false;
+        state.revisit = false;
         state.answer = "clear" in action ? -1 : Number(action.answer);
         grade();
         if ("clear" in action)
           one("[data-answer]").focus({ preventScroll: true });
       } else {
+        if ("challenge" in action) state.open = !state.open;
+        if ("pin" in action) state.reference = state.value;
+        if ("unpin" in action) {
+          state.reference = null;
+          one("[data-pin]").focus({ preventScroll: true });
+        }
+        if ("swap" in action)
+          [state.value, state.reference] = [state.reference, state.value];
+        if ("nudge" in action) {
+          const v = state.value + Number(action.nudge) * control.step;
+          state.value = Number(
+            Math.max(control.min, Math.min(v, control.max)).toFixed(6),
+          );
+        }
+        if ("task" in action) state.task = Number(action.task);
+        if ("tip" in action) state.tips[state.task] = 1;
+        if ("why" in action) state.tips[state.task] = 2;
+        if ("testValue" in action) {
+          state.tried[state.task] = state.value;
+          state.tips[state.task] = 0;
+        }
+        if ("retry" in action) {
+          state.tried[state.task] = null;
+          state.tips[state.task] = 0;
+        }
+        if ("solved" in action) state.value = practice.tasks[state.task].answer;
+        if ("practiceStep" in action)
+          state.step = practice.tasks[state.task].step;
+        if ("examine" in action) {
+          state.step = practice.see;
+          state.revisit = true;
+        }
+        if ("reveal" in action) {
+          state.revealed = true;
+          grade();
+        }
         if ("step" in action) state.step = Number(action.step);
         if ("next" in action) state.step = (state.step + 1) % 4;
         if ("reset" in action) state.value = control.initial;
         if ("preset" in action)
           state.value = current.presets[Number(action.preset)].value;
         render();
+        if ("practiceStep" in action || "examine" in action) {
+          grade();
+          focusCalculation();
+        } else if (button.hidden || button.disabled) {
+          const target =
+            "reveal" in action
+              ? one("[data-clear]")
+              : "pin" in action
+                ? one("[data-unpin]")
+                : "nudge" in action
+                  ? one(".pl-nudge [data-jump]")
+                  : range;
+          target.focus({ preventScroll: true });
+        }
+      }
+      if (nudgeTop !== null) {
+        const offset = button.getBoundingClientRect().top - nudgeTop;
+        if (Math.abs(offset) > 0.5)
+          window.scrollBy({ top: offset, behavior: "instant" });
       }
       save();
     },
@@ -389,6 +594,7 @@ export function mountPaperLab(
   const y = history.state?.paperId === id ? history.state?.paperY : undefined;
   if (Number.isFinite(y)) window.scrollTo({ top: y, behavior: "instant" });
   else if (compare) jump("compare");
+  else if (resume) jump("parameter");
   else window.scrollTo({ top: 0, behavior: "instant" });
   if (incoming) {
     save();
