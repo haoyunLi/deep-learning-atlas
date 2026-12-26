@@ -1,3 +1,4 @@
+import { readExample, writeExample } from "../lib/exampleSession";
 import { useLayoutEffect, useRef, useState } from "react";
 import "./mix-experiment.css";
 
@@ -13,19 +14,20 @@ const signed = (v: number) => (v > 0 ? "+" : "") + v;
 const choices = ["B 更高", "一样", "B 更低"];
 const valid = (n: number) =>
   n >= 5 && n <= 95 && Number.isInteger(n) && n % 5 === 0;
-function readTrial(initial: number) {
-  const saved = typeof window !== "undefined" && window.history.state?.mixTrial;
-  if (saved?.initial === initial && valid(saved.share)) {
+function readTrial(initial: number, incoming: boolean) {
+  const saved = readExample("mixTrial", initial, incoming);
+  if (valid(saved?.share)) {
     const guess = saved.guess;
     return {
       share: saved.share as number,
+      open: saved.open === true,
       guess:
         guess && choices.includes(guess.choice) && valid(guess.at)
           ? { choice: String(guess.choice), at: Number(guess.at) }
           : null,
     };
   }
-  return { share: initial, guess: null };
+  return { share: initial, guess: null, open: false };
 }
 function Stratum({
   name,
@@ -60,28 +62,27 @@ function Stratum({
 
 export default function MixExperiment({
   initialB = 20,
+  incoming = false,
 }: {
   initialB?: number;
+  incoming?: boolean;
 }) {
-  const [initial] = useState(() => readTrial(initialB));
+  const [initial] = useState(() => readTrial(initialB, incoming));
+  const [open, setOpen] = useState(initial.open);
   const [share, setShare] = useState(initial.share);
   const [guess, setGuess] = useState(initial.guess);
   const result = useRef<HTMLParagraphElement>(null);
   const first = useRef<HTMLButtonElement>(null);
+  const focusOnChange = useRef(false);
   useLayoutEffect(() => {
-    if (!window.location.hash.startsWith("#/mix")) return;
-    try {
-      window.history.replaceState(
-        {
-          ...window.history.state,
-          mixTrial: { initial: initialB, share, guess },
-        },
-        "",
-      );
-    } catch {
-      /* The experiment works without history storage. */
-    }
-  }, [share, guess, initialB]);
+    if (!focusOnChange.current) return;
+    focusOnChange.current = false;
+    if (guess) result.current?.focus({ preventScroll: true });
+    else first.current?.focus();
+  }, [guess]);
+  useLayoutEffect(() => {
+    writeExample("mixTrial", { initial: initialB, share, guess, open });
+  }, [share, guess, initialB, open]);
   const { a, b, adjusted, delta } = comparison(80, share);
   const correct = delta === 0 ? "一样" : delta < 0 ? "B 更低" : "B 更高";
   const example =
@@ -128,10 +129,8 @@ export default function MixExperiment({
                 key={v}
                 ref={i === 0 ? first : undefined}
                 onClick={() => {
+                  focusOnChange.current = true;
                   setGuess({ choice: v, at: share });
-                  requestAnimationFrame(() =>
-                    result.current?.focus({ preventScroll: true }),
-                  );
                 }}
               >
                 {v}
@@ -163,7 +162,7 @@ export default function MixExperiment({
                 ? "总分打平。多出的困难题恰好抵消了组内的提升。"
                 : "B 的总体正确率也更高。把简单题比例调到 55% 以下，再看方向。"}
           </p>
-          <details>
+          <details open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
             <summary>按 A 的题型比例重算 B</summary>
             <p>
               B 的简单题改为 800 道，困难题改为 200 道。800 × 0.90 + 200 × 0.50
@@ -177,8 +176,9 @@ export default function MixExperiment({
           <button
             type="button"
             onClick={() => {
+              focusOnChange.current = true;
+              setOpen(false);
               setGuess(null);
-              requestAnimationFrame(() => first.current?.focus());
             }}
           >
             收起结果，再猜一次

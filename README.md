@@ -12,6 +12,7 @@
 | 按先后顺序连续学习 | [关键概念与学习路径](https://haoyunli.github.io/deep-learning-atlas/#/concepts) |
 | 按主题查找算法 | [算法目录](https://haoyunli.github.io/deep-learning-atlas/#/atlas) |
 | 改参数、看中间计算与结果对照 | [动效实验室](https://haoyunli.github.io/deep-learning-atlas/#/animations) |
+| 固定两个 bin 的归属概率，比较平均计数和超过阈值的概率 | [Bin-to-cell · 联合归属实验](https://haoyunli.github.io/deep-learning-atlas/#/assignment-risk?bin=80) |
 | 做实验、调参和诊断训练问题 | [实践工坊](https://haoyunli.github.io/deep-learning-atlas/#/practice) |
 | 解释分组提升、总分反降 | [Simpson’s paradox · 两批测试题](https://haoyunli.github.io/deep-learning-atlas/#/mix?mix=20) |
 | 从科研问题进入 Single-cell / Spatial | [Spatial 项目路径](https://haoyunli.github.io/deep-learning-atlas/#/practice?research=spatial) |
@@ -21,9 +22,9 @@
 
 学习路径中的“上一步 / 下一步”沿当前路线继续；按领域浏览的目录用于查阅。阅读和答题记录保存在当前浏览器。计算例子明确标注 synthetic teaching model，其结果与真实数据分析的证据边界分别说明。方法资料链接到原论文或官方文档。
 
-从首页搜 `GAT` 或「空间图卷积」可以直接进课。试在 [Spatial GCN](https://haoyunli.github.io/deep-learning-atlas/#/bio-algorithms?lab=gcn&focus=parameters) 走到 Layer 1，再把跨界边从 1 调到 0，观察两组节点的均值差。实验用合成数值演示信息传播。
+从首页搜 `GAT` 或「空间图卷积」可以直接进课，也能在第一条结果旁打开演示。搜 EM 可直达手算沙盘，搜「空间 GAT」可直达参数。试在 [Spatial GCN](https://haoyunli.github.io/deep-learning-atlas/#/bio-algorithms?lab=gcn&focus=parameters) 走到 Layer 1，再把跨界边从 1 调到 0，观察两组节点的均值差。实验用合成数值演示信息传播。
 
-同一标签页会记住从课程目录选择的段落。四步推演保留参数、对照、步骤和各步的横向位置。用「全部重置」恢复默认值。从[错题复习](https://haoyunli.github.io/deep-learning-atlas/#/review)重答时，上一次的答案会先收起，提交后再更新记录。
+同一标签页会记住从课程目录选择的段落、手算沙盘的参数和步骤。首页优先续读当前标签页的课程，已学标记与答题记录在同一浏览器内共享。四步推演保留参数、对照、步骤和各步的横向位置。用「全部重置」恢复默认值。从[错题复习](https://haoyunli.github.io/deep-learning-atlas/#/review)重答时，上一次的答案会先收起，提交后再更新记录。
 
 ## 本地运行与检查
 

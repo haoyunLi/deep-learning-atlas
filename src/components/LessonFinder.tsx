@@ -1,7 +1,31 @@
 import { resumeReading } from "../lib/readingPosition";
 import { useMemo, useState } from "react";
+import { handCalculationLessonIds } from "../data/animationCatalog";
+import { linkedLabForLesson } from "../data/linkedLabs";
+import { bioExperimentHref } from "../lib/routing";
 import { lessons } from "../data/lessons";
 import { lessonSearchRank, matchesLesson } from "../lib/search";
+
+// Offer one concrete next action alongside the best course match. Keep
+// the course as the first link and carry its search context into the lab.
+function quickExperiment(id: string, search: string) {
+  const reading = new URLSearchParams({ atlas: search }).toString();
+  const example = new URLSearchParams({ from: id, reading });
+  if (id === "spatial-assignment" || id === "structured-assignment-inference")
+    return ["算归属", "#/assignment-risk?" + example];
+  if (id === "domain-shift") return ["做对照", "#/mix?" + example];
+  const lab = linkedLabForLesson(id);
+  if (lab?.id.startsWith("bio-"))
+    return [
+      "调参数",
+      bioExperimentHref(lab.id.slice("bio-".length), id, reading),
+    ];
+  const hand = handCalculationLessonIds.includes(id);
+  return [
+    hand ? "手算" : "看演示",
+    "#/lesson/" + id + "?" + (hand ? "sandbox" : "animation") + "=1&" + reading,
+  ];
+}
 
 export default function LessonFinder({ lastId }: { lastId?: string }) {
   const [draft, setDraft] = useState<string>(() => {
@@ -36,6 +60,8 @@ export default function LessonFinder({ lastId }: { lastId?: string }) {
   );
   const search = query ? new URLSearchParams({ q: query }).toString() : "";
   const dest = "#/atlas" + (search ? "?" + search : "");
+  const action =
+    matches.length && quickExperiment(matches[0].lesson.id, search);
   const last = lessons.find((l) => l.id === lastId);
   return (
     <div className="lesson-finder">
@@ -73,19 +99,29 @@ export default function LessonFinder({ lastId }: { lastId?: string }) {
               ? "找到 " + matches.length + " 节课"
               : "没有匹配的课程，试试更短的词。"}
           </p>
-          {matches.slice(0, 3).map(({ lesson }) => (
-            <a
-              key={lesson.id}
-              href={
-                "#/lesson/" +
-                lesson.id +
-                "?" +
-                new URLSearchParams({ atlas: search })
-              }
-            >
-              {lesson.title}
-              <span aria-hidden="true">→</span>
-            </a>
+          {matches.slice(0, 3).map(({ lesson }, i) => (
+            <div className="finder-match" key={lesson.id}>
+              <a
+                href={
+                  "#/lesson/" +
+                  lesson.id +
+                  "?" +
+                  new URLSearchParams({ atlas: search })
+                }
+              >
+                {lesson.title}
+                {i !== 0 && <span aria-hidden="true">→</span>}
+              </a>
+              {i === 0 && action && (
+                <a
+                  className="finder-try"
+                  href={action[1]}
+                  aria-label={action[0] + " · " + lesson.title}
+                >
+                  {action[0]} →
+                </a>
+              )}
+            </div>
           ))}
           {matches.length > 3 ? (
             <a href={dest}>展开全部结果与筛选 →</a>

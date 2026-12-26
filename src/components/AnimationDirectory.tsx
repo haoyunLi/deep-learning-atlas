@@ -118,6 +118,13 @@ export default function AnimationDirectory({
       </div>
       <section className="animation-starts" aria-label="动效学习起点">
         <strong>从一个问题开始</strong>
+        <a
+          href={
+            "#/assignment-risk?" + resultContext("animations", routeQuery, "")
+          }
+        >
+          Bin-to-cell · 软分配后，平均数能说明多少？ ↗
+        </a>
         <a href={"#/mix?" + resultContext("animations", routeQuery, "")}>
           Simpson’s paradox · 为什么每组都更好，总分反而更低？ ↗
         </a>

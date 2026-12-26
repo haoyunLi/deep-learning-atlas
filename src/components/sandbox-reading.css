@@ -1,0 +1,81 @@
+.sandbox-scope summary {
+  cursor: pointer;
+  font-weight: 650;
+  color: var(--sandbox-ink);
+  line-height: 2.6;
+}
+.sandbox-live {
+  grid-column: 1 / -1;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--sandbox-line);
+  padding-bottom: 8px;
+  color: var(--sandbox-ink);
+  font-size: 13px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.65;
+}
+.sandbox-live button {
+  min-width: 44px;
+  min-height: 44px;
+  flex-shrink: 0;
+  font-size: 13px;
+  border: 0;
+  background: transparent;
+  color: var(--sandbox-accent);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.sandbox-step-nav button {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 600px) {
+  .sandbox-heading {
+    padding: 12px 12px 2px;
+    position: relative;
+  }
+  .sandbox-heading h2 {
+    margin: 0 0 6px;
+  }
+  .sandbox-heading h3 {
+    text-wrap: balance;
+    line-height: 1.4;
+  }
+  .sandbox-counter {
+    position: absolute;
+    right: 12px;
+    top: 12px;
+  }
+  .sandbox-scope {
+    padding: 0 12px 4px;
+  }
+  .sandbox-scope summary {
+    min-height: 40px;
+  }
+  .sandbox-parameters {
+    gap: 10px;
+    padding: 6px 12px 12px;
+  }
+  .sandbox-range input {
+    margin: 0;
+    display: block;
+    min-height: 36px;
+  }
+  .sandbox-range small,
+  .sandbox-select small {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .sandbox-step-nav {
+    padding: 12px 12px 0;
+  }
+  .sandbox-stage {
+    padding: 15px 12px;
+  }
+  .sandbox-playback button {
+    min-height: 44px;
+  }
+}

@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type ComponentType } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentType,
+} from "react";
 import AttentionAnimation from "./AttentionAnimation";
 import DiffusionAnimation from "./DiffusionAnimation";
 import PPOAnimation from "./PPOAnimation";
@@ -138,21 +144,75 @@ function prefersReducedMotion() {
   );
 }
 
+type Progress = {
+  mode: "visual" | "flow";
+  visual: number;
+  flow: number;
+  value: number;
+  speed: number;
+  x: number;
+};
+const memory = new Map<string, Progress>();
+function restore(key: string): Partial<Progress> {
+  try {
+    return (
+      memory.get(key) ??
+      JSON.parse(window.sessionStorage.getItem(key) || "{}") ??
+      {}
+    );
+  } catch {
+    return {};
+  }
+}
+function remember(key: string, state: Progress) {
+  memory.set(key, state);
+  try {
+    window.sessionStorage.setItem(key, JSON.stringify(state));
+  } catch {
+    /* In-memory progress still survives course switches. */
+  }
+}
+function validStep(n: number | undefined, count: number) {
+  return n !== undefined && Number.isInteger(n) && n >= 0 && n < count ? n : 0;
+}
 export default function AnimatedExplainer({ lesson }: { lesson: Lesson }) {
   const lab = parameterLabs[lesson.id];
   const visualSpec = lab ?? legacyAnimationSpecs[lesson.id];
+  const key = "atlas.walkthrough.v1." + lesson.id;
+  const [saved] = useState(() => restore(key));
   const [mode, setMode] = useState<"visual" | "flow">(
-    visualSpec ? "visual" : "flow",
+    visualSpec && saved.mode !== "flow" ? "visual" : "flow",
   );
-  const [step, setStep] = useState(0);
-  const [value, setValue] = useState(lab?.parameter.initial ?? 0);
-  const [speed, setSpeed] = useState(1);
+  const [visualStep, setVisualStep] = useState(() =>
+    validStep(saved.visual, visualSpec?.steps.length ?? 0),
+  );
+  const [flowStep, setFlowStep] = useState(() =>
+    validStep(saved.flow, lesson.mechanicsSteps.length),
+  );
+  const [value, setValue] = useState(() => {
+    if (!lab) return 0;
+    const { min, max, step, initial } = lab.parameter,
+      v = saved.value;
+    if (typeof v !== "number" || v < min || v > max) return initial;
+    const n = (v - min) / step;
+    return Math.abs(n - Math.round(n)) < 1e-6 ? v : initial;
+  });
+  const [speed, setSpeed] = useState(
+    saved.speed && [0.5, 1, 2].includes(saved.speed) ? saved.speed : 1,
+  );
   const [reducedMotion, setReducedMotion] = useState(prefersReducedMotion);
   const [playing, setPlaying] = useState(
-    () => Boolean(visualSpec) && !prefersReducedMotion(),
+    () => Boolean(visualSpec) && !saved.mode && !prefersReducedMotion(),
   );
   const [visible, setVisible] = useState(false);
   const sectionRef = useRef<HTMLElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const offset = useRef(
+    typeof saved.x === "number" && Number.isFinite(saved.x) && saved.x >= 0
+      ? saved.x
+      : 0,
+  );
+  const [wide, setWide] = useState(false);
   const flow = mode === "flow" || !visualSpec;
   const spec: AnimationSpec = flow
     ? {
@@ -164,7 +224,52 @@ export default function AnimatedExplainer({ lesson }: { lesson: Lesson }) {
   const Visualization = lab?.render;
   const LegacyVisualization = visualizations[lesson.id];
   const count = spec.steps.length;
-  const current = Math.min(step, count - 1);
+  const current = flow ? flowStep : visualStep;
+  const setStep = flow ? setFlowStep : setVisualStep;
+  useLayoutEffect(() => {
+    remember(key, {
+      mode,
+      visual: visualStep,
+      flow: flowStep,
+      value,
+      speed,
+      x: offset.current,
+    });
+  }, [key, mode, visualStep, flowStep, value, speed]);
+
+  useLayoutEffect(() => {
+    const region = stage.current?.querySelector<HTMLElement>('[role="region"]');
+    if (flow || !region) {
+      setWide(false);
+      return;
+    }
+    const sync = () => {
+      const overflow = region.scrollWidth > region.clientWidth;
+      setWide(overflow);
+      if (overflow) region.scrollLeft = offset.current;
+    };
+    const onScroll = () => {
+      if (region.clientWidth >= region.scrollWidth) return;
+      offset.current = region.scrollLeft;
+      const state = memory.get(key);
+      if (state && state.x !== offset.current)
+        remember(key, { ...state, x: offset.current });
+    };
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(region);
+    region.addEventListener("scroll", onScroll);
+    return () => {
+      observer.disconnect();
+      region.removeEventListener("scroll", onScroll);
+    };
+  }, [key, flow]);
+
+  function moveChart(direction: number) {
+    const region = stage.current?.querySelector<HTMLElement>('[role="region"]');
+    if (!region) return;
+    region.scrollLeft = direction < 0 ? 0 : region.scrollWidth;
+  }
 
   useEffect(() => {
     const media = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -198,7 +303,7 @@ export default function AnimatedExplainer({ lesson }: { lesson: Lesson }) {
       if (!document.hidden) setStep((previous) => (previous + 1) % count);
     }, 5200 / speed);
     return () => window.clearInterval(interval);
-  }, [flow, playing, reducedMotion, visible, count, speed]);
+  }, [flow, playing, reducedMotion, visible, count, speed, setStep]);
 
   function selectStep(next: number) {
     setPlaying(false);
@@ -206,12 +311,17 @@ export default function AnimatedExplainer({ lesson }: { lesson: Lesson }) {
   }
   function switchMode(next: "visual" | "flow") {
     setMode(next);
-    setStep(0);
     setPlaying(false);
   }
   function reset() {
     setStep(0);
-    setValue(lab?.parameter.initial ?? 0);
+    if (!flow) {
+      setValue(lab?.parameter.initial ?? 0);
+      offset.current = 0;
+      moveChart(-1);
+      const state = memory.get(key);
+      if (state) remember(key, { ...state, x: 0 });
+    }
     setPlaying(false);
   }
 
@@ -281,6 +391,19 @@ export default function AnimatedExplainer({ lesson }: { lesson: Lesson }) {
           <p id={`lab-${lesson.id}-hint`}>{lab.parameter.hint}</p>
         </div>
       )}
+      {!flow && lab?.readout && (
+        <div className="lab-computed-readout">
+          <p>当前参数的完整计算结果 · 图中按步骤展示中间量</p>
+          <dl aria-live={playing ? "off" : "polite"}>
+            {lab.readout(value).map((item) => (
+              <div key={item.label}>
+                <dt>{item.label}</dt>
+                <dd>{item.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      )}
       <div
         className="animated-controls"
         role="group"
@@ -306,7 +429,15 @@ export default function AnimatedExplainer({ lesson }: { lesson: Lesson }) {
             }
           >
             <AnimationGlyph kind={playing ? "pause" : "play"} />
-            <span>{playing ? "暂停" : "播放"}</span>
+            <span>
+              {reducedMotion
+                ? "手动"
+                : playing
+                  ? "暂停"
+                  : current
+                    ? "继续"
+                    : "播放"}
+            </span>
           </button>
         )}
         <button
@@ -316,8 +447,23 @@ export default function AnimatedExplainer({ lesson }: { lesson: Lesson }) {
         >
           <AnimationGlyph kind="next" />
         </button>
+        <button type="button" className="walk-reset" onClick={reset}>
+          <AnimationGlyph kind="reset" />{" "}
+          <span>{flow ? "回到首步" : "重置实验"}</span>
+        </button>
       </div>
-      <div className="animated-explainer-stage">
+      {!flow && wide && (
+        <div className="walk-pan">
+          <button type="button" onClick={() => moveChart(-1)}>
+            ← 图左侧
+          </button>
+          <span>可横滑读图</span>
+          <button type="button" onClick={() => moveChart(1)}>
+            图右侧 →
+          </button>
+        </div>
+      )}
+      <div className="animated-explainer-stage" ref={stage}>
         {flow ? (
           <CourseWalkthrough lesson={lesson} step={current} />
         ) : Visualization ? (
@@ -326,19 +472,6 @@ export default function AnimatedExplainer({ lesson }: { lesson: Lesson }) {
           <LegacyVisualization step={current} />
         ) : null}
       </div>
-      {!flow && lab?.readout && (
-        <div className="lab-computed-readout">
-          <p>当前参数的完整计算结果 · 图中按步骤展示中间量</p>
-          <dl aria-live={playing ? "off" : "polite"}>
-            {lab.readout(value).map((item) => (
-              <div key={item.label}>
-                <dt>{item.label}</dt>
-                <dd>{item.value}</dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      )}
       <div
         className="animated-step-copy"
         aria-live={playing ? "off" : "polite"}
@@ -361,9 +494,6 @@ export default function AnimatedExplainer({ lesson }: { lesson: Lesson }) {
         ))}
       </div>
       <div className="animation-utilities">
-        <button type="button" onClick={reset}>
-          <AnimationGlyph kind="reset" /> <span>重置实验</span>
-        </button>
         {!flow && (
           <label>
             播放速度{" "}
@@ -386,9 +516,6 @@ export default function AnimatedExplainer({ lesson }: { lesson: Lesson }) {
           : lab
             ? lab.note
             : "示意动效用于理解计算顺序；颜色和示例数字不代表实际训练结果。"}
-        {!flow && (
-          <span className="animated-mobile-hint">手机上可左右滑动图示。</span>
-        )}
         {reducedMotion && (
           <span className="animation-reduced-note">
             系统已开启减少动态效果：自动播放关闭，仍可手动切步和调参。

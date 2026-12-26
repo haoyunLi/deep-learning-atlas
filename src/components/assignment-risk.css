@@ -1,0 +1,137 @@
+.risk-page {
+  max-width: 790px;
+  margin-inline: auto;
+}
+.risk-page h1 {
+  font: 600 clamp(25px, 4vw, 38px)/1.4 var(--serif);
+  margin: 14px 0;
+}
+.assignment-risk {
+  font-size: 15px;
+  line-height: 1.75;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.assignment-risk label {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  font-weight: 600;
+  color: #163e75;
+  margin-top: 18px;
+}
+.assignment-risk input {
+  grid-column: 1/-1;
+  width: 100%;
+  margin: 0;
+  min-height: 42px;
+  accent-color: #2057a4;
+}
+.assignment-risk :is(button, summary, a) {
+  font-size: 14px;
+  line-height: 1.5;
+  min-height: 44px;
+  color: #174887;
+  cursor: pointer;
+  padding: 11px 0;
+}
+.assignment-risk a {
+  display: inline-block;
+}
+.assignment-risk button {
+  background: #fff;
+  border: 1px solid #7797be;
+  border-radius: 5px;
+  padding: 9px;
+}
+.risk-choices {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.risk-choices button[aria-pressed="true"] {
+  color: white;
+  background: #1f559f;
+  border-color: #1f559f;
+}
+.risk-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 14px 0;
+  margin-top: 16px;
+  border-block: 1px solid #9bb0ca;
+}
+.risk-pair strong {
+  display: block;
+  font: 600 26px/1.35 var(--serif);
+  color: #1f559f;
+}
+.risk-pair div + div {
+  border-left: 1px solid #d6dfeb;
+  padding-left: 15px;
+}
+.risk-pair div + div strong {
+  color: #914215;
+}
+.assignment-risk figure {
+  margin: 14px 0;
+}
+.assignment-risk figcaption,
+.risk-row:first-of-type {
+  color: #435c79;
+  font-size: 13px;
+}
+.risk-row {
+  display: grid;
+  grid-template-columns: 35px 46px minmax(0, 1fr) 56px;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  font-size: 14px;
+}
+.risk-row span:last-child {
+  text-align: right;
+}
+.risk-row div {
+  height: 14px;
+  background: #e8eef5;
+}
+.risk-row i {
+  display: block;
+  height: 100%;
+  background: #2057a4;
+}
+.risk-row:nth-of-type(2) i {
+  background: repeating-linear-gradient(125deg, #a14c1c 0 4px, #f7c599 4px 6px);
+}
+.risk-note {
+  padding: 12px 16px;
+  background: #f2f6fb;
+  border-left: 3px solid #1f559f;
+}
+.assignment-risk details {
+  border-bottom: 1px solid #d4deea;
+}
+.assignment-risk li {
+  margin: 7px 0;
+}
+.assignment-risk ol {
+  padding-left: 22px;
+}
+.risk-footer {
+  display: flex;
+  align-items: center;
+  gap: 4px 14px;
+  flex-wrap: wrap;
+  padding-top: 14px;
+}
+@media (max-width: 360px) {
+  .risk-choices button {
+    padding-inline: 4px;
+    font-size: 13px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .risk-row i {
+    transition: width 160ms ease-out;
+  }
+}

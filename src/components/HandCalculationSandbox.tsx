@@ -1,4 +1,11 @@
-import { useEffect, useId, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useId,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   attentionTokens,
   calculateAttention,
@@ -12,7 +19,59 @@ import {
   type SplitMethod,
 } from "./sandboxMath";
 import "../sandbox.css";
+import "./sandbox-reading.css";
 
+const storagePrefix = "dla:hand:v1:";
+function readValue<T>(name: string, initial: T, valid: (v: T) => boolean): T {
+  try {
+    const raw = window.sessionStorage.getItem(storagePrefix + name);
+    if (raw !== null) {
+      const value = JSON.parse(raw);
+      if (typeof value === typeof initial && valid(value)) return value;
+    }
+  } catch {
+    /* A closed storage area or stale record uses the authored defaults. */
+  }
+  return initial;
+}
+function storeValue(name: string, value: unknown) {
+  try {
+    window.sessionStorage.setItem(storagePrefix + name, JSON.stringify(value));
+  } catch {
+    /* React state remains usable when session storage is unavailable. */
+  }
+}
+function useSetting<T>(
+  name: string,
+  initial: T,
+  valid: (v: T) => boolean = () => true,
+) {
+  const [value, set] = useState<T>(() => readValue(name, initial, valid));
+  return [
+    value,
+    (next: T) => {
+      set(next);
+      storeValue(name, next);
+    },
+  ] as const;
+}
+function useDial(
+  key: string,
+  initial: number,
+  min: number,
+  max: number,
+  stride = 1,
+) {
+  return useSetting(key, initial, (v) => {
+    const ticks = (v - min) / stride;
+    return (
+      Number.isFinite(v) &&
+      v >= min &&
+      v <= max &&
+      v === Number((min + Math.round(ticks) * stride).toFixed(8))
+    );
+  });
+}
 const number = (value: number, digits = 3) =>
   Math.abs(value) < 0.5 * 10 ** -digits
     ? (0).toFixed(digits)
@@ -24,6 +83,8 @@ const vector = (values: readonly number[]) =>
 
 type SandboxStep = { title: string; english: string; explanation: ReactNode };
 type FrameProps = {
+  name: string;
+  readout: ReactNode;
   title: string;
   english: string;
   scope: string;
@@ -35,6 +96,8 @@ type FrameProps = {
 };
 
 function SandboxFrame({
+  name,
+  readout,
   title,
   english,
   scope,
@@ -45,7 +108,32 @@ function SandboxFrame({
   children,
 }: FrameProps) {
   const id = useId();
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useDial(name + ":step", 0, 0, steps.length - 1);
+  const [explained, setExplained] = useSetting(name + ":scope", false);
+  const stage = useRef<HTMLDivElement>(null);
+  const columnKey = name + ":column:" + step;
+  useLayoutEffect(() => {
+    const table = stage.current?.querySelector<HTMLElement>(
+      ".sandbox-table-scroll",
+    );
+    if (table)
+      table.scrollLeft = readValue<number>(
+        columnKey,
+        0,
+        (v) => Number.isFinite(v) && v >= 0 && v <= 10000,
+      );
+  }, [columnKey]);
+  function reset() {
+    setPlaying(false);
+    setStep(0);
+    setExplained(false);
+    steps.forEach((_, i) => storeValue(name + ":column:" + i, 0));
+    const table = stage.current?.querySelector<HTMLElement>(
+      ".sandbox-table-scroll",
+    );
+    if (table) table.scrollLeft = 0;
+    onReset();
+  }
   const [playing, setPlaying] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
 
@@ -90,9 +178,6 @@ function SandboxFrame({
     >
       <header className="sandbox-heading">
         <div>
-          <span className="sandbox-kicker">
-            CALCULATE · CHANGE · UNDERSTAND
-          </span>
           <h2 id={`${id}-heading`}>
             手算沙盒 <span>Hand calculation sandbox</span>
           </h2>
@@ -108,14 +193,26 @@ function SandboxFrame({
           <small> / {String(steps.length).padStart(2, "0")}</small>
         </span>
       </header>
-      <p className="sandbox-scope">
-        教学玩具示例 · Toy example. {scope}{" "}
-        计算使用完整精度，显示值经过四舍五入。
-      </p>
+      <details
+        className="sandbox-scope"
+        open={explained}
+        onToggle={(event) => setExplained(event.currentTarget.open)}
+      >
+        <summary>教学示例 · 假设与计算精度</summary>
+        {scope} 计算使用完整精度，显示值经过四舍五入。
+      </details>
       <div
         className="sandbox-parameters"
         onChangeCapture={() => setPlaying(false)}
       >
+        <div className="sandbox-live">
+          <span role="status" aria-live={playing ? "off" : "polite"}>
+            {readout}
+          </span>
+          <button type="button" onClick={reset} aria-label="重置手算参数与步骤">
+            重置
+          </button>
+        </div>
         {controls}
       </div>
       <nav className="sandbox-step-nav" aria-label={`${title}手算步骤`}>
@@ -133,7 +230,19 @@ function SandboxFrame({
           </button>
         ))}
       </nav>
-      <div className="sandbox-stage" id={`${id}-stage`}>
+      <div
+        className="sandbox-stage"
+        ref={stage}
+        onScrollCapture={(e) => {
+          const table = e.target;
+          if (
+            table instanceof HTMLElement &&
+            table.classList.contains("sandbox-table-scroll")
+          )
+            storeValue(columnKey, Math.max(0, table.scrollLeft));
+        }}
+        id={`${id}-stage`}
+      >
         <div
           className="sandbox-explanation"
           aria-live={playing ? "off" : "polite"}
@@ -163,9 +272,23 @@ function SandboxFrame({
               if (!playing && step === steps.length - 1) setStep(0);
               setPlaying(!playing);
             }}
-            aria-label={playing ? "暂停手算播放" : "播放手算步骤"}
+            aria-label={
+              playing
+                ? "暂停手算播放"
+                : step === steps.length - 1
+                  ? "从头播放手算步骤"
+                  : step > 0
+                    ? "继续播放手算步骤"
+                    : "播放手算步骤"
+            }
           >
-            {playing ? "Ⅱ 暂停" : "▶ 播放"}
+            {playing
+              ? "Ⅱ 暂停"
+              : step === steps.length - 1
+                ? "从头播放"
+                : step > 0
+                  ? "继续播放"
+                  : "▶ 播放"}
           </button>
           <button
             type="button"
@@ -175,14 +298,7 @@ function SandboxFrame({
           >
             下一步 →
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              setPlaying(false);
-              setStep(0);
-              onReset();
-            }}
-          >
+          <button type="button" onClick={reset} aria-label="重置手算参数与步骤">
             重置参数
           </button>
         </div>
@@ -292,9 +408,9 @@ function Result({ children }: { children: ReactNode }) {
 }
 
 function KNNSandbox() {
-  const [x, setX] = useState(2.8);
-  const [y, setY] = useState(2.5);
-  const [k, setK] = useState(3);
+  const [x, setX] = useDial("knn:x", 2.8, 0, 6, 0.1);
+  const [y, setY] = useDial("knn:y", 2.5, 0, 6, 0.1);
+  const [k, setK] = useDial("knn:k", 3, 1, 7, 2);
   const result = calculateKNN(x, y, k);
   const selected = new Set(result.selected.map((p) => p.id));
   const sx = (value: number) => 44 + value * 42;
@@ -324,6 +440,12 @@ function KNNSandbox() {
   ];
   return (
     <SandboxFrame
+      name="knn"
+      readout={
+        <>
+          预测 {result.winner} · A {result.votes.A} 票，B {result.votes.B} 票
+        </>
+      }
       title="kNN：从距离到投票"
       english="From distance to votes"
       scope="二维、两类、无距离加权。坐标量纲一致，实际数据通常需要在训练集上拟合标准化。"
@@ -510,10 +632,10 @@ function KNNSandbox() {
 }
 
 function EMSandbox() {
-  const [mean1, setMean1] = useState(-1);
-  const [mean2, setMean2] = useState(2);
-  const [sigma, setSigma] = useState(1.2);
-  const [iteration, setIteration] = useState(0);
+  const [mean1, setMean1] = useDial("em:mean1", -1, -4, 1, 0.25);
+  const [mean2, setMean2] = useDial("em:mean2", 2, 1, 6, 0.25);
+  const [sigma, setSigma] = useDial("em:sigma", 1.2, 0.5, 2.5, 0.1);
+  const [iteration, setIteration] = useDial("em:iteration", 0, 0, 8);
   const result = calculateEM([mean1, mean2], sigma, iteration);
   const update = (set: (n: number) => void) => (value: number) => {
     set(value);
@@ -544,6 +666,14 @@ function EMSandbox() {
   ];
   return (
     <SandboxFrame
+      name="em"
+      readout={
+        <>
+          下一轮 μ {vector(result.nextMeans)}
+          <br />
+          Δℓ {number(result.afterLL - result.beforeLL, 4)}
+        </>
+      }
       title="EM：一次 E 步与 M 步"
       english="A complete EM iteration"
       scope="一维、两个高斯分量，仅学习均值；σ 和混合权重固定，因此这里不是完整的协方差学习。"
@@ -718,11 +848,17 @@ function EMSandbox() {
 }
 
 function AttentionSandbox() {
-  const [q1, setQ1] = useState(1);
-  const [q2, setQ2] = useState(0.5);
-  const [temperature, setTemperature] = useState(1);
-  const [scaled, setScaled] = useState(true);
-  const [causal, setCausal] = useState(false);
+  const [q1, setQ1] = useDial("attention:q1", 1, -2, 2, 0.1);
+  const [q2, setQ2] = useDial("attention:q2", 0.5, -2, 2, 0.1);
+  const [temperature, setTemperature] = useDial(
+    "attention:temperature",
+    1,
+    0.25,
+    2,
+    0.05,
+  );
+  const [scaled, setScaled] = useSetting("attention:scaled", true);
+  const [causal, setCausal] = useSetting("attention:causal", false);
   const result = calculateAttention(q1, q2, temperature, scaled, causal);
   const steps: SandboxStep[] = [
     {
@@ -748,6 +884,13 @@ function AttentionSandbox() {
   ];
   return (
     <SandboxFrame
+      name="attention"
+      readout={
+        <>
+          输出 {vector(result.output)}
+          <br />C 的权重 {number(result.rows[2].weight)}
+        </>
+      }
       title="Attention：手算一行注意力"
       english="One attention row"
       scope="单头、dₖ = 2，Q/K/V 已给定，省略线性投影与训练。温度 τ 是本沙盒额外的教学控制，标准公式对应 τ = 1。"
@@ -914,9 +1057,9 @@ function AttentionSandbox() {
 }
 
 function PPOSandbox() {
-  const [ratio, setRatio] = useState(1.3);
-  const [epsilon, setEpsilon] = useState(0.2);
-  const [advantage, setAdvantage] = useState(2);
+  const [ratio, setRatio] = useDial("ppo:ratio", 1.3, 0.2, 2.2, 0.05);
+  const [epsilon, setEpsilon] = useDial("ppo:epsilon", 0.2, 0.05, 0.4, 0.05);
+  const [advantage, setAdvantage] = useDial("ppo:advantage", 2, -3, 3, 0.5);
   const result = calculatePPO(ratio, epsilon, advantage);
   const px = (r: number) => 40 + ((r - 0.2) / 2) * 280;
   const py = (objective: number) => 113 - objective * 13;
@@ -950,6 +1093,14 @@ function PPOSandbox() {
   ];
   return (
     <SandboxFrame
+      name="ppo"
+      readout={
+        <>
+          目标 L {number(result.objective)}
+          <br />
+          dL/dr {slopeText}
+        </>
+      }
       title="PPO：看清 min 与负优势"
       english="Clipping with signed advantage"
       scope="单条样本的 PPO-Clip 目标，最大化 L。最后一步直接对 r 做标量梯度上升；真实 PPO 对网络参数 θ 求导，还包含批量、价值与熵等项。"
@@ -1166,11 +1317,15 @@ const splitNames: Record<string, string> = {
   "purged-time": "移除：标签跨界",
 };
 function CohortSandbox() {
-  const [lookback, setLookback] = useState(30);
-  const [horizon, setHorizon] = useState(30);
-  const [featureEnd, setFeatureEnd] = useState(7);
-  const [splitDay, setSplitDay] = useState(120);
-  const [method, setMethod] = useState<SplitMethod>("row");
+  const [lookback, setLookback] = useDial("cohort:lookback", 30, 15, 90, 15);
+  const [horizon, setHorizon] = useDial("cohort:horizon", 30, 7, 60);
+  const [featureEnd, setFeatureEnd] = useDial("cohort:featureEnd", 7, -1, 14);
+  const [splitDay, setSplitDay] = useDial("cohort:splitDay", 120, 90, 160, 5);
+  const [method, setMethod] = useSetting<SplitMethod>(
+    "cohort:method",
+    "row",
+    (v) => ["row", "group", "time", "group-time"].includes(v),
+  );
   const selectId = useId();
   const result = calculateCohort(
     lookback,
@@ -1207,6 +1362,15 @@ function CohortSandbox() {
   ];
   return (
     <SandboxFrame
+      name="cohort"
+      readout={
+        <>
+          可用 {result.usable.length} 行 · 泄漏 {result.leakedCount} 项
+          <br />
+          训练 {result.train.length} · 测试 {result.test.length} · 重叠{" "}
+          {result.overlappingPatients.length} 人
+        </>
+      }
       title="队列设计：先固定预测时点"
       english="Define the prediction moment"
       scope="完全合成的就诊、天数和测量值，演示新患者在未来时间的评估目标。二分类分析暂时移除结局未知行；实际研究需考虑删失、选择偏差与生存分析。"
@@ -1428,9 +1592,21 @@ function CohortSandbox() {
 
 function MetaLearningSandbox() {
   const defaults = { innerRate: 0.2, shots: 2, innerSteps: 2 };
-  const [innerRate, setInnerRate] = useState(defaults.innerRate);
-  const [shots, setShots] = useState(defaults.shots);
-  const [innerSteps, setInnerSteps] = useState(defaults.innerSteps);
+  const [innerRate, setInnerRate] = useDial(
+    "maml:innerRate",
+    defaults.innerRate,
+    0.05,
+    0.45,
+    0.05,
+  );
+  const [shots, setShots] = useDial("maml:shots", defaults.shots, 1, 5, 1);
+  const [innerSteps, setInnerSteps] = useDial(
+    "maml:innerSteps",
+    defaults.innerSteps,
+    1,
+    4,
+    1,
+  );
   const result = calculateMetaLearning(innerRate, shots, innerSteps);
   const steps: SandboxStep[] = [
     {
@@ -1438,7 +1614,8 @@ function MetaLearningSandbox() {
       english: "Build tasks and data splits",
       explanation: (
         <>
-          两个教学 meta-train tasks 共享初始化 θ={number(result.theta)}。每个任务用 K=
+          两个教学 meta-train tasks 共享初始化 θ={number(result.theta)}
+          。每个任务用 K=
           {shots} 个 support 估计任务目标；query target 不参与 inner update，
           但其 loss 会在本例的 outer loop 中更新共享初始化。
         </>
@@ -1478,6 +1655,14 @@ function MetaLearningSandbox() {
   ];
   return (
     <SandboxFrame
+      name="maml"
+      readout={
+        <>
+          Query loss {number(result.queryLoss, 4)}
+          <br />
+          更新后 θ {number(result.nextTheta, 4)}
+        </>
+      }
       title="MAML：Support Set → Inner Loop → Query Set → Outer Loop"
       english="Few-Shot Meta-Gradient walkthrough"
       scope="本例展示 meta-training 的两个一维回归任务；support estimate 含随 K 减小的固定采样误差。"
@@ -1625,7 +1810,8 @@ function MetaLearningSandbox() {
               </Result>
               <p className="sandbox-inline-note">
                 Held-out meta-test 时冻结学到的共享初始化 θ，仅从新任务 support
-                做 inner adaptation；query 标签用于评分，不能再做本例的 outer update。
+                做 inner adaptation；query 标签用于评分，不能再做本例的 outer
+                update。
               </p>
             </>
           )}

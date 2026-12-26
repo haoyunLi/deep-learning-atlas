@@ -51,6 +51,82 @@ function createLoader(environment = {}) {
 }
 
 const load = createLoader();
+const { assignmentRisk } = load("src/components/AssignmentRisk.tsx");
+for (let share = 5; share <= 95; share += 5) {
+  const p = share / 100,
+    q = 0.25;
+  const close = (x, y) => assert.ok(Math.abs(x - y) < 1e-9, x + " != " + y);
+  const joints = [Math.max(0, p + q - 1), p * q, Math.min(p, q)];
+  for (const [mode, joint] of joints.entries()) {
+    const { weights, counts, mean, variance } = assignmentRisk(share, mode);
+    assert.ok(weights.every((w) => w >= 0 && w <= 1));
+    close(
+      weights.reduce((s, w) => s + w),
+      1,
+    );
+    close(weights[0] + weights[1], p);
+    close(weights[0] + weights[2], q);
+    close(
+      weights.reduce((s, w, i) => s + (counts[i] >= 12 ? w : 0), 0),
+      joint,
+    );
+    close(
+      weights.reduce((s, w, i) => s + w * counts[i], 0),
+      mean,
+    );
+    close(mean, 10 * p + 6 * q);
+    close(
+      variance,
+      100 * p * (1 - p) + 36 * q * (1 - q) + 120 * (joint - p * q),
+    );
+  }
+}
+for (const args of [
+  [4, 1],
+  [52, 1],
+  [100, 1],
+  [80, -1],
+  [80, 3],
+  [80, 0.5],
+]) {
+  assert.throws(() => assignmentRisk(...args), /Unknown probability/);
+}
+const trialValues = new Map();
+const history = {
+  state: { course: "attention" },
+  replaceState(next) {
+    this.state = next;
+  },
+};
+const env = {
+  sessionStorage: {
+    getItem: (name) => trialValues.get(name),
+    setItem: (name, value) => trialValues.set(name, value),
+  },
+  history,
+  location: { hash: "#/mix" },
+};
+const examples = createLoader({ window: env })("src/lib/exampleSession.ts");
+for (const [kind, route] of [
+  ["mixTrial", "#/mix"],
+  ["assignment", "#/assignment-risk"],
+]) {
+  env.location.hash = route;
+  const trial = { initial: 20, share: 75, open: true };
+  examples.writeExample(kind, trial);
+  assert.equal(history.state.course, "attention");
+  assert.equal(examples.readExample(kind, 20, true).share, 75);
+  history.state = { course: "attention" };
+  assert.equal(
+    examples.readExample(kind, 20, true),
+    null,
+    "Cross-site preset takes precedence",
+  );
+  assert.equal(examples.readExample(kind, 20, false).share, 75);
+  env.location.hash = "#/lesson/attention";
+  examples.writeExample(kind, { ...trial, share: 80 });
+  assert.equal(examples.readExample(kind, 20, false).share, 75);
+}
 const { comparison } = load("src/components/MixExperiment.tsx");
 for (let p = 5; p <= 95; p += 5) {
   const { a, b, adjusted, delta } = comparison(80, p);
@@ -476,6 +552,15 @@ for (const [id, query] of searchCases) {
 }
 assert.equal(normalizeSearch("  ＢＡＴＣＨ—ＮＯＲＭ_ / "), "batchnorm");
 for (const [query, firstId] of [
+  ["卷积", "cnn"],
+  ["零样本", "zero-shot-learning"],
+  ["少样本", "few-shot-learning"],
+  ["自注意力", "attention"],
+  ["主成分分析", "pca"],
+  ["大语言模型", "gpt-language-model"],
+  ["空间转录组", "spatial-assignment"],
+  ["队列", "cohort-design"],
+  ["overfitting", "regularization"],
   ["GAT", "gat"],
   ["scRNA-seq", "scvi"],
   ["TF", "regulon-tf-activity"],
@@ -518,6 +603,7 @@ assert.equal(
   reading.resumeReading("gat"),
   "#/lesson/gat?atlas=q%3DGAT&section=tuning",
 );
+assert.equal(reading.tabLesson(), "gat");
 assert.equal(reading.resumeReading("em"), "#/lesson/em");
 reading.rememberReading("gat", "path=first&section=no-such-section&ignored=1");
 assert.equal(reading.resumeReading("gat"), "#/lesson/gat?path=first");

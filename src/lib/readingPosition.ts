@@ -30,7 +30,7 @@ export function rememberReading(
   }
   if (section && sections.has(section)) clean.set("section", section);
   else if (readingSection(params)) clean.set("section", readingSection(params));
-  else if (["experiment", "mix"].includes(params.get("focus") || ""))
+  else if (["experiment", "mix", "risk"].includes(params.get("focus") || ""))
     clean.set("focus", params.get("focus")!);
   else if (params.get("exercise") === "1") {
     clean.set("exercise", "1");
@@ -46,6 +46,16 @@ export function rememberReading(
     );
   } catch {
     /* The last lesson is still tracked by studyState. */
+  }
+}
+// A different tab may be following a different course. Prefer this
+// tab's explicit bookmark, then the browser-wide most recent lesson.
+export function tabLesson() {
+  try {
+    const saved = JSON.parse(window.sessionStorage.getItem(key) || "null");
+    return typeof saved?.lesson === "string" ? saved.lesson : null;
+  } catch {
+    return null;
   }
 }
 export function resumeReading(lesson: string) {

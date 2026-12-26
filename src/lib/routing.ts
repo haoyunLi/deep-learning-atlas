@@ -67,9 +67,12 @@ export function resultContext(
   return new URLSearchParams({ [source]: saved.toString() }).toString();
 }
 
-export function mixLessonReturn(params: URLSearchParams) {
+export function exampleLessonReturn(
+  params: URLSearchParams,
+  focus: "mix" | "risk",
+) {
   const reading = new URLSearchParams(params.get("reading") || "");
-  const next = new URLSearchParams({ focus: "mix" });
+  const next = new URLSearchParams({ focus });
   for (const key of ["path", "atlas", "animations", "glossary"]) {
     if (reading.has(key)) next.set(key, reading.get(key) || "");
   }

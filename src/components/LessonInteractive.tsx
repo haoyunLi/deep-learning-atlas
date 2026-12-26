@@ -38,7 +38,11 @@ export default function LessonInteractive({
           document.getElementById("question-" + lesson.id + "-" + retry)) ||
         document.getElementById(jump);
       if (!target) return;
-      if ((part === "quiz" && retry) || jump === "mix-opener")
+      if (
+        (part === "quiz" && retry) ||
+        jump === "mix-opener" ||
+        jump === "risk-opener"
+      )
         target.focus({ preventScroll: true });
       return alignLessonAnchor(target);
     }
@@ -76,6 +80,24 @@ export default function LessonInteractive({
             href={"#/mix?" + new URLSearchParams({ from: lesson.id, reading })}
           >
             分组实验 · 每个子组都更好，总体为什么反而更差？ →
+          </a>
+        </p>
+      )}
+      {[
+        "spatial-assignment",
+        "structured-assignment-inference",
+        "count-mixture-background",
+        "calibration-uncertainty",
+      ].includes(lesson.id) && (
+        <p className="training-lesson-link">
+          <a
+            id="risk-opener"
+            href={
+              "#/assignment-risk?" +
+              new URLSearchParams({ from: lesson.id, reading })
+            }
+          >
+            Bin-to-cell 实验 · 同样的平均计数，越过阈值的概率相同吗？ →
           </a>
         </p>
       )}

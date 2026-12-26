@@ -94,18 +94,22 @@ export function parseStudyState(
   };
 }
 
-function snapshot(): StudyState {
-  if (cached) return cached;
+// A storage event can still be queued when another tab has already written.
+// Always base edits on the latest persisted state, unless we have unsaved edits.
+function latest(): StudyState {
+  if (cached?.storageUnavailable) return cached;
   if (typeof window === "undefined") return EMPTY;
   try {
-    cached = parseStudyState(
+    return parseStudyState(
       localStorage.getItem(key),
       localStorage.getItem("dla-progress"),
     );
   } catch {
-    cached = { ...EMPTY, storageUnavailable: true };
+    return { ...(cached ?? EMPTY), storageUnavailable: true };
   }
-  return cached;
+}
+function snapshot(): StudyState {
+  return (cached ??= latest());
 }
 function notify() {
   listeners.forEach((listener) => listener());
@@ -116,12 +120,29 @@ function sync(event: StorageEvent) {
     notify();
   }
 }
+function invalidateSnapshot() {
+  if (!cached?.storageUnavailable) cached = undefined;
+}
+function restore(event: PageTransitionEvent) {
+  if (!event.persisted) return;
+  invalidateSnapshot();
+  notify();
+}
 function subscribe(listener: () => void) {
-  if (!listeners.size) window.addEventListener("storage", sync);
+  if (!listeners.size) {
+    window.addEventListener("storage", sync);
+    window.addEventListener("pageshow", restore);
+    // React rechecks after subscribing, covering the gap since first render.
+    invalidateSnapshot();
+  }
   listeners.add(listener);
   return () => {
     listeners.delete(listener);
-    if (!listeners.size) window.removeEventListener("storage", sync);
+    if (!listeners.size) {
+      window.removeEventListener("storage", sync);
+      window.removeEventListener("pageshow", restore);
+      invalidateSnapshot();
+    }
   };
 }
 export function useStudyState() {
@@ -146,7 +167,7 @@ function save(next: StudyState) {
 }
 export function toggleCompleted(id: string) {
   if (!known.has(id)) return;
-  const state = snapshot();
+  const state = latest();
   save({
     ...state,
     completed: state.completed.includes(id)
@@ -155,12 +176,14 @@ export function toggleCompleted(id: string) {
   });
 }
 export function visitLesson(id: string) {
-  if (!known.has(id) || snapshot().lastLesson === id) return;
-  save({ ...snapshot(), lastLesson: id });
+  if (!known.has(id)) return;
+  const state = latest();
+  if (state.lastLesson !== id) save({ ...state, lastLesson: id });
 }
 export function recordAttempt(id: string, attempt: Attempt) {
   if (!validAttempt(id, attempt)) return;
-  save({ ...snapshot(), attempts: { ...snapshot().attempts, [id]: attempt } });
+  const state = latest();
+  save({ ...state, attempts: { ...state.attempts, [id]: attempt } });
 }
 export function questionSignature(question: {
   question: string;

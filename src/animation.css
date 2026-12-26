@@ -857,3 +857,113 @@
     transition: none;
   }
 }
+.animated-explainer .walk-pan {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  padding: 0 10px;
+  color: #526784;
+  font-size: 12px;
+}
+.animated-explainer .walk-pan button {
+  min-height: 44px;
+  border: 0;
+  background: transparent;
+  color: #184998;
+  font-size: 13px;
+  padding: 0 4px;
+}
+.animated-explainer .walk-pan button:hover {
+  text-decoration: underline;
+}
+.animated-explainer .walk-pan button:focus-visible {
+  outline: 2px solid #245fbd;
+}
+.animated-explainer .animated-controls {
+  flex-wrap: wrap;
+}
+.animated-explainer .walk-reset {
+  margin-inline-start: auto;
+  font-size: 13px;
+}
+.animated-explainer .animation-mode-tabs button,
+.animated-explainer .animation-utilities select {
+  min-height: 44px;
+  font-size: 13px;
+}
+.animated-explainer .lab-parameter input {
+  min-height: 34px;
+  margin: 4px 0;
+}
+.animated-explainer .animated-step-copy p {
+  font-size: 14px;
+  line-height: 1.75;
+}
+.animated-explainer .animated-explainer-note {
+  font-size: 13px;
+  color: #526784;
+}
+.animated-explainer .lab-computed-readout {
+  border-top: 0;
+  border-bottom: 1px solid #dce6f2;
+  padding: 8px 16px 12px;
+}
+.animated-explainer .lab-computed-readout dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 109px), 1fr));
+  gap: 6px 12px;
+}
+.animated-explainer .lab-computed-readout dd {
+  font-size: 14px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.animated-explainer .course-walkthrough li strong {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 500px) {
+  .animated-explainer .animated-controls {
+    padding-inline: 10px;
+    gap: 5px;
+  }
+  .animated-explainer .animated-controls .animated-play {
+    min-width: 62px;
+  }
+  .animated-explainer .walk-reset {
+    padding-inline: 6px;
+  }
+  .animated-explainer .walk-reset .animation-glyph {
+    display: none;
+  }
+  .animated-explainer .animation-mode-tabs {
+    padding: 8px 10px;
+  }
+  .animated-explainer .animation-mode-tabs button {
+    padding-inline: 5px;
+    flex: 1;
+  }
+  .animated-explainer .lab-parameter {
+    padding: 10px 12px;
+  }
+  .animated-explainer .animated-explainer-heading {
+    padding: 12px;
+    gap: 8px;
+  }
+  .animated-explainer .animated-explainer-heading h2 {
+    margin-top: 0;
+    overflow-wrap: anywhere;
+  }
+  .animated-explainer .animated-explainer-counter {
+    font-size: 17px;
+  }
+  .animated-explainer .animated-step-jumps button {
+    overflow-wrap: anywhere;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .animated-explainer * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

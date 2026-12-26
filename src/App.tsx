@@ -1,5 +1,6 @@
 import {
   rememberReading,
+  tabLesson,
   resumeReading,
   readingSection,
 } from "./lib/readingPosition";
@@ -26,6 +27,7 @@ import {
 } from "./data/animationCatalog";
 import { completeLabCatalog } from "./data/completeLabCatalog";
 import RouteErrorBoundary from "./components/RouteErrorBoundary";
+const AssignmentRisk = lazy(() => import("./components/AssignmentRisk"));
 const MixExperiment = lazy(() => import("./components/MixExperiment"));
 const LessonInteractive = lazy(() => import("./components/LessonInteractive"));
 import { useStudyState, toggleCompleted, visitLesson } from "./lib/studyState";
@@ -34,7 +36,7 @@ import {
   atlasQuery,
   hashParts,
   replaceHash,
-  mixLessonReturn,
+  exampleLessonReturn,
   resultLink,
 } from "./lib/routing";
 import "./study.css";
@@ -251,7 +253,10 @@ function Home({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const study = useStudyState();
   const completed = study.completed;
-  const last = lessons.find((lesson) => lesson.id === study.lastLesson);
+  const bookmark = tabLesson();
+  const last =
+    lessons.find((lesson) => lesson.id === bookmark) ??
+    lessons.find((lesson) => lesson.id === study.lastLesson);
   useEffect(() => {
     const next = new URLSearchParams(routeQuery);
     setQuery(next.get("q") || "");
@@ -743,7 +748,7 @@ function Detail({
       !showAnimation &&
       !showSandbox &&
       !showExercise &&
-      new URLSearchParams(routeQuery).get("focus") !== "mix"
+      !["mix", "risk"].includes(readingParams.get("focus") || "")
     )
       window.scrollTo({ top: 0, behavior: "instant" });
   }, [
@@ -998,13 +1003,15 @@ function Detail({
                   ? ["animation", "sandbox"].includes(section)
                     ? section
                     : undefined
-                  : readingParams.get("focus") === "mix"
-                    ? "mix-opener"
-                    : showSandbox
-                      ? "sandbox"
-                      : showAnimation
-                        ? "animation"
-                        : undefined
+                  : readingParams.get("focus") === "risk"
+                    ? "risk-opener"
+                    : readingParams.get("focus") === "mix"
+                      ? "mix-opener"
+                      : showSandbox
+                        ? "sandbox"
+                        : showAnimation
+                          ? "animation"
+                          : undefined
             }
           />
         </Suspense>
@@ -1613,6 +1620,7 @@ function App() {
     "/atlas": "算法图谱",
     "/path": "按领域浏览",
     "/animations": "动效实验室",
+    "/assignment-risk": "联合归属与不确定性",
     "/mix": "分组与总体",
     "/practice": "实践工坊",
     "/bio-algorithms": "Single-cell / Spatial 算法实验",
@@ -1656,11 +1664,38 @@ function App() {
         showExercise={params.get("exercise") === "1"}
       />
     );
-  else if (path === "/mix") {
+  else if (path === "/assignment-risk") {
+    const rawBin = Number(params.get("bin"));
+    const initial =
+      rawBin >= 5 && rawBin <= 95 && rawBin % 5 === 0 ? rawBin : 80;
+    const source = lessons.find((l) => l.id === params.get("from"));
+    const origin = resultLink(params);
+    const back = source
+      ? "#/lesson/" + source.id + "?" + exampleLessonReturn(params, "risk")
+      : origin?.href || "#/lesson/spatial-assignment";
+    page = (
+      <main className="utility-page page-gutter risk-page">
+        <a className="back-link" href={back}>
+          ←{" "}
+          {source
+            ? "返回原课程 · " + source.title
+            : origin
+              ? "动效实验室"
+              : "Spatial Assignment"}
+        </a>
+        <h1>平均计数一样，超过阈值的概率呢？</h1>
+        <AssignmentRisk
+          key={params.get("bin") ?? "resume"}
+          initial={initial}
+          incoming={rawBin === initial}
+        />
+      </main>
+    );
+  } else if (path === "/mix") {
     const mix = Number(params.get("mix"));
     const source = lessons.find((l) => l.id === params.get("from"));
     const back = source
-      ? "#/lesson/" + source.id + "?" + mixLessonReturn(params)
+      ? "#/lesson/" + source.id + "?" + exampleLessonReturn(params, "mix")
       : resultLink(params)?.href || "#/animations";
     const share = mix >= 5 && mix <= 95 && mix % 5 === 0 ? mix : 20;
     page = (
@@ -1669,7 +1704,11 @@ function App() {
           ← {source ? "返回原课程 · " + source.title : "动效实验室"}
         </a>
         <h1>Simpson’s paradox</h1>
-        <MixExperiment key={share} initialB={share} />
+        <MixExperiment
+          key={params.get("mix") ?? "resume"}
+          initialB={share}
+          incoming={mix === share}
+        />
         <a className="back-link" href="#/lesson/domain-shift?animation=1">
           继续看 Domain Shift 实验 →
         </a>

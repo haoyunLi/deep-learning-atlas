@@ -1,11 +1,81 @@
-import { useEffect } from "react";
+import { useLayoutEffect, type MouseEvent } from "react";
 import { aiAreas, aiJourneys, aiTaskCompositions } from "../data/aiLandscape";
 import { lessons } from "../data/lessons";
 import { useStudyState } from "../lib/studyState";
 import { lessonHref } from "../lib/learningNavigation";
 import AIScopeDiagram from "./AIScopeDiagram";
 import "./ai-landscape.css";
-function CourseLinks({ ids, pathId }: { ids: string[]; pathId?: string }) {
+
+// The same lesson can appear in several lists. Bookmark the exact row on
+// this history entry, without changing the link or adding an extra Back step.
+function rememberCourse(event: MouseEvent<HTMLAnchorElement>) {
+  if (
+    event.defaultPrevented ||
+    event.button !== 0 ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.altKey ||
+    event.shiftKey
+  )
+    return;
+  const link = event.currentTarget;
+  const open = [...document.querySelectorAll(".ai-journeys details[open]")].map(
+    (d) => d.id,
+  );
+  try {
+    history.replaceState(
+      {
+        ...history.state,
+        landscapeReturn: {
+          hash: location.hash,
+          row: link.dataset.courseRow,
+          top: link.getBoundingClientRect().top,
+          open,
+        },
+      },
+      "",
+    );
+  } catch {
+    // A browser that disallows history updates can still open the course.
+  }
+}
+
+function restoreCourse() {
+  const saved = history.state?.landscapeReturn;
+  if (
+    saved?.hash !== location.hash ||
+    typeof saved.row !== "string" ||
+    !Number.isFinite(saved.top) ||
+    !Array.isArray(saved.open)
+  )
+    return false;
+  const link = [
+    ...document.querySelectorAll<HTMLAnchorElement>(".ai-course-list a"),
+  ].find((a) => a.dataset.courseRow === saved.row);
+  if (!link) return false;
+  for (const route of document.querySelectorAll<HTMLDetailsElement>(
+    ".ai-journeys details",
+  ))
+    route.open = saved.open.includes(route.id) || route.contains(link);
+  const rect = link.getBoundingClientRect();
+  const padding =
+    parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) ||
+    0;
+  const top = Math.max(padding, Math.min(saved.top, innerHeight - rect.height));
+  link.focus({ preventScroll: true });
+  window.scrollBy({ top: rect.top - top, behavior: "instant" });
+  return true;
+}
+
+function CourseLinks({
+  ids,
+  pathId,
+  list,
+}: {
+  ids: string[];
+  pathId?: string;
+  list?: string;
+}) {
   const { completed } = useStudyState();
   return (
     <ol className="ai-course-list">
@@ -13,7 +83,11 @@ function CourseLinks({ ids, pathId }: { ids: string[]; pathId?: string }) {
         const lesson = lessons.find((l) => l.id === id);
         return lesson ? (
           <li key={id}>
-            <a href={lessonHref(id, pathId)}>
+            <a
+              href={lessonHref(id, pathId)}
+              data-course-row={`${pathId ?? list}:${id}`}
+              onClick={rememberCourse}
+            >
               <span>{lesson.englishTitle}</span>
               <small>{lesson.title}</small>
             </a>
@@ -33,7 +107,8 @@ export default function AILandscape({ query }: { query: string }) {
   const selectedJourney = aiJourneys.find(
     (journey) => journey.id === params.get("journey"),
   )?.id;
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (restoreCourse()) return;
     if (!selectedJourney && !params.has("area")) return;
     const frame = requestAnimationFrame(() => {
       document
@@ -126,7 +201,7 @@ export default function AILandscape({ query }: { query: string }) {
               {area.boundary}
             </p>
           </div>
-          <CourseLinks ids={area.lessons} />
+          <CourseLinks ids={area.lessons} list={`area-${area.id}`} />
         </article>
       </section>
       <section className="ai-task-section">
@@ -159,7 +234,7 @@ export default function AILandscape({ query }: { query: string }) {
           </div>
           <figcaption>{task.why}</figcaption>
         </figure>
-        <CourseLinks ids={task.ids} />
+        <CourseLinks ids={task.ids} list={`task-${task.id}`} />
         {task.lab && (
           <a href={`#/ai-labs?lab=${task.lab}`}>
             打开相关机制的 synthetic 数值实验 →
