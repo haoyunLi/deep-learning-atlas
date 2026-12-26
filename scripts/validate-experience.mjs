@@ -51,6 +51,12 @@ function createLoader(environment = {}) {
 }
 
 const load = createLoader();
+const { comparison } = load("src/components/MixExperiment.tsx");
+for (let p = 5; p <= 95; p += 5) {
+  const { a, b, adjusted, delta } = comparison(80, p);
+  assert.deepEqual([a, b, adjusted], [720, 500 + 4 * p, 820]);
+  assert.equal(Math.sign(delta), Math.sign(p - 55));
+}
 const { lessons } = load("src/data/lessons.ts");
 const lessonById = new Map(lessons.map((lesson) => [lesson.id, lesson]));
 const { glossaryEntries, glossaryGroups, filterGlossary } = load(
@@ -471,6 +477,12 @@ for (const [id, query] of searchCases) {
 assert.equal(normalizeSearch("  ＢＡＴＣＨ—ＮＯＲＭ_ / "), "batchnorm");
 for (const [query, firstId] of [
   ["GAT", "gat"],
+  ["scRNA-seq", "scvi"],
+  ["TF", "regulon-tf-activity"],
+  ["空间 GAT", "bio-gat-attention"],
+  ["图卷积", "gcn"],
+  ["辛普森悖论", "domain-shift"],
+  ["去卷积", "count-mixture-background"],
   ["图注意力", "gat"],
   ["ＥＭ", "expectation-maximization"],
   ["BN", "batch-normalization"],
@@ -486,6 +498,29 @@ for (const [query, firstId] of [
   );
 }
 assert.equal(lessonSearchRank(lessonById.get("backpropagation"), "GAT"), 0);
+assert.equal(matchesLesson(lessonById.get("backpropagation"), "GAT"), false);
+assert.equal(
+  matchesLesson(lessonById.get("nerf-gaussian-splatting"), "TF"),
+  false,
+);
+assert.equal(matchesLesson(lessonById.get("svm"), "PPO"), false);
+const tab = new Map();
+const reading = createLoader({
+  window: {
+    sessionStorage: {
+      setItem: (k, v) => tab.set(k, v),
+      getItem: (k) => tab.get(k),
+    },
+  },
+})("src/lib/readingPosition.ts");
+reading.rememberReading("gat", "atlas=q%3DGAT&exercise=1", "tuning");
+assert.equal(
+  reading.resumeReading("gat"),
+  "#/lesson/gat?atlas=q%3DGAT&section=tuning",
+);
+assert.equal(reading.resumeReading("em"), "#/lesson/em");
+reading.rememberReading("gat", "path=first&section=no-such-section&ignored=1");
+assert.equal(reading.resumeReading("gat"), "#/lesson/gat?path=first");
 for (const lesson of lessons) {
   assert.ok(
     matchesLesson(lesson, "  "),

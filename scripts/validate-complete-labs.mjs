@@ -19,6 +19,10 @@ const pairs = Object.entries(groups).flatMap(([group, labs]) =>
   Object.entries(labs).map(([id, lab]) => ({ id, lab, group })),
 );
 const { CompleteLabPlayer } = load("src/components/CompleteLessonLab.tsx");
+const { default: CompactLabPlot, LabOutcome } = load(
+  "src/components/CompactLabPlot.tsx",
+);
+const { decodeLabSession } = load("src/lib/labSession.ts");
 const { default: CompleteLabChart, displayNumber } = load(
   "src/components/CompleteLabChart.tsx",
 );
@@ -207,6 +211,8 @@ for (const { id, lab, group } of pairs) {
     React.createElement(CompleteLabPlayer, { lab, lessonId: id }),
   );
   ssr++;
+  assert.match(html, /class="compact-chart"/, id);
+  assert.match(html, /class="lab-outcome"/, id);
   assert.equal(
     (html.match(/type="range"/g) || []).length,
     lab.controls.length,
@@ -269,6 +275,77 @@ for (const c of [
   );
   assert.ok(!/NaN|Infinity/.test(html));
 }
+// Compare by label and unit, not array index. A missing value is distinct from zero.
+function compare(Component, current, reference = current) {
+  const html = renderToStaticMarkup(
+    React.createElement(Component, { current, reference }),
+  );
+  assert.ok(html && !/NaN|Infinity|undefined|不可计算/.test(html));
+  return html;
+}
+const bars = { kind: "bars", labels: ["a", "b"], values: [-2, 0], unit: "x" };
+assert.match(compare(CompactLabPlot, bars), /共用刻度 -2 至 0/);
+const moved = compare(
+  CompactLabPlot,
+  { ...bars, labels: ["b", "c"], values: [4, 1e-12] },
+  bars,
+);
+assert.match(moved, /共用刻度 -2 至 4/);
+assert.match(moved, /<span>4<\/span><span>0<\/span>/);
+assert.match(moved, /<span>1\.000e-12<\/span><span>—<\/span>/);
+const line = { kind: "line", x: [0, 0], y: [0, 0], xLabel: "t", yLabel: "y" };
+assert.match(compare(CompactLabPlot, line), /两线重合/);
+assert.match(compare(CompactLabPlot, { ...line, y: [0, 1] }, line), /虚线对照/);
+const grid = { kind: "matrix", rows: ["r"], columns: ["c"], values: [[-2]] };
+assert.match(
+  compare(CompactLabPlot, { ...grid, values: [[1]] }, grid),
+  /最大绝对值 2/,
+);
+const metricsNow = [
+  { label: "a", value: 3 },
+  { label: "b", value: 0, unit: "s" },
+];
+assert.match(
+  compare(LabOutcome, metricsNow),
+  /<span>3<\/span><span>3<\/span><span>0<\/span>/,
+);
+const change = compare(LabOutcome, metricsNow, [
+  { label: "b", value: 1, unit: "ms" },
+  { label: "a", value: 1 },
+]);
+assert.match(change, /<span>\+2<\/span>/);
+assert.match(change, /<span>0<\/span><span>—<\/span><span>—<\/span>/);
+
+// Isolate corrupt scroll positions, but reject invalid slider ticks or playback state.
+const sample = {
+  controls: [{ id: "x", min: 0, max: 1, step: 0.1, initial: 0.5 }],
+};
+const fresh = decodeLabSession(sample, null);
+const saved = {
+  values: { x: 0.3 },
+  reference: { x: 0 },
+  step: 3,
+  speed: 0.5,
+  offsets: [0, 31, 2, 4],
+};
+const restore = (patch) =>
+  decodeLabSession(sample, JSON.stringify({ ...saved, ...patch }));
+assert.deepEqual(restore({}), saved);
+assert.deepEqual(restore({ offsets: [-1, 31, "2"] }), {
+  ...saved,
+  offsets: [0, 31, 0, 0],
+});
+assert.deepEqual(decodeLabSession(sample, "{"), fresh);
+for (const patch of [
+  { values: { x: 0.15 } },
+  { reference: { x: 2 } },
+  { values: {} },
+  { step: 4 },
+  { step: -1 },
+  { step: 1.5 },
+  { speed: 3 },
+])
+  assert.deepEqual(restore(patch), fresh);
 console.log(
   `Validated complete coverage: ${pairs.length} newly authored labs, ${calculations} calculations across every slider tick and joint extrema, ${charts} comparison-chart renders, ${ssr} accessible player renders; ${lessons.length} courses have mechanism interaction/animation, zero text-only gaps under the audited definition.`,
 );

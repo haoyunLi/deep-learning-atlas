@@ -1,3 +1,4 @@
+import { resultLink } from "../lib/routing";
 import {
   createContext,
   useContext,
@@ -231,6 +232,7 @@ const f = (v: number, n = 3) =>
   n === 3 && v !== 0 && Math.abs(v) < 0.0005
     ? v.toExponential(2)
     : v.toFixed(n);
+const probabilityText = (v: number) => (v >= 0.9995 && v < 1 ? "<1.000" : f(v));
 function Range({
   label,
   value,
@@ -330,6 +332,55 @@ function Readout({
     </dl>
   );
 }
+function Comparison({
+  title,
+  rows,
+  scale = 1,
+  explanation,
+  children,
+  playing = false,
+  format = (v: number) => f(v),
+}: {
+  title: string;
+  rows: [string, number][];
+  scale?: number;
+  explanation: string;
+  children: ReactNode;
+  playing?: boolean;
+  format?: (v: number) => string;
+}) {
+  const [expanded, setExpanded] = useExperimentSetting<boolean>(
+    "show-math",
+    false,
+  );
+  return (
+    <section className="bio-comparison" aria-label={title}>
+      <div aria-live={playing ? "off" : "polite"} aria-atomic="true">
+        <strong>{title}</strong>
+        <dl>
+          {rows.map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>
+                <span aria-hidden="true">
+                  <i style={{ width: `${(value / scale) * 100}%` }} />
+                </span>
+                {format(value)}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+      <details
+        open={expanded}
+        onToggle={(event) => setExpanded(event.currentTarget.open)}
+      >
+        <summary>{explanation}</summary>
+        {children}
+      </details>
+    </section>
+  );
+}
 function Bars({
   label,
   labels,
@@ -387,7 +438,7 @@ function Bars({
           <rect
             x={v < 0 ? base + v * scale : base}
             y={46 + i * 38}
-            width={unitScale ? v * scale : Math.max(0.5, Math.abs(v) * scale)}
+            width={Math.abs(v) * scale}
             height={22}
             fill={colors[i % 3]}
           />
@@ -403,21 +454,47 @@ function Curve({
   label,
   values,
   step,
+  alternate,
 }: {
   label: string;
   values: number[];
   step: number;
+  alternate?: { values: number[]; label: string };
 }) {
-  const lo = Math.min(...values),
-    hi = Math.max(...values),
+  const lo = alternate ? 0 : Math.min(...values),
+    hi = alternate ? 1 : Math.max(...values),
     span = hi - lo || 1;
   const x = (i: number) => 90 + (i * 510) / Math.max(1, values.length - 1),
     y = (v: number) => 200 - ((v - lo) * 130) / span;
   return (
-    <Plot label={label} height={255}>
+    <Plot
+      label={
+        alternate
+          ? `${label}。实线为当前设定，虚线为${alternate.label}，统一刻度 0–1`
+          : label
+      }
+      height={255}
+    >
       <text x={20} y={27} className="bio-svg-title">
         {label}
       </text>
+      {alternate && (
+        <>
+          <text x={90} y={52}>
+            实线 · 当前设定
+          </text>
+          <text x={310} y={52}>
+            虚线 · {alternate.label}
+          </text>
+          <polyline
+            points={alternate.values.map((v, i) => `${x(i)},${y(v)}`).join(" ")}
+            fill="none"
+            stroke="#647d9c"
+            strokeWidth="2.5"
+            strokeDasharray="6 4"
+          />
+        </>
+      )}
       {[0, 0.5, 1].map((a) => (
         <g key={a}>
           <line
@@ -454,7 +531,7 @@ function Curve({
         {values.length - 1}
       </text>
       <text x={280} y={235}>
-        Iteration / Layer
+        {alternate ? "Layer" : "Iteration"}
       </text>
     </Plot>
   );
@@ -514,13 +591,19 @@ function useSequence(max: number, startLabel = "回到起点") {
           setPlaying(!playing);
         }}
       >
-        {playing ? "暂停" : "播放推演"}
+        {playing
+          ? "暂停"
+          : step === max
+            ? "从头播放"
+            : step
+              ? "继续播放"
+              : "播放推演"}
       </button>
       <button onClick={() => choose(0)}>{startLabel}</button>
       {reduced && <small>Reduced motion：使用手动步骤。</small>}
     </div>
   );
-  return { step, choose, controls, playing };
+  return { step, choose, controls, playing, pause: () => setPlaying(false) };
 }
 function Question({
   prompt,
@@ -617,6 +700,9 @@ function EMExperiment({ returnLink }: { returnLink?: ReactNode }) {
     0,
     s.weights.length,
   );
+  const profileIndex = model === "missing" ? 0 : 2;
+  const assigned = s.allocated.map((row) => row[profileIndex]);
+  const total = r.counts.reduce((a, b) => a + b, 0);
   const logValues = r.history.map(({ logLikelihood }) => logLikelihood);
   const low = Math.min(...logValues);
   const span = Math.max(...logValues) - low;
@@ -641,25 +727,25 @@ function EMExperiment({ returnLink }: { returnLink?: ReactNode }) {
             max={emMaxGeneCount}
             set={(v) => {
               setAmbient(v);
-              seq.choose(0);
+              seq.pause();
             }}
-            hint="Gene 3 在 Ambient profile 中最多；这个滑块改 observed counts。"
+            hint="改变观测数。Ambient 最富含 Gene 3。"
           />
           <Choice
             label="Model specification"
             value={model}
             set={(v) => {
               setModel(v);
-              seq.choose(0);
+              seq.pause();
             }}
             options={[
-              ["full", "A + B + Ambient；π₀ = .4/.4/.2"],
-              ["missing", "漏掉 Ambient；π₀ = .5/.5"],
-              ["zero", "Ambient π₀ = 0；检查 zero trapping"],
+              ["full", "A + B + Ambient · π₀ = .4/.4/.2"],
+              ["missing", "漏掉 Ambient · π₀ = .5/.5"],
+              ["zero", "Ambient π₀ = 0 · Zero trapping"],
             ]}
           />
           <div className="bio-em-reset">
-            <p>改参数会重新计算并回到第 0 步。</p>
+            <p>调参保留当前步</p>
             <button
               type="button"
               onClick={() => {
@@ -674,6 +760,42 @@ function EMExperiment({ returnLink }: { returnLink?: ReactNode }) {
         </ExperimentControls>
         {seq.controls}
         <div className="bio-em-result">
+          <Comparison
+            title={`Gene 3 · 第 ${seq.step} 步`}
+            rows={[
+              ["观测数", ambient],
+              ["模型期望", s.expected[2]],
+            ]}
+            scale={Math.ceil((8 + 3 + emMaxGeneCount) * 0.7)}
+            playing={seq.playing}
+            explanation={`手算 ${labels[profileIndex]} 的 E-step 和 M-step`}
+          >
+            <p>
+              当前 p(G3) ={" "}
+              {s.weights
+                .map((v, k) => `${f(v)} × ${f(r.profiles[k][2], 2)}`)
+                .join(" + ")}{" "}
+              ≈ {f(s.probabilities[2])}。 用总数 {total} 乘这个概率，得到期望数{" "}
+              {f(s.expected[2])}。
+            </p>
+            <p>
+              E-step 把 G3 分给 {labels[profileIndex]} 的比例为{" "}
+              {f(s.weights[profileIndex])} × {f(r.profiles[profileIndex][2], 2)}{" "}
+              / {f(s.probabilities[2])} ≈{" "}
+              {f(s.responsibilities[2][profileIndex])}。 乘观测数 {ambient}
+              ，分到 {f(assigned[2])} 个。
+            </p>
+            <p>
+              M-step 合并三个 gene，下一轮 π ≈ (
+              {assigned.map((v) => f(v)).join(" + ")}) / {total} ≈{" "}
+              {f(assigned.reduce((a, b) => a + b, 0) / total)}。
+              {model === "missing"
+                ? "模型里没有 Ambient，分配只在 A 和 B 之间进行。"
+                : model === "zero"
+                  ? "初值为零，分子一直为零。"
+                  : "试试把 Ambient 初值设为零，再看同一步的分配。"}
+            </p>
+          </Comparison>
           <Readout
             live={seq.playing ? "off" : "polite"}
             values={[
@@ -897,6 +1019,7 @@ function PlanningExperiment({ returnLink }: { returnLink?: ReactNode }) {
     [penalty, setPenalty] = useExperimentSetting<number>("penalty", 1),
     [reference, setReference] = useExperimentSetting<string>("reference", "BA");
   const r = assignmentPlanning(gamma, penalty, reference);
+  const winners = r.optima.map((path) => path.id);
   return (
     <>
       <h2>Assignment 有全局约束，就必须用 RL 吗？</h2>
@@ -942,6 +1065,29 @@ function PlanningExperiment({ returnLink }: { returnLink?: ReactNode }) {
         >
           恢复参数
         </button>
+        <Comparison
+          title={`Return · ${r.optimal.id} 与 ${reference} 一致率 ${r.optimal.accuracy * 100}%`}
+          format={(v) => f(v, 4)}
+          rows={[
+            [`最优 ${winners.join("/")}`, r.optimal.value],
+            [`Greedy ${r.greedy.id}`, r.greedy.value],
+          ]}
+          scale={1.75}
+          explanation="逐项算四条路径的 return"
+        >
+          {r.paths.map((path) => (
+            <p key={path.id}>
+              {path.id} · {f(path.rewards[0], 2)} + {f(gamma, 2)} × (
+              {f(path.rewards[1], 2)}) = {f(path.value, 4)}
+              {path.collision && "，第二项已扣 penalty"}
+              {winners.includes(path.id) && " · 最优"}
+            </p>
+          ))}
+          <p>
+            只换 reference，再比较准确率和
+            return。标签只用来评估，选路径时看不到它。
+          </p>
+        </Comparison>
       </ExperimentControls>
       <p className="bio-equation">
         G = score(bin 1) + γ [score(bin 2) − penalty × collision]
@@ -977,11 +1123,11 @@ function PlanningExperiment({ returnLink }: { returnLink?: ReactNode }) {
                       y1={95 + i * 120}
                       x2={405}
                       y2={65 + i * 120 + j * 58}
-                      stroke={p.id === r.optimal.id ? blue : "#93a9c4"}
-                      strokeWidth={p.id === r.optimal.id ? 4 : 1}
+                      stroke={winners.includes(p.id) ? blue : "#93a9c4"}
+                      strokeWidth={winners.includes(p.id) ? 4 : 1}
                     />
                     <text x={415} y={70 + i * 120 + j * 58}>
-                      {p.id} · G={f(p.value, 2)}{" "}
+                      {p.id} · G={f(p.value, 4)}{" "}
                       {p.collision ? "collision" : ""}
                     </text>
                   </g>
@@ -1005,11 +1151,11 @@ function PlanningExperiment({ returnLink }: { returnLink?: ReactNode }) {
         ]}
       />
       <p className="bio-interpretation">
-        并列最优时只展示 AA、AB、BA、BB 顺序中的第一个方案。Reference 只参与
-        evaluation，不影响 reward 或选中的路径。换 reference 后，objective
-        optimum 保持 {r.optimal.id}，但“最优”与 biological accuracy
-        可以分离。该例的 collision 只是人为 one-to-one 约束；实际多个 bins
-        归于同一个 cell 往往完全合理。
+        并列最优时图中标出所有最优路径，准确率按 AA、AB、BA、BB
+        顺序中的第一个方案计算。Reference 只参与 evaluation，不影响 reward
+        或选中的路径。换 reference 后，objective optimum 保持 {r.optimal.id}
+        ，但“最优”与 biological accuracy 可以分离。该例的 collision 只是人为
+        one-to-one 约束；实际多个 bins 归于同一个 cell 往往完全合理。
       </p>
       <Question
         prompt="约束全部已知、objective 可直接算，下一步先做什么？"
@@ -1055,6 +1201,8 @@ function GAEExperiment({ returnLink }: { returnLink?: ReactNode }) {
     [ending, setEnding] = useExperimentSetting<string>("ending", "terminal");
   const seq = useSequence(3);
   const r = gaeExperiment(gamma, lambda, ending === "truncated");
+  const other = gaeExperiment(gamma, lambda, ending !== "truncated");
+  const t = seq.step ? 3 - seq.step : 2;
   return (
     <>
       <h2>最后一步结束了，为什么还要 Bootstrap？</h2>
@@ -1072,7 +1220,7 @@ function GAEExperiment({ returnLink }: { returnLink?: ReactNode }) {
           step={0.01}
           set={(v) => {
             setGamma(v);
-            seq.choose(0);
+            seq.pause();
           }}
           hint="Discount 决定未来 reward 权重。"
         />
@@ -1084,27 +1232,64 @@ function GAEExperiment({ returnLink }: { returnLink?: ReactNode }) {
           step={0.05}
           set={(v) => {
             setLambda(v);
-            seq.choose(0);
+            seq.pause();
           }}
-          hint="λ=0 用单步 TD；λ=1 用完整此段 residual trace。"
+          hint="λ=0 看单步 TD，λ=1 累积整段残差。"
         />
         <Choice
           label="Rollout ending"
           value={ending}
           set={(v) => {
             setEnding(v);
-            seq.choose(0);
+            seq.pause();
           }}
           options={[
-            ["terminal", "True terminal：next V=0"],
-            ["truncated", "Time-limit truncation：next V=.7"],
+            ["terminal", "Terminal · next V = 0"],
+            ["truncated", "Truncation · next V = .7"],
           ]}
         />
       </ExperimentControls>
+      {seq.controls}
+      <Comparison
+        title={`t = ${t} · ${seq.step ? "Critic target" : "TD residual δ"} · 同一 γ 和 λ`}
+        rows={[
+          [
+            ending === "terminal" ? "Terminal" : "Truncation",
+            seq.step ? r.targets[t] : r.deltas[2],
+          ],
+          [
+            ending === "terminal" ? "Truncation" : "Terminal",
+            seq.step ? other.targets[t] : other.deltas[2],
+          ],
+        ]}
+        scale={1.7}
+        playing={seq.playing}
+        explanation="只换 ending，差值怎样向前传？"
+      >
+        <p>
+          当前 δ₂ = 1 + {f(gamma, 2)} × {f(r.bootstrap, 1)} − 0.5 ={" "}
+          {f(r.deltas[2])}。两种 ending 相差 γ × 0.7 = {f(gamma * 0.7)}。
+        </p>
+        {seq.step ? (
+          <>
+            <p>
+              当前 A{t} ≈ {f(r.deltas[t])} + {f(gamma * lambda)} ×{" "}
+              {f(r.advantages[t + 1] ?? 0)} ≈ {f(r.advantages[t])}。加 V ={" "}
+              {f(r.values[t], 1)} 得到 target {f(r.targets[t])}。
+            </p>
+            <p>
+              每往前一步，差值就乘一次 γλ。当前相差{" "}
+              {f(Math.abs(r.targets[t] - other.targets[t]))}。试把 λ 设为
+              0，检查 t = 0 和 1。
+            </p>
+          </>
+        ) : (
+          <p>点下一步算最后一个 target，再逐步回到 t = 0。</p>
+        )}
+      </Comparison>
       <p className="bio-equation">
         δₜ=rₜ+γV(sₜ₊₁)−V(sₜ)；Aₜ=δₜ+γλAₜ₊₁；targetₜ=Aₜ+V(sₜ)
       </p>
-      {seq.controls}
       <ExperimentCharts>
         <div className="bio-figure-pair">
           <Bars
@@ -1217,6 +1402,10 @@ function GCNExperiment({ returnLink }: { returnLink?: ReactNode }) {
     h = r.history[seq.step];
   const nodeX = [26, 71, 116, 184, 229, 274];
   const gap = f(r.gaps[seq.step]);
+  const alternativeBridge = bridge === 0 ? 1 : 0;
+  const alternative = gcnExperiment(alternativeBridge, loops, 8);
+  const mean = (values: number[]) =>
+    values.reduce((a, b) => a + b, 0) / values.length;
   return (
     <>
       <h2>一条跨边界 edge，怎样改变整片 tissue 的表示？</h2>
@@ -1234,9 +1423,9 @@ function GCNExperiment({ returnLink }: { returnLink?: ReactNode }) {
           step={0.1}
           set={(v) => {
             setBridge(v);
-            seq.choose(0);
+            seq.pause();
           }}
-          hint="0 表示移除跨边界 edge；1 与组内 edge 同权。"
+          hint="0 移除跨界边，1 与组内边同权。"
         />
         <Range
           label="Self-loop weight"
@@ -1246,15 +1435,47 @@ function GCNExperiment({ returnLink }: { returnLink?: ReactNode }) {
           step={0.1}
           set={(v) => {
             setLoops(v);
-            seq.choose(0);
+            seq.pause();
           }}
           hint="标准加 I 对应 1；0 可产生交替振荡。"
         />
       </ExperimentControls>
+      {seq.controls}
+      <Comparison
+        title={`Layer ${seq.step} · Mean feature gap`}
+        rows={[
+          [`当前 Edge ${f(bridge, 1)}`, r.gaps[seq.step]],
+          [`对照 Edge ${f(alternativeBridge, 1)}`, alternative.gaps[seq.step]],
+        ]}
+        playing={seq.playing}
+        explanation={
+          seq.step
+            ? "同一层只改一条边，差多少？"
+            : "先点下一步。为什么起点相同？"
+        }
+      >
+        <p>
+          左侧均值 {f(mean(h.slice(0, 3)))} − 右侧均值 {f(mean(h.slice(3)))} ≈{" "}
+          {gap}。两组固定 self-loop = {f(loops, 1)}，只改 2–3 的权重。
+        </p>
+        {seq.step ? (
+          <p>
+            两次 gap 相差{" "}
+            {f(Math.abs(r.gaps[seq.step] - alternative.gaps[seq.step]))}
+            。去掉边后右侧收不到信号，左侧仍会受 degree normalization
+            影响，均值可能改变。
+          </p>
+        ) : (
+          <p>Layer 0 是输入。点下一步，观察 Node 3 从 Node 2 收到多少信号。</p>
+        )}
+        <p>
+          当前 S₂₃ = {f(bridge, 1)} / √({f(r.degrees[2], 1)} ×{" "}
+          {f(r.degrees[3], 1)}) ≈ {f(r.normalized[2][3])}。
+        </p>
+      </Comparison>
       <p className="bio-equation">
         Â=A+sI；Dᵢᵢ=ΣⱼÂᵢⱼ；S=D⁻¹ᐟ²ÂD⁻¹ᐟ²；h(l+1)=S h(l)
       </p>
-      {seq.controls}
       <ExperimentCharts expanded={fullFigures}>
         <div className="bio-gcn-overview">
           <figure>
@@ -1407,6 +1628,10 @@ function GCNExperiment({ returnLink }: { returnLink?: ReactNode }) {
             label="Mean feature gap：left − right"
             values={r.gaps}
             step={seq.step}
+            alternate={{
+              values: alternative.gaps,
+              label: `Edge ${f(alternativeBridge, 1)}`,
+            }}
           />
         </div>
       </ExperimentCharts>
@@ -1482,6 +1707,8 @@ function GATExperiment({ returnLink }: { returnLink?: ReactNode }) {
   );
   const figuresId = useId();
   const r = gatExperiment(temperature, neighbors);
+  const otherNeighbors = neighbors === 0 ? 1 : 0;
+  const other = gatExperiment(temperature, otherNeighbors);
   return (
     <>
       <h2>Attention 很高，是因为重要，还是因为邻居集合变了？</h2>
@@ -1499,7 +1726,7 @@ function GATExperiment({ returnLink }: { returnLink?: ReactNode }) {
           max={2}
           step={0.1}
           set={setTemperature}
-          hint="原始 GAT 对应 τ=1；其他值是此教学实验的扩展。"
+          hint="原始 GAT 取 1，其他值是教学扩展。"
         />
         <Range
           label="Boundary neighbors"
@@ -1517,6 +1744,28 @@ function GATExperiment({ returnLink }: { returnLink?: ReactNode }) {
         >
           恢复参数
         </button>
+        <Comparison
+          title={`GAT output · 固定 τ = ${f(temperature, 1)}`}
+          rows={[
+            [`跨界邻居 ${neighbors}`, r.output],
+            [`跨界邻居 ${otherNeighbors}`, other.output],
+          ]}
+          explanation="Attention 怎样变成 message？"
+        >
+          <p>
+            同一个 Self 的 logit 保持为 1。跨界邻居从 {neighbors} 个改成{" "}
+            {otherNeighbors} 个，softmax 分母变了，Self 的 α 从{" "}
+            {f(r.weights[0])} 变为 {f(other.weights[0])}。
+          </p>
+          <p>
+            当前跨界邻居的 α 合计 {f(r.boundaryMass)}，它们的 value 都为
+            0.1，因此总贡献为 {f(r.boundaryMass * 0.1)}。
+          </p>
+          <p>
+            把 Self、同侧、跨界三部分相加，output ≈ {f(r.messages[0])} +{" "}
+            {f(r.messages[1])} + {f(r.boundaryMass * 0.1)} ≈ {f(r.output)}。
+          </p>
+        </Comparison>
       </ExperimentControls>
       <p className="bio-equation">
         αᵢⱼ = softmaxⱼ(eᵢⱼ/τ)；messageᵢⱼ=αᵢⱼvⱼ；outputᵢ=Σⱼmessageᵢⱼ
@@ -1646,6 +1895,7 @@ function ContrastiveExperiment({ returnLink }: { returnLink?: ReactNode }) {
       "Negative 2",
       ...(included === "yes" ? ["False negative"] : []),
     ];
+  const other = contrastiveExperiment(temperature, included !== "yes");
   return (
     <>
       <h2>同一 biological state，被当作 Negative 会发生什么？</h2>
@@ -1682,6 +1932,37 @@ function ContrastiveExperiment({ returnLink }: { returnLink?: ReactNode }) {
         >
           恢复参数
         </button>
+        <Comparison
+          title={`p(positive) · 固定 τ = ${f(temperature, 2)}`}
+          format={probabilityText}
+          rows={[
+            [
+              included === "yes" ? "保留假负例" : "移除假负例",
+              r.probabilities[0],
+            ],
+            [
+              included === "yes" ? "移除假负例" : "保留假负例",
+              other.probabilities[0],
+            ],
+          ]}
+          explanation="假负例如何影响 loss 和梯度？"
+        >
+          <p>
+            增加相似度 0.9 的 false negative 后，分母多出一项，positive
+            得到的概率下降。只改这一项，loss 从{" "}
+            {f((included === "yes" ? other : r).loss)} 升至{" "}
+            {f((included === "yes" ? r : other).loss)}。
+          </p>
+          <p>
+            当前 loss = −log p ≈ {f(r.loss)}。Positive 的梯度为 (p − 1) / τ ≈{" "}
+            {f(r.gradients[0])}。
+          </p>
+          <p>
+            保留假负例时，它的梯度为{" "}
+            {f((included === "yes" ? r : other).gradients[3])}
+            。沿负梯度更新，会降低这个同状态样本的相似度。
+          </p>
+        </Comparison>
       </ExperimentControls>
       <p className="bio-equation">
         L = −log p(positive)；pⱼ=softmax(sⱼ/τ)；∂L/∂sⱼ = [pⱼ−1(j=positive)]/τ
@@ -1692,6 +1973,8 @@ function ContrastiveExperiment({ returnLink }: { returnLink?: ReactNode }) {
             label="Softmax probability：positive 争夺的归一化质量"
             labels={labels}
             values={r.probabilities}
+            format={probabilityText}
+            unitScale
           />
           <Bars
             label="Gradient ∂L/∂similarity：下降时反方向移动"
@@ -1704,7 +1987,7 @@ function ContrastiveExperiment({ returnLink }: { returnLink?: ReactNode }) {
       <Readout
         values={[
           ["InfoNCE loss", f(r.loss)],
-          ["Positive probability", f(r.probabilities[0])],
+          ["Positive probability", probabilityText(r.probabilities[0])],
           ["Positive gradient", f(r.gradients[0])],
           [
             "False-negative gradient",
@@ -1790,14 +2073,22 @@ export default function BioAlgorithmLab({
   }
   const reading = new URLSearchParams(params.get("reading") || "");
   reading.set("focus", "experiment");
-  const returnLink = sourceLesson && (
-    <a
-      className="bio-course-return"
-      href={`#/lesson/${encodeURIComponent(sourceLesson.id)}?${reading}`}
-    >
-      返回原课程 <span>{sourceLesson.title}</span>
-    </a>
-  );
+  const origin = resultLink(params);
+  const returnLink =
+    origin && !sourceLesson ? (
+      <a className="bio-course-return" href={origin.href}>
+        ← {origin.label}
+      </a>
+    ) : (
+      sourceLesson && (
+        <a
+          className="bio-course-return"
+          href={`#/lesson/${encodeURIComponent(sourceLesson.id)}?${reading}`}
+        >
+          返回原课程 <span>{sourceLesson.title}</span>
+        </a>
+      )
+    );
   return (
     <main className="bio-lab page-gutter">
       <header>

@@ -1,3 +1,12 @@
+import {
+  goToResult,
+  LabSession,
+  LabReset,
+  useLabNumber,
+  useLabChoice,
+  useLabValue,
+} from "./aiLabSession";
+import { resultLink } from "../lib/routing";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import {
   treeSplitExperiment,
@@ -117,14 +126,21 @@ export function Plot({
 }
 export function Readout({ values }: { values: [string, string][] }) {
   return (
-    <dl className="bio-readout">
-      {values.map(([label, value]) => (
-        <div key={label}>
-          <dt>{label}</dt>
-          <dd>{value}</dd>
-        </div>
-      ))}
-    </dl>
+    <>
+      <dl tabIndex={-1} className="bio-readout">
+        {values.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="ai-lab-return">
+        <button type="button" onClick={() => goToResult(".bio-controls")}>
+          回到参数 ↑
+        </button>
+      </div>
+    </>
   );
 }
 export function Check({
@@ -139,8 +155,13 @@ export function Check({
   why: string;
 }) {
   const id = useId(),
-    [selected, setSelected] = useState(-1),
-    [checked, setChecked] = useState(false);
+    [selected, setSelected] = useLabNumber(
+      "choice",
+      -1,
+      -1,
+      options.length - 1,
+    ),
+    [checked, setChecked] = useLabValue<boolean>("checked", false);
   return (
     <fieldset className="bio-question">
       <legend>先预测：{question}</legend>
@@ -161,7 +182,7 @@ export function Check({
       <button disabled={selected < 0} onClick={() => setChecked(true)}>
         检查理解
       </button>
-      {checked && (
+      {checked && selected >= 0 && (
         <p role="status">
           {selected === answer ? "正确。" : "对照中间量再想一遍。"}
           {why}
@@ -203,7 +224,12 @@ export function Notes({
   );
 }
 export function useSteps(max: number) {
-  const [step, setStep] = useState(0),
+  const [savedStep, setStep] = useLabValue<number>(
+      "step",
+      0,
+      (n) => Number.isSafeInteger(n) && n >= 0,
+    ),
+    step = Math.min(savedStep, max),
     [playing, setPlaying] = useState(false),
     [reduced, setReduced] = useState(false);
   useEffect(() => {
@@ -230,13 +256,15 @@ export function useSteps(max: number) {
   }, [playing, max]);
   useEffect(() => {
     if (step >= max) setPlaying(false);
-  }, [step, max]);
+    if (savedStep > max) setStep(max);
+  }, [step, max, savedStep, setStep]);
   const choose = (n: number) => {
     setPlaying(false);
     setStep(n);
   };
   return {
-    step: Math.min(step, max),
+    step,
+    pause: () => setPlaying(false),
     choose,
     controls: (
       <div className="bio-stepper">
@@ -244,7 +272,7 @@ export function useSteps(max: number) {
           ← 上一步
         </button>
         <output aria-live={playing ? "off" : "polite"}>
-          Step {Math.min(step, max)} / {max}
+          Step {step} / {max}
         </output>
         <button disabled={step >= max} onClick={() => choose(step + 1)}>
           下一步 →
@@ -256,7 +284,13 @@ export function useSteps(max: number) {
             setPlaying(!playing);
           }}
         >
-          {playing ? "暂停" : "播放推演"}
+          {playing
+            ? "暂停"
+            : step > 0 && step >= max
+              ? "从头播放"
+              : step
+                ? "继续播放"
+                : "播放推演"}
         </button>
         <button onClick={() => choose(0)}>回到起点</button>
         {reduced && <small>Reduced motion：使用手动步骤。</small>}
@@ -266,9 +300,12 @@ export function useSteps(max: number) {
 }
 
 function TreeLab() {
-  const [cut, setCut] = useState(4.5),
-    [leaf, setLeaf] = useState(1),
-    [criterion, setCriterion] = useState<"gini" | "entropy">("gini");
+  const [cut, setCut] = useLabNumber("cut", 4.5, 1.5, 7.5, 1),
+    [leaf, setLeaf] = useLabNumber("leaf", 1, 1, 4),
+    [criterion, setCriterion] = useLabChoice("criterion", "gini", [
+      "gini",
+      "entropy",
+    ]);
   const r = treeSplitExperiment(cut, leaf, criterion),
     s = r.selected;
   const max = Math.max(...r.candidates.map((c) => c.gain), 0.001);
@@ -280,7 +317,12 @@ function TreeLab() {
         split，计算两侧 impurity 的加权平均；这还不是完整 Decision
         Tree，也没有独立 test score。
       </p>
-      <div className="bio-controls">
+      <div
+        className="bio-controls"
+        tabIndex={-1}
+        role="group"
+        aria-label="实验参数"
+      >
         <Range
           label="Split threshold"
           min={1.5}
@@ -307,15 +349,14 @@ function TreeLab() {
             ["entropy", "Entropy：−Σp log₂p"],
           ]}
         />
-        <button
-          onClick={() => {
+        <LabReset
+          summary={`Gain ${f(s.gain)} · ${s.valid ? "可用" : "样本不足"} · 最优切点 ${r.best.cut}`}
+          reset={() => {
             setCut(4.5);
             setLeaf(1);
             setCriterion("gini");
           }}
-        >
-          恢复参数
-        </button>
+        />
       </div>
       <p className="bio-equation">
         Gain = I(parent) − [nL I(left) + nR I(right)] / N
@@ -433,7 +474,7 @@ function TreeLab() {
 }
 
 function SearchLab() {
-  const [weight, setWeight] = useState(1),
+  const [weight, setWeight] = useLabNumber("weight", 1, 0, 3, 0.5),
     r = astarExperiment(weight),
     seq = useSteps(r.trace.length - 1),
     s = r.trace[seq.step];
@@ -454,7 +495,12 @@ function SearchLab() {
         cost estimate。改变 weight，比较 Uniform-cost、A* 与 Weighted A*
         的队列顺序和最终路径。
       </p>
-      <div className="bio-controls">
+      <div
+        className="bio-controls"
+        tabIndex={-1}
+        role="group"
+        aria-label="实验参数"
+      >
         <Range
           label="Heuristic weight w"
           value={weight}
@@ -463,9 +509,22 @@ function SearchLab() {
           step={0.5}
           set={(v) => {
             setWeight(v);
-            seq.choose(0);
+            seq.pause();
           }}
           hint="w=0 为 Uniform-cost；w=1 为 A*；w>1 是 Weighted A*。"
+        />
+        <LabReset
+          summary={
+            s.done
+              ? `已到终点 · cost ${s.current!.g}`
+              : s.current
+                ? `已取出 ${s.visited.length} 个节点 · 当前 ${s.current.node}`
+                : "下一步从起点 S 开始"
+          }
+          reset={() => {
+            setWeight(1);
+            seq.choose(0);
+          }}
         />
       </div>
       <p className="bio-equation">
@@ -625,10 +684,10 @@ function SearchLab() {
 }
 
 function NMSLab() {
-  const [iou, setIoU] = useState(0.45),
-    [score, setScore] = useState(0.5),
-    [aware, setAware] = useState("yes"),
-    [shift, setShift] = useState(8);
+  const [iou, setIoU] = useLabNumber("iou", 0.45, 0, 1, 0.05),
+    [score, setScore] = useLabNumber("score", 0.5, 0.1, 1, 0.05),
+    [aware, setAware] = useLabChoice("aware", "yes", ["yes", "no"]),
+    [shift, setShift] = useLabNumber("shift", 8, 0, 40, 2);
   const r = nmsExperiment(iou, score, aware === "yes", shift),
     seq = useSteps(r.trace.length - 1),
     s = r.trace[seq.step],
@@ -641,7 +700,12 @@ function NMSLab() {
         threshold 过滤，再逐步挑最高分并抑制重叠框。这里只运行
         post-processing，没有检测网络、ground truth 或 mAP。
       </p>
-      <div className="bio-controls">
+      <div
+        className="bio-controls"
+        tabIndex={-1}
+        role="group"
+        aria-label="实验参数"
+      >
         <Range
           label="NMS IoU threshold"
           value={iou}
@@ -650,7 +714,7 @@ function NMSLab() {
           step={0.05}
           set={(v) => {
             setIoU(v);
-            seq.choose(0);
+            seq.pause();
           }}
           hint="仅当 IoU 严格大于 threshold 时抑制。"
         />
@@ -662,7 +726,7 @@ function NMSLab() {
           step={0.05}
           set={(v) => {
             setScore(v);
-            seq.choose(0);
+            seq.pause();
           }}
           hint="先排除 score < threshold 的 boxes。"
         />
@@ -674,7 +738,7 @@ function NMSLab() {
           step={2}
           set={(v) => {
             setShift(v);
-            seq.choose(0);
+            seq.pause();
           }}
           hint="改变 box B 的横坐标，直接改变 intersection 与 union。"
         />
@@ -683,12 +747,26 @@ function NMSLab() {
           value={aware}
           set={(v) => {
             setAware(v);
-            seq.choose(0);
+            seq.pause();
           }}
           options={[
             ["yes", "Class-aware：只在同类之间抑制"],
             ["no", "Class-agnostic：所有类共同竞争"],
           ]}
+        />
+        <LabReset
+          summary={
+            r.trace.length === 1
+              ? "所有框都已过滤。降低 Score threshold 再试。"
+              : `A/B IoU ${f(boxIoU(r.boxes[0].xyxy, r.boxes[1].xyxy))} · 已保留 ${s.kept.join(", ") || "无"}`
+          }
+          reset={() => {
+            setIoU(0.45);
+            setScore(0.5);
+            setAware("yes");
+            setShift(8);
+            seq.choose(0);
+          }}
         />
       </div>
       <p className="bio-equation">
@@ -832,10 +910,10 @@ function NMSLab() {
 }
 
 function RetrievalLab() {
-  const [k, setK] = useState(10),
-    [depth, setDepth] = useState(4),
-    [weight, setWeight] = useState(1),
-    [top, setTop] = useState(3);
+  const [k, setK] = useLabNumber("k", 10, 1, 60),
+    [depth, setDepth] = useLabNumber("depth", 4, 1, 4),
+    [weight, setWeight] = useLabNumber("weight", 1, 0.25, 2, 0.25),
+    [top, setTop] = useLabNumber("top", 3, 1, 5);
   const r = rrfExperiment(k, depth, weight, top),
     max = Math.max(...r.ranking.map((x) => x.score));
   return (
@@ -846,7 +924,12 @@ function RetrievalLab() {
         融合 rank，避免直接相加不同尺度的原始 scores。只有 C/E 在这个教学 query
         的独立 relevance labels 中相关。
       </p>
-      <div className="bio-controls">
+      <div
+        className="bio-controls"
+        tabIndex={-1}
+        role="group"
+        aria-label="实验参数"
+      >
         <Range
           label="RRF constant k"
           value={k}
@@ -879,6 +962,15 @@ function RetrievalLab() {
           max={5}
           set={setTop}
           hint="最多只能返回当前 candidate union 中的 documents。"
+        />
+        <LabReset
+          summary={`Top ${r.retrieved.length} · ${r.retrieved.map((x) => x.id).join(" → ")} · Recall ${f(r.recall * 100, 0)}%`}
+          reset={() => {
+            setK(10);
+            setDepth(4);
+            setWeight(1);
+            setTop(3);
+          }}
         />
       </div>
       <p className="bio-equation">
@@ -988,10 +1080,10 @@ function RetrievalLab() {
 }
 
 function ReliabilityLab() {
-  const [stages, setStages] = useState(5),
-    [p, setP] = useState(0.9),
-    [attempts, setAttempts] = useState(1),
-    [outage, setOutage] = useState(0.1);
+  const [stages, setStages] = useLabNumber("stages", 5, 2, 8),
+    [p, setP] = useLabNumber("p", 0.9, 0.5, 1, 0.05),
+    [attempts, setAttempts] = useLabNumber("attempts", 1, 1, 3),
+    [outage, setOutage] = useLabNumber("outage", 0.1, 0, 0.3, 0.05);
   const r = reliabilityExperiment(stages, p, attempts, outage);
   const xp = (i: number) => 75 + (i * 510) / Math.max(1, stages - 1),
     yp = (v: number) => 230 - v * 160;
@@ -1004,7 +1096,12 @@ function ReliabilityLab() {
         stage 最多 a 次 attempts。再加入 probability c 的共同
         outage：它发生时第一 stage 的所有 attempts 都失败。
       </p>
-      <div className="bio-controls">
+      <div
+        className="bio-controls"
+        tabIndex={-1}
+        role="group"
+        aria-label="实验参数"
+      >
         <Range
           label="Required stages n"
           value={stages}
@@ -1038,6 +1135,15 @@ function ReliabilityLab() {
           step={0.05}
           set={setOutage}
           hint="同一个 outage 让本次 workflow 的所有 attempts 不可成功。"
+        />
+        <LabReset
+          summary={`成功率 ${f(r.success * 100, 1)}% · 期望调用 ${f(r.expectedCalls, 2)} 次`}
+          reset={() => {
+            setStages(5);
+            setP(0.9);
+            setAttempts(1);
+            setOutage(0.1);
+          }}
         />
       </div>
       <p className="bio-equation">
@@ -1144,33 +1250,43 @@ const views = {
   reliability: ReliabilityLab,
 };
 export default function AIBreadthLab({ query }: { query: string }) {
-  const raw = new URLSearchParams(query).get("lab") || "tree",
+  const params = new URLSearchParams(query);
+  const origin = resultLink(params);
+  const raw = params.get("lab") || "tree",
     kind: Kind = Object.hasOwn(names, raw) ? (raw as Kind) : "tree",
     View = views[kind];
   return (
     <main className="bio-lab ai-labs page-gutter">
       <header>
-        <a href="#/landscape">← AI 全景</a>
+        <a href={origin?.href ?? "#/landscape"}>
+          ← {origin?.label ?? "AI 全景"}
+        </a>
         <h1>把 AI 的关键机制算一遍。</h1>
         <p>
           五个 synthetic
           数值实验：选一个问题，改变参数，检查中间量与结论边界。这里运行教学计算，不调用外部模型或工具服务。
         </p>
       </header>
+      <p className="ai-lab-memory">
+        切换实验或刷新后可在本标签页继续。调参时暂停推演，若当前步超出新范围，则显示最后一步。
+      </p>
       <nav className="bio-lab-tabs" aria-label="AI breadth experiments">
         {Object.entries(names).map(([id, name]) => (
           <a
             key={id}
-            href={`#/ai-labs?lab=${id}`}
+            href={
+              "#/ai-labs?" +
+              new URLSearchParams({ ...Object.fromEntries(params), lab: id })
+            }
             aria-current={kind === id ? "page" : undefined}
           >
             {name}
           </a>
         ))}
       </nav>
-      <section className="bio-experiment" key={kind}>
+      <LabSession key={kind} id={kind}>
         <View />
-      </section>
+      </LabSession>
       <footer className="bio-lab-footer">
         <a href="#/landscape">回到 AI / ML / CV / Agent 学习地图 →</a>
         <p>

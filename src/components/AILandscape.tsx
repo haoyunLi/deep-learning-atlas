@@ -30,17 +30,24 @@ export default function AILandscape({ query }: { query: string }) {
     task =
       aiTaskCompositions.find((t) => t.id === params.get("task")) ??
       aiTaskCompositions[0];
-  const selectedJourney = aiJourneys.find((journey) => journey.id === params.get("journey"))?.id;
+  const selectedJourney = aiJourneys.find(
+    (journey) => journey.id === params.get("journey"),
+  )?.id;
   useEffect(() => {
-    if (!selectedJourney) return;
+    if (!selectedJourney && !params.has("area")) return;
     const frame = requestAnimationFrame(() => {
-      document.getElementById(`journey-${selectedJourney}`)?.scrollIntoView({ behavior: "instant", block: "start" });
+      document
+        .getElementById(
+          selectedJourney ? `journey-${selectedJourney}` : "area-selection",
+        )
+        ?.scrollIntoView({ behavior: "instant", block: "start" });
     });
     return () => cancelAnimationFrame(frame);
-  }, [selectedJourney]);
+  }, [selectedJourney, params.get("area")]);
   const href = (key: string, value: string) => {
     const next = new URLSearchParams(query);
     next.set(key, value);
+    if (key === "area") next.delete("journey");
     return "#/landscape?" + next.toString();
   };
   return (
@@ -81,7 +88,19 @@ export default function AILandscape({ query }: { query: string }) {
             </a>
           ))}
         </nav>
-        <article className="ai-area-detail" key={area.id}>
+        <article id="area-selection" className="ai-area-detail" key={area.id}>
+          <a
+            className="area-back"
+            href="#/landscape"
+            onClick={(event) => {
+              event.preventDefault();
+              document
+                .querySelector(".ai-area-nav")
+                ?.scrollIntoView({ behavior: "instant" });
+            }}
+          >
+            {area.name} · 换个领域 ↑
+          </a>
           <h3>{area.question}</h3>
           <dl className="ai-io">
             <div>
@@ -153,7 +172,13 @@ export default function AILandscape({ query }: { query: string }) {
           先读一条路线，再按实际问题回到全景地图补缺口。课程标记沿用已有的浏览器学习记录。
         </p>
         {aiJourneys.map((j) => (
-          <details key={j.id} id={`journey-${j.id}`} open={selectedJourney ? j.id === selectedJourney : j.id === "breadth"}>
+          <details
+            key={j.id}
+            id={`journey-${j.id}`}
+            open={
+              selectedJourney ? j.id === selectedJourney : j.id === "breadth"
+            }
+          >
             <summary>
               {j.title} <span>{j.ids.length} lessons</span>
             </summary>

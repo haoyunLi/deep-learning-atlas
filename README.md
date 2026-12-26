@@ -13,12 +13,17 @@
 | 按主题查找算法 | [算法目录](https://haoyunli.github.io/deep-learning-atlas/#/atlas) |
 | 改参数、看中间计算与结果对照 | [动效实验室](https://haoyunli.github.io/deep-learning-atlas/#/animations) |
 | 做实验、调参和诊断训练问题 | [实践工坊](https://haoyunli.github.io/deep-learning-atlas/#/practice) |
+| 解释分组提升、总分反降 | [Simpson’s paradox · 两批测试题](https://haoyunli.github.io/deep-learning-atlas/#/mix?mix=20) |
 | 从科研问题进入 Single-cell / Spatial | [Spatial 项目路径](https://haoyunli.github.io/deep-learning-atlas/#/practice?research=spatial) |
 | 理解 TF、Enhancer、LR 与 VAF 的计算模型 | [生物调控学习路径](https://haoyunli.github.io/deep-learning-atlas/#/concepts/biology-regulation-inference) |
 
 当前有 **257 节课程、514 道练习、18 条概念路径和 4 条全景路线**。其中 176 个 course-specific numerical labs 提供逐步计算与固定对照；其他课程连接已有机制图或计算实验。课程与实验的覆盖方式有重叠，实验数不能直接相加当作课程数。
 
 学习路径中的“上一步 / 下一步”沿当前路线继续；按领域浏览的目录用于查阅。阅读和答题记录保存在当前浏览器。计算例子明确标注 synthetic teaching model，其结果与真实数据分析的证据边界分别说明。方法资料链接到原论文或官方文档。
+
+从首页搜 `GAT` 或「空间图卷积」可以直接进课。试在 [Spatial GCN](https://haoyunli.github.io/deep-learning-atlas/#/bio-algorithms?lab=gcn&focus=parameters) 走到 Layer 1，再把跨界边从 1 调到 0，观察两组节点的均值差。实验用合成数值演示信息传播。
+
+同一标签页会记住从课程目录选择的段落。四步推演保留参数、对照、步骤和各步的横向位置。用「全部重置」恢复默认值。从[错题复习](https://haoyunli.github.io/deep-learning-atlas/#/review)重答时，上一次的答案会先收起，提交后再更新记录。
 
 ## 本地运行与检查
 

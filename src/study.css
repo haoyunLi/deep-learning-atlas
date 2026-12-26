@@ -243,3 +243,86 @@
     font-size: 25px;
   }
 }
+.study-review-list details {
+  color: #475e7e;
+  font-size: 14px;
+}
+.study-review-list summary,
+.retry-link,
+.review-back,
+.review-why {
+  min-height: 44px;
+  padding: 10px 0;
+  line-height: 1.65;
+  cursor: pointer;
+}
+.retry-link,
+.review-back,
+.review-why {
+  display: inline-flex;
+  align-items: center;
+  color: #16498f;
+  font-weight: 600;
+  font-size: 14px;
+}
+.review-why {
+  border: 0;
+  background: none;
+  margin-right: 20px;
+}
+.study-review-list article > div:last-child {
+  margin-bottom: 0;
+}
+.study-review-list article > div + div {
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+.retry-link:hover,
+.review-back:hover,
+.review-why:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.exercise-feedback[data-result="wrong"] {
+  background: #fff6e8;
+  border-left-color: #995118;
+}
+.exercise-feedback[data-result="wrong"] strong {
+  color: #753d13;
+}
+.exercise-card .retry-note {
+  color: #375574;
+  font-size: 14px;
+  margin: 0 0 12px;
+}
+.exercise-card:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 4px;
+}
+.exercise-options label:has(input:checked:not(:disabled)) {
+  background: #ecf3ff;
+  border-color: #3c69ae;
+}
+@media (max-width: 600px) {
+  .lesson-exercises .exercise-card {
+    padding: 12px;
+    margin: 22px 0;
+  }
+  .lesson-exercises .exercise-card legend {
+    padding: 0 4px;
+    font-size: 16px;
+    line-height: 1.65;
+  }
+  .lesson-exercises .exercise-options label {
+    font-size: 14px;
+    line-height: 1.65;
+    min-height: 44px;
+  }
+}
+.detail-main .section-retry {
+  margin: 16px 0 0;
+  padding: 10px 14px;
+  border-left: 3px solid #245fbd;
+  background: #f1f6fc;
+  text-align: left;
+}

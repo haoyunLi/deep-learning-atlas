@@ -1,12 +1,13 @@
 import { linkedLabs, linkedLabForLesson } from "../data/linkedLabs";
-import { useMemo, useState } from "react";
+import { replaceHash, resultContext } from "../lib/routing";
+import { useMemo, useLayoutEffect } from "react";
 import { categories, lessons } from "../data/lessons";
 import {
   animationKind,
   animationCatalog,
   handCalculationLessonIds,
 } from "../data/animationCatalog";
-import { matchesLesson } from "../lib/search";
+import { lessonSearchRank, matchesLesson } from "../lib/search";
 import { completeLabCatalog } from "../data/completeLabCatalog";
 
 const kindLabels = {
@@ -15,28 +16,57 @@ const kindLabels = {
   steps: "步骤导览",
 };
 
-export default function AnimationDirectory() {
-  const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("all");
-  const [kind, setKind] = useState("all");
+export default function AnimationDirectory({
+  routeQuery = "",
+}: {
+  routeQuery?: string;
+}) {
+  const params = new URLSearchParams(routeQuery);
+  const query = params.get("q") || "";
+  const category =
+    categories.find((c) => c.id === params.get("category"))?.id || "all";
+  const kind =
+    ["parameter", "visual"].find((x) => x === params.get("kind")) || "all";
+  function filter(q = query, c = category, k = kind) {
+    const next = new URLSearchParams();
+    if (q) next.set("q", q);
+    if (c !== "all") next.set("category", c);
+    if (k !== "all") next.set("kind", k);
+    replaceHash("/animations", next);
+  }
+  const at = params.get("at");
+  useLayoutEffect(() => {
+    const previous = at && document.getElementById("experiment-" + at);
+    if (previous) {
+      previous.focus({ preventScroll: true });
+      previous.scrollIntoView({ behavior: "instant", block: "center" });
+    } else if (window.location.hash.startsWith("#/animations?"))
+      document
+        .querySelector(".animation-library-tools")
+        ?.scrollIntoView({ behavior: "instant" });
+  }, []);
   const filtered = useMemo(
     () =>
-      lessons.filter((lesson) => {
-        const lab =
-          linkedLabForLesson(lesson.id) ??
-          completeLabCatalog[lesson.id] ??
-          animationCatalog[lesson.id];
-        return (
-          (category === "all" || lesson.category === category) &&
-          (kind === "all" ||
-            (linkedLabForLesson(lesson.id) ||
-            completeLabCatalog[lesson.id] ||
-            handCalculationLessonIds.includes(lesson.id)
-              ? "parameter"
-              : animationKind(lesson.id)) === kind) &&
-          matchesLesson(lesson, query, lab?.label || "")
-        );
-      }),
+      lessons
+        .filter((lesson) => {
+          const lab =
+            linkedLabForLesson(lesson.id) ??
+            completeLabCatalog[lesson.id] ??
+            animationCatalog[lesson.id];
+          return (
+            (category === "all" || lesson.category === category) &&
+            (kind === "all" ||
+              (linkedLabForLesson(lesson.id) ||
+              completeLabCatalog[lesson.id] ||
+              handCalculationLessonIds.includes(lesson.id)
+                ? "parameter"
+                : animationKind(lesson.id)) === kind) &&
+            matchesLesson(lesson, query, lab?.label || "")
+          );
+        })
+        .sort(
+          (a, b) => lessonSearchRank(b, query) - lessonSearchRank(a, query),
+        ),
     [query, category, kind],
   );
   return (
@@ -46,7 +76,20 @@ export default function AnimationDirectory() {
           <a className="back-link" href="#/">
             ← 回到学习首页
           </a>
-          <h1>让算法在眼前发生。</h1>
+          <h1>动效实验室</h1>
+          <button
+            className="animation-find"
+            type="button"
+            onClick={() => {
+              const box = document.querySelector<HTMLInputElement>(
+                ".animation-search input",
+              );
+              box?.focus({ preventScroll: true });
+              box?.scrollIntoView({ behavior: "instant" });
+            }}
+          >
+            按算法或参数找实验 ↓
+          </button>
           <p>
             固定一组参数作对照，再改变一个设置。逐步比较中间数值、图形和最终结果，理解差异从哪里来。
           </p>
@@ -58,11 +101,11 @@ export default function AnimationDirectory() {
           </div>
           <div>
             <dt>{Object.keys(completeLabCatalog).length}</dt>
-            <dd>新增逐课数值推演 · 含固定对照</dd>
+            <dd>四步推演 · 可固定一组参数作对照</dd>
           </div>
           <div>
             <dt>{Object.keys(animationCatalog).length}</dt>
-            <dd>原有课内参数实验 · 另有 {linkedLabs.length} 个跨课实验</dd>
+            <dd>课内参数实验 · 另有 {linkedLabs.length} 个跨课实验</dd>
           </div>
         </dl>
       </div>
@@ -75,6 +118,9 @@ export default function AnimationDirectory() {
       </div>
       <section className="animation-starts" aria-label="动效学习起点">
         <strong>从一个问题开始</strong>
+        <a href={"#/mix?" + resultContext("animations", routeQuery, "")}>
+          Simpson’s paradox · 为什么每组都更好，总分反而更低？ ↗
+        </a>
         <a href="#/concepts/biology-regulation-inference">
           Motif、Enhancer、TF、Ligand–Receptor 的计算分数能支持什么生物结论？ ↗
         </a>
@@ -111,7 +157,7 @@ export default function AnimationDirectory() {
             aria-label="搜索动效"
             placeholder="EM、CNN、U-Net、SAC、temperature…"
             value={query}
-            onChange={(e) => setQuery(e.target.value)}
+            onChange={(e) => filter(e.target.value)}
           />
         </label>
         <div
@@ -128,7 +174,7 @@ export default function AnimationDirectory() {
               key={id}
               type="button"
               aria-pressed={kind === id}
-              onClick={() => setKind(id)}
+              onClick={() => filter(query, category, id)}
             >
               {label}
             </button>
@@ -139,7 +185,7 @@ export default function AnimationDirectory() {
           <select
             aria-label="筛选动效方向"
             value={category}
-            onChange={(e) => setCategory(e.target.value)}
+            onChange={(e) => filter(query, e.target.value)}
           >
             <option value="all">全部方向</option>
             {categories.map((item) => (
@@ -170,9 +216,15 @@ export default function AnimationDirectory() {
           return (
             <a
               className={`animation-library-card kind-${type}`}
+              id={"experiment-" + lesson.id}
               href={
-                external?.href ??
-                `#/lesson/${lesson.id}?${!lab && handCalculationLessonIds.includes(lesson.id) ? "sandbox" : "animation"}=1`
+                (external?.href ??
+                  `#/lesson/${lesson.id}?${!lab && handCalculationLessonIds.includes(lesson.id) ? "sandbox" : "animation"}=1`) +
+                (external?.href.startsWith("#/bio-algorithms")
+                  ? "&focus=parameters"
+                  : "") +
+                "&" +
+                resultContext("animations", routeQuery, lesson.id)
               }
               key={lesson.id}
             >
@@ -210,9 +262,7 @@ export default function AnimationDirectory() {
           <button
             type="button"
             onClick={() => {
-              setQuery("");
-              setCategory("all");
-              setKind("all");
+              filter("", "all", "all");
             }}
           >
             清除筛选

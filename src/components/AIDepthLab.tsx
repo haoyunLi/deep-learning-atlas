@@ -1,4 +1,11 @@
-import { useState, type ReactNode } from "react";
+import {
+  LabSession,
+  LabReset,
+  useLabNumber,
+  useLabChoice,
+} from "./aiLabSession";
+import { resultLink } from "../lib/routing";
+import { type ReactNode } from "react";
 import {
   Range,
   Choice,
@@ -29,9 +36,9 @@ function Derivation({ children }: { children: ReactNode }) {
   return <div className="depth-derivation">{children}</div>;
 }
 function HMMLab() {
-  const [stay, setStay] = useState(0.8),
-    [accuracy, setAccuracy] = useState(0.8),
-    [seq, setSeq] = useState("10110");
+  const [stay, setStay] = useLabNumber("stay", 0.8, 0.5, 0.95, 0.05),
+    [accuracy, setAccuracy] = useLabNumber("accuracy", 0.8, 0.55, 0.95, 0.05),
+    [seq, setSeq] = useLabChoice("seq", "10110", ["10110", "11100", "01010"]);
   const r = hmmExperiment(stay, accuracy, [...seq].map(Number)),
     s = useSteps(4),
     a = r.frames[s.step];
@@ -44,7 +51,12 @@ function HMMLab() {
         计算 Forward，再比较使用全部 5 次观测的 Smoothing 与
         Viterbi；不在这里拟合参数。
       </p>
-      <div className="bio-controls">
+      <div
+        className="bio-controls"
+        tabIndex={-1}
+        role="group"
+        aria-label="实验参数"
+      >
         <Range
           label="Transition stay probability"
           value={stay}
@@ -53,7 +65,7 @@ function HMMLab() {
           step={0.05}
           set={(v) => {
             setStay(v);
-            s.choose(0);
+            s.pause();
           }}
           hint="增大后，切换 state 的 prior cost 更高。"
         />
@@ -65,7 +77,7 @@ function HMMLab() {
           step={0.05}
           set={(v) => {
             setAccuracy(v);
-            s.choose(0);
+            s.pause();
           }}
           hint="这是模型假设，不是已测出的真实准确率。"
         />
@@ -74,9 +86,18 @@ function HMMLab() {
           value={seq}
           set={(v) => {
             setSeq(v);
-            s.choose(0);
+            s.pause();
           }}
           options={["10110", "11100", "01010"].map((x) => [x, x])}
+        />
+        <LabReset
+          summary={`P(1) · t = ${s.step + 1} · Filtered ${f(a.filtered[1])} · Smoothed ${f(r.smoothed[s.step][1])}`}
+          reset={() => {
+            setStay(0.8);
+            setAccuracy(0.8);
+            setSeq("10110");
+            s.choose(0);
+          }}
         />
       </div>
       {s.controls}
@@ -96,8 +117,8 @@ function HMMLab() {
                 [0, 1].map((k) => (
                   <line
                     key={`${j}${k}`}
-                    x1={100 + (t - 1) * 120}
-                    y1={90 + j * 110}
+                    x1={100 + (t - 1) * 120 + (j === k ? 26 : 19)}
+                    y1={90 + j * 110 + (k - j) * 18}
                     x2={100 + t * 120}
                     y2={90 + k * 110}
                     stroke={
@@ -225,9 +246,9 @@ function HMMLab() {
   );
 }
 function KalmanLab() {
-  const [q, setQ] = useState(0.2),
-    [r, setR] = useState(1),
-    [shock, setShock] = useState(3),
+  const [q, setQ] = useLabNumber("q", 0.2, 0, 2, 0.1),
+    [r, setR] = useLabNumber("r", 1, 0.1, 4, 0.1),
+    [shock, setShock] = useLabNumber("shock", 3, 0, 5, 0.5),
     s = useSteps(5),
     result = kalmanExperiment(q, r, shock),
     a = result.frames[s.step];
@@ -243,7 +264,12 @@ function KalmanLab() {
         control=+1。固定 synthetic measurements，只修改模型的 Q/R 假设及第 4
         次异常观测。Q、R 是 variance，不是 standard deviation。
       </p>
-      <div className="bio-controls">
+      <div
+        className="bio-controls"
+        tabIndex={-1}
+        role="group"
+        aria-label="实验参数"
+      >
         <Range
           label="Process variance Q"
           value={q}
@@ -252,7 +278,7 @@ function KalmanLab() {
           step={0.1}
           set={(v) => {
             setQ(v);
-            s.choose(0);
+            s.pause();
           }}
           hint="Q 增大：预测变得更不确定，通常更依赖 measurement。"
         />
@@ -264,7 +290,7 @@ function KalmanLab() {
           step={0.1}
           set={(v) => {
             setR(v);
-            s.choose(0);
+            s.pause();
           }}
           hint="R 增大：同一 measurement 的权重降低。"
         />
@@ -276,9 +302,18 @@ function KalmanLab() {
           step={0.5}
           set={(v) => {
             setShock(v);
-            s.choose(0);
+            s.pause();
           }}
           hint="只改变第4次 observation，不改变隐藏状态的生成模型。"
+        />
+        <LabReset
+          summary={`t = ${s.step + 1} · Gain ${f(a.K)} · Posterior mean ${f(a.mean)}`}
+          reset={() => {
+            setQ(0.2);
+            setR(1);
+            setShock(3);
+            s.choose(0);
+          }}
         />
       </div>
       {s.controls}
@@ -406,7 +441,7 @@ function KalmanLab() {
   );
 }
 function AssignmentLab() {
-  const [weight, setWeight] = useState(0),
+  const [weight, setWeight] = useLabNumber("weight", 0, 0, 1, 0.05),
     r = assignmentExperiment(weight),
     s = useSteps(r.frames.length - 1),
     a = r.frames[s.step];
@@ -419,7 +454,12 @@ function AssignmentLab() {
         primal-dual augmenting-path 算法。这里没有 dummy nodes；真实任务允许
         unmatched 时应扩展问题，不能强行全部匹配。
       </p>
-      <div className="bio-controls">
+      <div
+        className="bio-controls"
+        tabIndex={-1}
+        role="group"
+        aria-label="实验参数"
+      >
         <Range
           label="Appearance cost weight"
           value={weight}
@@ -428,9 +468,16 @@ function AssignmentLab() {
           step={0.05}
           set={(v) => {
             setWeight(v);
-            s.choose(0);
+            s.pause();
           }}
           hint="C=(1−w)·geometry+w·appearance；两组成本在此已约定同一尺度。"
+        />
+        <LabReset
+          summary={`Greedy ${f(r.greedyCost)} · 最小 cost ${f(r.bestCost)}`}
+          reset={() => {
+            setWeight(0);
+            s.choose(0);
+          }}
         />
       </div>
       {s.controls}
@@ -590,10 +637,13 @@ function AssignmentLab() {
   );
 }
 function GeometryLab() {
-  const [width, setWidth] = useState(320),
-    [height, setHeight] = useState(320),
-    [mode, setMode] = useState("letterbox"),
-    [flip, setFlip] = useState("yes"),
+  const [width, setWidth] = useLabNumber("width", 320, 160, 480, 32),
+    [height, setHeight] = useLabNumber("height", 320, 160, 480, 32),
+    [mode, setMode] = useLabChoice("mode", "letterbox", [
+      "letterbox",
+      "stretch",
+    ]),
+    [flip, setFlip] = useLabChoice("flip", "yes", ["yes", "no"]),
     s = useSteps(3),
     r = geometryExperiment(width, height, mode === "letterbox", flip === "yes");
   const current =
@@ -661,7 +711,12 @@ function GeometryLab() {
         320×180、box=[40,30,180,130]。演示 resize、padding、flip 和 inverse
         transform 的真实坐标计算；没有插值图像，也没有训练检测器。
       </p>
-      <div className="bio-controls">
+      <div
+        className="bio-controls"
+        tabIndex={-1}
+        role="group"
+        aria-label="实验参数"
+      >
         <Range
           label="Target width"
           value={width}
@@ -670,7 +725,7 @@ function GeometryLab() {
           step={32}
           set={(v) => {
             setWidth(v);
-            s.choose(0);
+            s.pause();
           }}
           hint="Target canvas 宽度，单位 pixel coordinate。"
         />
@@ -682,7 +737,7 @@ function GeometryLab() {
           step={32}
           set={(v) => {
             setHeight(v);
-            s.choose(0);
+            s.pause();
           }}
           hint="改变长宽比，观察 stretch 与 letterbox 的区别。"
         />
@@ -691,7 +746,7 @@ function GeometryLab() {
           value={mode}
           set={(v) => {
             setMode(v);
-            s.choose(0);
+            s.pause();
           }}
           options={[
             ["letterbox", "Letterbox：保持比例并居中 padding"],
@@ -703,12 +758,22 @@ function GeometryLab() {
           value={flip}
           set={(v) => {
             setFlip(v);
-            s.choose(0);
+            s.pause();
           }}
           options={[
             ["yes", "Flip after resize"],
             ["no", "No flip"],
           ]}
+        />
+        <LabReset
+          summary={`当前 xyxy · ${current.map((x) => f(x, 1)).join(", ")}`}
+          reset={() => {
+            setWidth(320);
+            setHeight(320);
+            setMode("letterbox");
+            setFlip("yes");
+            s.choose(0);
+          }}
         />
       </div>
       {s.controls}
@@ -805,9 +870,9 @@ function GeometryLab() {
   );
 }
 function MCTSLab() {
-  const [c, setC] = useState(1),
-    [budget, setBudget] = useState(6),
-    [right, setRight] = useState(0.5),
+  const [c, setC] = useLabNumber("c", 1, 0, 2, 0.1),
+    [budget, setBudget] = useLabNumber("budget", 6, 2, 16, 1),
+    [right, setRight] = useLabNumber("right", 0.5, 0, 1, 0.1),
     r = mctsExperiment(c, budget, right),
     s = useSteps(r.frames.length - 1),
     a = r.frames[s.step];
@@ -828,7 +893,12 @@ function MCTSLab() {
         policy 用可复现 seed 选择左右分支。每次 simulation 分成
         Selection、Expansion、Rollout、Backup；这不是 LLM reasoning benchmark。
       </p>
-      <div className="bio-controls">
+      <div
+        className="bio-controls"
+        tabIndex={-1}
+        role="group"
+        aria-label="实验参数"
+      >
         <Range
           label="UCT exploration c"
           value={c}
@@ -837,7 +907,7 @@ function MCTSLab() {
           step={0.1}
           set={(v) => {
             setC(v);
-            s.choose(0);
+            s.pause();
           }}
           hint="调节 Q 与 exploration bonus 的相对权重；return 的尺度必须一起考虑。"
         />
@@ -849,7 +919,7 @@ function MCTSLab() {
           step={1}
           set={(v) => {
             setBudget(v);
-            s.choose(0);
+            s.pause();
           }}
           hint="每次模拟有4个阶段；增加预算不等于得到正确环境模型。"
         />
@@ -861,9 +931,18 @@ function MCTSLab() {
           step={0.1}
           set={(v) => {
             setRight(v);
-            s.choose(0);
+            s.pause();
           }}
           hint="只在未展开的 rollout 部分使用，不替代 tree policy 的 UCT。"
+        />
+        <LabReset
+          summary={`Simulation ${a.simulation} · ${a.phase} · N = ${a.stats.S.n}`}
+          reset={() => {
+            setC(1);
+            setBudget(6);
+            setRight(0.5);
+            s.choose(0);
+          }}
         />
       </div>
       {s.controls}
@@ -977,9 +1056,9 @@ function MCTSLab() {
   );
 }
 function BeamLab() {
-  const [width, setWidth] = useState(2),
-    [p, setP] = useState(0.6),
-    [grammar, setGrammar] = useState("none"),
+  const [width, setWidth] = useLabNumber("width", 2, 1, 4),
+    [p, setP] = useLabNumber("p", 0.6, 0.1, 0.9, 0.05),
+    [grammar, setGrammar] = useLabChoice("grammar", "none", ["none", "y"]),
     s = useSteps(3),
     r = beamExperiment(width, p, grammar === "y"),
     rows = s.step === 0 ? [] : s.step === 1 ? r.first : r.candidates,
@@ -992,7 +1071,12 @@ function BeamLab() {
         x/y=.1/.9；两 token 后 EOS=1。所有序列同长度，因此没有 length
         penalty。可开启 toy grammar：第二 token 只能是 y。
       </p>
-      <div className="bio-controls">
+      <div
+        className="bio-controls"
+        tabIndex={-1}
+        role="group"
+        aria-label="实验参数"
+      >
         <Range
           label="Beam width"
           value={width}
@@ -1000,7 +1084,7 @@ function BeamLab() {
           max={4}
           set={(v) => {
             setWidth(v);
-            s.choose(0);
+            s.pause();
           }}
           hint="Width=1 是本实验的 greedy；保留更多候选仍只优化 model score。"
         />
@@ -1012,7 +1096,7 @@ function BeamLab() {
           step={0.05}
           set={(v) => {
             setP(v);
-            s.choose(0);
+            s.pause();
           }}
           hint="固定后续 conditional probabilities，观察局部与全局的分歧。"
         />
@@ -1021,12 +1105,21 @@ function BeamLab() {
           value={grammar}
           set={(v) => {
             setGrammar(v);
-            s.choose(0);
+            s.pause();
           }}
           options={[
             ["none", "Unconstrained"],
             ["y", "Second token must be y"],
           ]}
+        />
+        <LabReset
+          summary={`${s.step === 0 ? "点下一步展开 A 和 B" : s.step === 2 ? "展开 " + rows.length + " 个候选" : "保留 " + kept.map((x) => x.text).join(", ")}`}
+          reset={() => {
+            setWidth(2);
+            setP(0.6);
+            setGrammar("none");
+            s.choose(0);
+          }}
         />
       </div>
       {s.controls}
@@ -1204,33 +1297,43 @@ const names = {
   beam: "Beam / Constraints",
 };
 export default function AIDepthLab({ query }: { query: string }) {
-  const raw = new URLSearchParams(query).get("lab") || "hmm",
+  const params = new URLSearchParams(query);
+  const origin = resultLink(params);
+  const raw = params.get("lab") || "hmm",
     kind = Object.hasOwn(views, raw) ? (raw as keyof typeof views) : "hmm",
     View = views[kind];
   return (
     <main className="bio-lab ai-depth page-gutter">
       <header>
-        <a href="#/landscape">← AI 全景</a>
+        <a href={origin?.href ?? "#/landscape"}>
+          ← {origin?.label ?? "AI 全景"}
+        </a>
         <h1>跟着中间量，把算法算清楚。</h1>
         <p>
           六个 synthetic
           算法实验。先改变一个假设，再逐步看状态、概率、坐标与候选如何变化；图中的数值由浏览器实时计算。播放可以随时暂停，所有步骤也可手动查看。
         </p>
       </header>
+      <p className="ai-lab-memory">
+        切换实验或刷新后可在本标签页继续。调参时暂停推演，若当前步超出新范围，则显示最后一步。
+      </p>
       <nav className="bio-lab-tabs" aria-label="Algorithm depth experiments">
         {Object.entries(names).map(([id, name]) => (
           <a
             key={id}
-            href={`#/ai-depth?lab=${id}`}
+            href={
+              "#/ai-depth?" +
+              new URLSearchParams({ ...Object.fromEntries(params), lab: id })
+            }
             aria-current={kind === id ? "page" : undefined}
           >
             {name}
           </a>
         ))}
       </nav>
-      <section className="bio-experiment" key={kind}>
+      <LabSession key={kind} id={kind}>
         <View />
-      </section>
+      </LabSession>
       <footer className="bio-lab-footer">
         <a href="#/animations">在全站实验目录中继续学习 →</a>
         <p>

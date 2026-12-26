@@ -1,8 +1,26 @@
+function Area({
+  id,
+  title,
+  description,
+}: {
+  id: string;
+  title: string;
+  description: string;
+}) {
+  return (
+    <a className="scope-link" href={"#/landscape?area=" + id}>
+      <strong>
+        {title} <i aria-hidden="true">↗</i>
+      </strong>
+      <span>{description}</span>
+    </a>
+  );
+}
 export default function AIScopeDiagram() {
   return (
     <figure
       className="ai-scope"
-      aria-label="AI 包含多种方法；Deep Learning 属于 Machine Learning；CV、Language 与 Agent 是交叉的任务或系统轴"
+      aria-label="AI 的方法、任务和系统，选一项查看适用条件和课程"
     >
       <figcaption>
         <strong>Artificial Intelligence</strong>
@@ -10,30 +28,61 @@ export default function AIScopeDiagram() {
       </figcaption>
       <div className="ai-scope-methods">
         <div className="ai-scope-learning">
-          <strong>Machine Learning</strong>
-          <span>Linear models · Trees · Kernels</span>
+          <Area
+            id="ml"
+            title="Machine Learning"
+            description="Linear models · Trees · Kernels"
+          />
           <div>
-            <strong>Deep Learning</strong>
-            <span>CNN · Transformer · GNN</span>
+            <Area
+              id="deep"
+              title="Deep Learning"
+              description="CNN · Transformer · GNN"
+            />
           </div>
         </div>
         <div className="ai-scope-reasoning">
-          <strong>Search & Reasoning</strong>
-          <span>Rules · A* · Logic</span>
+          <Area
+            id="reasoning"
+            title="Search & Reasoning"
+            description="Rules · A* · Logic"
+          />
           <p>可以直接求解，也可以与学习结合。</p>
         </div>
       </div>
       <div className="ai-scope-applications">
         <strong>这些方法可以解决哪些任务？</strong>
-        <span>Vision · Language · Speech · Retrieval · Control</span>
+        <nav aria-label="按任务找课程">
+          {[
+            ["vision", "Vision"],
+            ["language", "Language"],
+            ["language", "Speech"],
+            ["retrieval", "Retrieval"],
+            ["decisions", "Control"],
+          ].map(([id, name]) => (
+            <a
+              key={name}
+              href={
+                name === "Speech"
+                  ? "#/lesson/ctc-wav2vec"
+                  : "#/landscape?area=" + id
+              }
+            >
+              {name}
+            </a>
+          ))}
+        </nav>
       </div>
       <div className="ai-scope-systems">
-        <strong>Workflow / Agent</strong>
-        <span>组合 models、tools、memory 与 evaluation</span>
+        <Area
+          id="agents"
+          title="Workflow / Agent"
+          description="组合 models、tools、memory 与 evaluation"
+        />
       </div>
       <p>
-        RL、Self-supervised 等是学习方式；CV 是任务领域；Agent
-        是系统。它们不是互斥的同级类别。
+        RL 和 Self-supervised 描述学习方式，CV 描述任务领域，Agent
+        描述系统。一个项目可以同时用到三者。
       </p>
     </figure>
   );

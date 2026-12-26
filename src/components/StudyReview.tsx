@@ -1,3 +1,4 @@
+import { resumeReading } from "../lib/readingPosition";
 import { lessons } from "../data/lessons";
 import { exercises } from "../data/exercises";
 import { questionSignature, useStudyState } from "../lib/studyState";
@@ -60,7 +61,7 @@ export default function StudyReview() {
         </div>
       </div>
       {last && (
-        <a className="study-resume" href={`#/lesson/${last.id}`}>
+        <a className="study-resume" href={resumeReading(last.id)}>
           继续上次阅读：{last.title} →
         </a>
       )}
@@ -77,9 +78,7 @@ export default function StudyReview() {
           {wrong.map(({ lesson, questions }) => (
             <article key={lesson.id}>
               <h3>
-                <a href={`#/lesson/${lesson.id}?exercise=1`}>
-                  {lesson.title} →
-                </a>
+                <a href={`#/lesson/${lesson.id}`}>{lesson.title} →</a>
               </h3>
               {questions
                 .filter((q) => q.attempt.selected !== q.exercise.answer)
@@ -89,10 +88,19 @@ export default function StudyReview() {
                       {exercise.kind === "mechanism" ? "机制" : "选型 / 排错"} ·{" "}
                       {exercise.question}
                     </strong>
-                    <p>上次选择：{exercise.options[attempt.selected]}</p>
+                    <details>
+                      <summary>查看上次选择</summary>
+                      <p>{exercise.options[attempt.selected]}</p>
+                    </details>
+                    <a
+                      className="retry-link"
+                      href={`#/lesson/${lesson.id}?exercise=1&retry=${exercise.kind}`}
+                    >
+                      重答这道
+                      {exercise.kind === "mechanism" ? "机制题" : "选型题"} →
+                    </a>
                   </div>
                 ))}
-              <a href={`#/lesson/${lesson.id}?exercise=1`}>回到本课重新作答</a>
             </article>
           ))}
         </div>

@@ -1,4 +1,10 @@
 import {
+  rememberReading,
+  resumeReading,
+  readingSection,
+} from "./lib/readingPosition";
+import { alignLessonAnchor } from "./lib/lessonAnchor";
+import {
   lazy,
   Suspense,
   useEffect,
@@ -11,6 +17,7 @@ import { conceptPaths } from "./data/conceptPaths";
 import { lessonHref, resolveLessonNavigation } from "./lib/learningNavigation";
 import { researchLinksForLesson } from "./data/researchPaths";
 import AnimationDirectory from "./components/AnimationDirectory";
+import LessonFinder from "./components/LessonFinder";
 import AIScopeDiagram from "./components/AIScopeDiagram";
 import "./components/ai-landscape.css";
 import {
@@ -19,10 +26,17 @@ import {
 } from "./data/animationCatalog";
 import { completeLabCatalog } from "./data/completeLabCatalog";
 import RouteErrorBoundary from "./components/RouteErrorBoundary";
+const MixExperiment = lazy(() => import("./components/MixExperiment"));
 const LessonInteractive = lazy(() => import("./components/LessonInteractive"));
 import { useStudyState, toggleCompleted, visitLesson } from "./lib/studyState";
 import { lessonSearchRank, matchesLesson } from "./lib/search";
-import { atlasQuery, hashParts, replaceHash } from "./lib/routing";
+import {
+  atlasQuery,
+  hashParts,
+  replaceHash,
+  mixLessonReturn,
+  resultLink,
+} from "./lib/routing";
 import "./study.css";
 import "./practice.css";
 import "./animation.css";
@@ -326,12 +340,9 @@ function Home({
           </h1>
           <p className="hero-en">AI · ML · Computer Vision · Agents</p>
           <p className="hero-description">
-            从统计学习、搜索与推理，到视觉、语言、生成模型和 Agent
-            系统。先建立知识地图，再用逐步推导、对比与实验理解原理、设置和使用边界。
+            从统计学习、搜索与推理，到视觉、语言和生成模型。选一节课，先看计算过程，再改参数，判断何时换方法。
           </p>
-          <a className="primary-button" href="#/landscape">
-            探索 AI 全景 <ArrowIcon />
-          </a>
+          <LessonFinder lastId={last?.id} />
         </div>
         <AIScopeDiagram />
       </section>
@@ -348,7 +359,7 @@ function Home({
           </p>
         </div>
         <div className="study-summary-links">
-          {last && <a href={`#/lesson/${last.id}`}>继续：{last.title} →</a>}
+          {last && <a href={resumeReading(last.id)}>继续：{last.title} →</a>}
           <a href="#/review">学习记录与错题复习 →</a>
         </div>
       </section>
@@ -426,8 +437,8 @@ function Home({
           <h2 id="animation-promo-title">跟着动效，看懂算法的每一步</h2>
           <a className="animation-all-link" href="#/animations">
             {lessons.length} 节课程 · {Object.keys(completeLabCatalog).length}{" "}
-            个新增参数推演 · {Object.keys(animationCatalog).length}{" "}
-            个原有参数实验　浏览全部 →
+            个四步推演 · {Object.keys(animationCatalog).length}{" "}
+            个课内参数实验　浏览全部 →
           </a>
         </div>
         <div className="animation-promo-grid">
@@ -492,7 +503,7 @@ function Home({
                 type="search"
                 value={query}
                 onChange={(e) => filterChange({ q: e.target.value })}
-                placeholder="搜索算法或概念，如 BERT、zero-shot、cohort"
+                placeholder="搜算法或概念，如 BERT、EM"
                 aria-label="搜索算法或概念"
               />
             </label>
@@ -633,7 +644,25 @@ function Home({
             ))
           ) : (
             <div className="empty-results">
-              没有找到匹配的主题。试试其他关键词或选择“全部”。
+              没有找到匹配的主题。
+              <button
+                type="button"
+                className="search-reset"
+                onClick={() =>
+                  filterChange({
+                    category: "all",
+                    status: "all",
+                    sort: "auto",
+                    ...(category === "all" && status === "all"
+                      ? { q: "" }
+                      : {}),
+                  })
+                }
+              >
+                {category !== "all" || status !== "all"
+                  ? "保留搜索词，取消筛选"
+                  : "清空搜索，显示全部课程"}
+              </button>
             </div>
           )}
         </div>
@@ -689,19 +718,43 @@ function Detail({
   const lesson = lessons.find((item) => item.id === id);
   const study = useStudyState();
   const completed = study.completed;
+  const readingParams = new URLSearchParams(routeQuery);
+  const section = readingSection(readingParams);
+  useLayoutEffect(() => {
+    if (lesson) rememberReading(id, routeQuery);
+  }, [id, routeQuery, lesson]);
   useEffect(() => {
     visitLesson(id);
   }, [id]);
   useLayoutEffect(() => {
-    if (resumeExperiment) return;
-    window.scrollTo({ top: 0 });
-    if (!showAnimation && !showSandbox && !showExercise) return;
-    document
-      .getElementById(
-        showExercise ? "exercises" : showSandbox ? "sandbox" : "animation",
-      )
-      ?.scrollIntoView({ behavior: "instant" });
-  }, [id, resumeExperiment, showAnimation, showSandbox, showExercise]);
+    if (section && !resumeExperiment) {
+      const target = document.getElementById(section);
+      if (target && !["animation", "sandbox", "exercises"].includes(section)) {
+        target.tabIndex = -1;
+        target.focus({ preventScroll: true });
+        return alignLessonAnchor(target);
+      }
+      return;
+    }
+    // Lazy lesson sections own their anchors. A parent scroll runs after
+    // the child layout effect on warm navigations and would undo that jump.
+    if (
+      !resumeExperiment &&
+      !showAnimation &&
+      !showSandbox &&
+      !showExercise &&
+      new URLSearchParams(routeQuery).get("focus") !== "mix"
+    )
+      window.scrollTo({ top: 0, behavior: "instant" });
+  }, [
+    id,
+    section,
+    resumeExperiment,
+    showAnimation,
+    showSandbox,
+    showExercise,
+    routeQuery,
+  ]);
   if (!lesson)
     return (
       <div className="not-found page-gutter">
@@ -712,9 +765,9 @@ function Detail({
       </div>
     );
   const index = lessons.indexOf(lesson);
-  const readingParams = new URLSearchParams(routeQuery);
   const requestedPath = readingParams.get("path");
   const fromAtlas = readingParams.has("atlas");
+  const origin = resultLink(readingParams);
   const searchContext = atlasQuery(
     new URLSearchParams(readingParams.get("atlas") || ""),
   );
@@ -752,16 +805,25 @@ function Detail({
     ["exercises", "练习 Check"],
     ["related", "对比 Compare"],
   ];
-  const jump = (section: string) =>
-    document
-      .getElementById(section)
-      ?.scrollIntoView({ behavior: scrollBehavior() });
+  const jump = (section: string) => {
+    rememberReading(id, routeQuery, section);
+    const target = document.getElementById(section);
+    if (!target) {
+      const intent = new URLSearchParams(routeQuery);
+      intent.set("section", section);
+      window.location.hash = "#/lesson/" + lesson.id + "?" + intent;
+      return;
+    }
+    target.tabIndex = -1;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ behavior: scrollBehavior() });
+  };
 
   return (
     <main className="detail-layout">
       <aside className="detail-left">
-        <a className="back-link" href={atlasHref}>
-          ← {fromAtlas ? "返回找课结果" : "返回算法图谱"}
+        <a className="back-link" href={origin?.href ?? atlasHref}>
+          ← {origin?.label ?? (fromAtlas ? "返回找课结果" : "返回算法图谱")}
         </a>
         <div className="aside-rule" />
         <strong className="aside-title" id="lesson-toc-title">
@@ -804,9 +866,9 @@ function Detail({
         </div>
       </aside>
       <article className="detail-main">
-        {fromAtlas && (
-          <a className="lesson-search-return" href={atlasHref}>
-            ← 返回找课结果
+        {(origin || fromAtlas) && (
+          <a className="lesson-search-return" href={origin?.href ?? atlasHref}>
+            ← {origin?.label ?? "返回找课结果"}
           </a>
         )}
         <div className="detail-topline">
@@ -889,7 +951,14 @@ function Detail({
           <summary>本节目录 · 跳到原理、设置或练习</summary>
           <nav aria-label="手机课程目录">
             {sections.map(([section, label]) => (
-              <button key={section} onClick={() => jump(section)}>
+              <button
+                key={section}
+                onClick={(event) => {
+                  const menu = event.currentTarget.closest("details");
+                  if (menu) menu.open = false;
+                  jump(section);
+                }}
+              >
                 {label}
               </button>
             ))}
@@ -921,8 +990,21 @@ function Detail({
             key={`visual-${lesson.id}`}
             lesson={lesson}
             part="visual"
+            reading={routeQuery}
             jump={
-              showSandbox ? "sandbox" : showAnimation ? "animation" : undefined
+              resumeExperiment
+                ? undefined
+                : section
+                  ? ["animation", "sandbox"].includes(section)
+                    ? section
+                    : undefined
+                  : readingParams.get("focus") === "mix"
+                    ? "mix-opener"
+                    : showSandbox
+                      ? "sandbox"
+                      : showAnimation
+                        ? "animation"
+                        : undefined
             }
           />
         </Suspense>
@@ -1034,7 +1116,13 @@ function Detail({
             key={`quiz-${lesson.id}`}
             lesson={lesson}
             part="quiz"
-            jump={showExercise ? "exercises" : undefined}
+            retry={showExercise ? readingParams.get("retry") : null}
+            jump={
+              !resumeExperiment &&
+              (section ? section === "exercises" : showExercise)
+                ? "exercises"
+                : undefined
+            }
           />
         </Suspense>
         <section className="detail-section" id="related">
@@ -1525,6 +1613,7 @@ function App() {
     "/atlas": "算法图谱",
     "/path": "按领域浏览",
     "/animations": "动效实验室",
+    "/mix": "分组与总体",
     "/practice": "实践工坊",
     "/bio-algorithms": "Single-cell / Spatial 算法实验",
     "/landscape": "AI / ML 全景",
@@ -1558,12 +1647,36 @@ function App() {
         resumeExperiment={
           params.get("focus") === "experiment" || locationState.resumeExperiment
         }
-        showAnimation={params.get("animation") === "1"}
-        showSandbox={params.get("sandbox") === "1"}
+        showAnimation={
+          params.get("exercise") !== "1" && params.get("animation") === "1"
+        }
+        showSandbox={
+          params.get("exercise") !== "1" && params.get("sandbox") === "1"
+        }
         showExercise={params.get("exercise") === "1"}
       />
     );
-  else if (path === "/animations") page = <AnimationDirectory />;
+  else if (path === "/mix") {
+    const mix = Number(params.get("mix"));
+    const source = lessons.find((l) => l.id === params.get("from"));
+    const back = source
+      ? "#/lesson/" + source.id + "?" + mixLessonReturn(params)
+      : resultLink(params)?.href || "#/animations";
+    const share = mix >= 5 && mix <= 95 && mix % 5 === 0 ? mix : 20;
+    page = (
+      <main className="utility-page page-gutter mix-page">
+        <a className="back-link" href={back}>
+          ← {source ? "返回原课程 · " + source.title : "动效实验室"}
+        </a>
+        <h1>Simpson’s paradox</h1>
+        <MixExperiment key={share} initialB={share} />
+        <a className="back-link" href="#/lesson/domain-shift?animation=1">
+          继续看 Domain Shift 实验 →
+        </a>
+      </main>
+    );
+  } else if (path === "/animations")
+    page = <AnimationDirectory routeQuery={routeQuery} />;
   else if (path === "/practice") page = <PracticeHub />;
   else if (path === "/landscape") page = <AILandscape query={routeQuery} />;
   else if (path === "/ai-depth") page = <AIDepthLab query={routeQuery} />;
@@ -1579,7 +1692,8 @@ function App() {
     );
   else if (path === "/compare") page = <Compare routeQuery={routeQuery} />;
   else if (path === "/guide") page = <ModelGuide />;
-  else if (path === "/glossary") page = <GlossaryPage />;
+  else if (path === "/glossary")
+    page = <GlossaryPage routeQuery={routeQuery} />;
   else if (path === "/review") page = <StudyReview />;
   else if (
     path === "/studio" ||

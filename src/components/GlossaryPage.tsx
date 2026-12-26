@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { replaceHash, resultContext } from "../lib/routing";
+import { useLayoutEffect, useMemo } from "react";
 import { lessons } from "../data/lessons";
 import {
   filterGlossary,
@@ -20,15 +21,33 @@ const suggestions = [
   "Cohort",
 ];
 
-export default function GlossaryPage() {
-  const [query, setQuery] = useState("");
-  const [group, setGroup] = useState<GlossaryGroup | "all">("all");
+export default function GlossaryPage({
+  routeQuery = "",
+}: {
+  routeQuery?: string;
+}) {
+  const params = new URLSearchParams(routeQuery);
+  const query = params.get("q") ?? "";
+  const group =
+    glossaryGroups.find((g) => g.id === params.get("group"))?.id ?? "all";
+  function search(q: string, category: GlossaryGroup | "all") {
+    const next = new URLSearchParams();
+    if (q) next.set("q", q);
+    if (category !== "all") next.set("group", category);
+    replaceHash("/glossary", next);
+  }
   const filtered = useMemo(() => filterGlossary(query, group), [query, group]);
+  const at = params.get("at");
+  useLayoutEffect(() => {
+    if (at)
+      document
+        .getElementById("glossary-" + at)
+        ?.scrollIntoView({ behavior: "instant", block: "center" });
+  }, [at]);
   const groupLabel =
     glossaryGroups.find((item) => item.id === group)?.label ?? "全部分组";
   const reset = () => {
-    setQuery("");
-    setGroup("all");
+    search("", "all");
   };
 
   return (
@@ -56,7 +75,7 @@ export default function GlossaryPage() {
             placeholder="例如：BN、tokenizer、预测头、流匹配"
             autoComplete="off"
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => search(event.target.value, group)}
           />
           <label
             className="guidance-select-label"
@@ -67,7 +86,7 @@ export default function GlossaryPage() {
               id="guidance-term-group"
               value={group}
               onChange={(event) =>
-                setGroup(event.target.value as GlossaryGroup | "all")
+                search(query, event.target.value as GlossaryGroup | "all")
               }
             >
               <option value="all">全部分组 · {glossaryEntries.length}</option>
@@ -90,8 +109,7 @@ export default function GlossaryPage() {
               key={suggestion}
               type="button"
               onClick={() => {
-                setQuery(suggestion);
-                setGroup("all");
+                search(suggestion, "all");
               }}
             >
               {suggestion}
@@ -118,7 +136,11 @@ export default function GlossaryPage() {
       {filtered.length ? (
         <dl className="guidance-term-list">
           {filtered.map((entry) => (
-            <div className="guidance-term" key={entry.id}>
+            <div
+              className="guidance-term"
+              id={"glossary-" + entry.id}
+              key={entry.id}
+            >
               <dt>
                 <span className="guidance-term-group">
                   {
@@ -139,7 +161,10 @@ export default function GlossaryPage() {
                   aria-label={`${entry.english} 相关课程`}
                 >
                   {entry.lessonIds.map((id) => (
-                    <a href={`#/lesson/${id}`} key={id}>
+                    <a
+                      href={`#/lesson/${id}?${resultContext("glossary", routeQuery, entry.id)}`}
+                      key={id}
+                    >
                       {lessonById.get(id)?.title ?? id}{" "}
                       <span aria-hidden="true">↗</span>
                     </a>
@@ -159,7 +184,9 @@ export default function GlossaryPage() {
           <button type="button" className="guidance-reset" onClick={reset}>
             显示全部术语
           </button>
-          <a href="#/atlas">去算法图谱查找课程 →</a>
+          <a href={"#/atlas?q=" + encodeURIComponent(query)}>
+            去算法图谱查找课程 →
+          </a>
         </section>
       )}
       <aside className="guidance-endnote">

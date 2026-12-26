@@ -286,3 +286,201 @@
     transition: none !important;
   }
 }
+
+.lab-outcome {
+  border-block: 1px solid #cdd9e8;
+  font-size: 14px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+.outcome-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  padding: 9px 0;
+  align-items: center;
+  overflow-wrap: anywhere;
+}
+.outcome-row:first-child {
+  font-size: 13px;
+  color: #455b78;
+}
+.outcome-row + .outcome-row {
+  border-top: 1px solid #e0e6ef;
+}
+.outcome-row span:not(:first-child) {
+  text-align: right;
+}
+.outcome-row span:nth-child(2),
+.compact-pair span:first-child {
+  color: #174fa5;
+  font-weight: 600;
+}
+.outcome-row span:nth-child(3),
+.compact-pair span:last-child {
+  color: #964319;
+}
+.complete-snapshot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding-block: 6px;
+  color: #455b78;
+  font-size: 13px;
+}
+.complete-player .complete-snapshot button {
+  color: #184998;
+  padding-inline: 0;
+  border: none;
+  min-width: max-content;
+}
+.complete-snapshot strong {
+  font-size: 15px;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.complete-plot-group {
+  container-type: inline-size;
+}
+.compact-chart {
+  display: none;
+}
+@container (max-width:739px) {
+  .compact-chart {
+    display: block;
+    border-block: 1px solid #ccd8e8;
+    padding-block: 8px;
+    font-size: 13px;
+    color: #14284b;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+  .compact-caption {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding: 4px 0;
+    line-height: 1.6;
+    color: #455b78;
+  }
+  .compact-bar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(60px, 1.6fr) minmax(
+        72px,
+        0.85fr
+      );
+    align-items: center;
+    gap: 8px;
+    line-height: 1.45;
+    min-height: 48px;
+  }
+  .compact-bar b {
+    font-weight: 500;
+  }
+  .compact-bar > div {
+    height: 26px;
+    position: relative;
+    background: #f2f5fa;
+  }
+  .compact-bar i,
+  .compact-bar > div span {
+    position: absolute;
+  }
+  .compact-bar i {
+    top: 0;
+    bottom: 0;
+    border-left: 1px solid #617490;
+  }
+  .compact-bar > div span {
+    background: #245fbd;
+    height: 9px;
+    top: 2px;
+  }
+  .compact-bar > div .reference-bar {
+    background: repeating-linear-gradient(
+      -45deg,
+      #ab531b 0 2px,
+      #f6e0d5 2px 4px
+    );
+    top: 15px;
+  }
+  .compact-pair {
+    display: grid;
+    text-align: right;
+  }
+  .compact-matrices {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+  .compact-grid {
+    display: grid;
+    gap: 2px;
+    padding: 2px;
+    background: white;
+    outline: 1px solid #a8bacd;
+    margin-top: 6px;
+  }
+  .compact-grid span {
+    display: grid;
+    place-items: center;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    min-height: 20px;
+    height: clamp(20px, 8cqw, 38px);
+    box-shadow: inset 0 0 0 1px #fff5;
+  }
+  .compact-chart svg {
+    width: 100%;
+    height: auto;
+  }
+  .complete-chart-scroll {
+    margin-top: 12px;
+  }
+}
+@media (max-width: 540px) {
+  .outcome-row {
+    font-size: 13px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .outcome-row b,
+  .outcome-row span:first-child {
+    grid-column: 1/-1;
+    font-weight: 600;
+  }
+  .outcome-row:first-child b {
+    display: none;
+  }
+  .outcome-row span:not(:first-child) {
+    text-align: left;
+  }
+  .complete-controls {
+    gap: 12px;
+    padding-block: 14px;
+  }
+  .complete-controls label {
+    gap: 5px;
+  }
+  .complete-controls input {
+    min-height: 36px;
+  }
+  .complete-player .complete-comparison-controls button {
+    padding-inline: 9px;
+  }
+  .complete-player .complete-comparison-controls {
+    display: grid;
+    grid-template-columns: 1.5fr 1fr;
+    gap: 6px;
+  }
+  .complete-player .complete-stages button {
+    padding: 8px;
+  }
+  .complete-player .complete-stages button span {
+    display: inline;
+    margin-right: 6px;
+  }
+}

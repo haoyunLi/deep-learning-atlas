@@ -69,13 +69,16 @@ export function assignmentPlanning(gamma = 1, penalty = 1, reference = "BA") {
       };
     }),
   );
-  const optimal = paths.reduce((best, path) =>
-    path.value > best.value ? path : best,
-  );
+  // Treat roundoff in equivalent returns (e.g. γ=.2, penalty=.5) as a tie.
+  const bestReturn = Math.max(...paths.map((path) => path.value));
+  const optima = paths.filter((path) => bestReturn - path.value <= 1e-12);
+  const optimal = optima[0];
   const greedy = paths
     .filter((path) => path.id[0] === "A")
-    .reduce((best, path) => (path.rewards[1] > best.rewards[1] ? path : best));
-  return { scores, paths, optimal, greedy };
+    .reduce((best, path) =>
+      path.rewards[1] - best.rewards[1] > 1e-12 ? path : best,
+    );
+  return { scores, paths, optimal, optima, greedy };
 }
 
 export function gaeExperiment(gamma = 0.99, lambda = 0.95, truncated = false) {

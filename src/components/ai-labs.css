@@ -56,3 +56,64 @@
     font-size: 12px;
   }
 }
+.ai-lab-reset {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  grid-column: 1 / -1;
+  font-size: 13px;
+  color: #526885;
+}
+.ai-lab-reset span {
+  margin-right: auto;
+}
+.ai-lab-reset button,
+.ai-lab-return button {
+  padding: 7px 10px;
+  color: var(--blue);
+}
+.ai-lab-return {
+  margin-bottom: 12px;
+}
+.ai-labs .bio-plot,
+.ai-depth .bio-plot,
+.ai-lab-table {
+  overscroll-behavior-inline: contain;
+}
+@media (max-width: 500px) {
+  .ai-lab-reset span {
+    width: 100%;
+  }
+  .ai-lab-reset button {
+    flex: 1;
+  }
+  .ai-depth .bio-lab-tabs a {
+    padding-inline: 5px;
+    overflow-wrap: anywhere;
+  }
+}
+.ai-lab-preview {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.65;
+  text-wrap: balance;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.ai-lab-memory {
+  font-size: 13px;
+  color: #526885;
+}
+.ai-labs .ai-plot-hint,
+.ai-depth .ai-plot-hint {
+  position: sticky;
+  left: 0;
+}
+.ai-labs .bio-controls:focus-visible,
+.ai-depth .bio-controls:focus-visible,
+.ai-labs .bio-readout:focus-visible,
+.ai-depth .bio-readout:focus-visible {
+  outline-offset: 2px;
+}

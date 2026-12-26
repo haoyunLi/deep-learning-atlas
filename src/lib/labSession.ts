@@ -1,0 +1,80 @@
+import type { CompleteLab } from "../data/completeLabs/types";
+
+type Values = Record<string, number>;
+export type LabSession = {
+  values: Values;
+  reference: Values;
+  step: number;
+  speed: number;
+  offsets: number[];
+};
+
+export function decodeLabSession(
+  lab: CompleteLab,
+  raw: string | null,
+): LabSession {
+  const defaults = Object.fromEntries(
+    lab.controls.map((c) => [c.id, c.initial]),
+  );
+  const fresh = {
+    values: defaults,
+    reference: defaults,
+    step: 0,
+    speed: 1,
+    offsets: [0, 0, 0, 0],
+  };
+  if (!raw) return fresh;
+  try {
+    const saved = JSON.parse(raw);
+    const valid = (values: Values) =>
+      values &&
+      lab.controls.every((c) => {
+        const v = values[c.id],
+          n = (v - c.min) / c.step;
+        return (
+          Number.isFinite(v) &&
+          v >= c.min &&
+          v <= c.max &&
+          Math.abs(n - Math.round(n)) < 1e-6
+        );
+      });
+    if (
+      !valid(saved.values) ||
+      !valid(saved.reference) ||
+      !Number.isInteger(saved.step) ||
+      saved.step < 0 ||
+      saved.step >= 4 ||
+      ![0.5, 1, 2].includes(saved.speed)
+    )
+      return fresh;
+    const copy = (source: Values) =>
+      Object.fromEntries(lab.controls.map((c) => [c.id, source[c.id]]));
+    return {
+      values: copy(saved.values),
+      reference: copy(saved.reference),
+      step: saved.step,
+      speed: saved.speed,
+      offsets: fresh.offsets.map((_, i) => {
+        const offset = saved.offsets?.[i];
+        return Number.isFinite(offset) && offset >= 0 ? offset : 0;
+      }),
+    };
+  } catch {
+    return fresh;
+  }
+}
+export function readLabSession(lab: CompleteLab, key: string) {
+  try {
+    return decodeLabSession(lab, window.sessionStorage.getItem(key));
+  } catch {
+    return decodeLabSession(lab, null);
+  }
+}
+export function saveLabSession(key: string, state: LabSession) {
+  try {
+    window.sessionStorage.setItem(key, JSON.stringify(state));
+    return true;
+  } catch {
+    return false;
+  }
+}

@@ -205,6 +205,12 @@ for (const gamma of [0, 0.2, 0.5, 0.99, 1]) {
   }
 }
 
+const tied = assignmentPlanning(0.2, 0.5);
+assert.equal(tied.optima.map((path) => path.id).join("/"), "AA/BA");
+assert.equal(tied.optimal.id, "AA", "Floating point noise cannot break an exact tie");
+near(tied.optimal.value, 0.97, "Both trajectories return 0.97");
+near(tied.optimal.accuracy, 0.5, "Accuracy follows the first tied trajectory");
+
 // Lambda endpoints and the telescoping Monte Carlo target catch terminal-mask errors.
 for (const gamma of [0.5, 0.75, 0.99, 1]) {
   for (const truncated of [false, true]) {
@@ -262,6 +268,14 @@ gaeExperiment(1, 1, false).targets.forEach((target) =>
 
 // Symmetric degree normalization is not a row-stochastic neighbor mean.
 const gcn = gcnExperiment(1, 1, 1);
+assert.equal(gcn.gaps[1].toFixed(3), "0.772");
+assert.equal(gcnExperiment(0, 1, 1).gaps[1].toFixed(3), "0.989");
+for (let b = 0; b <= 10; b++) {
+  for (let s = 0; s <= 20; s++) {
+    const { gaps } = gcnExperiment(b / 10, s / 10);
+    gaps.forEach((gap) => probability(gap, "Fixed graph gap scale covers every layer and slider setting"));
+  }
+}
 [2, 3, 3, 3, 3, 2].forEach((d, i) =>
   near(gcn.degrees[i], d, "Known weighted path degrees"),
 );
@@ -523,6 +537,12 @@ for (const [kind, heading] of Object.entries(expectedHeadings)) {
   assert.match(html, /切换实验/);
   assert.match(html, /回到图 ↓/);
   assert.match(html, /回到参数 ↑/);
+  assert.match(html, /class="bio-comparison"/);
+  assert.match(html, /<details><summary>/);
+  const comparison = html.split('class="bio-comparison"')[1].split("</section>")[0];
+  const barLengths = [...comparison.matchAll(/<i style="width:([0-9.]+)%"/g)];
+  assert.equal(barLengths.length, 2, kind + " includes a matched comparison");
+  for (const [, width] of barLengths) probability(Number(width)/100, "Comparison bar scale");
   assert.ok(
     !/NaN|Infinity|undefined/.test(html),
     `${kind}: visible calculations stay finite and defined`,
@@ -533,6 +553,8 @@ for (const [kind, heading] of Object.entries(expectedHeadings)) {
     `${kind}: full mechanism figures and any compact chart render`,
   );
   if (kind === "em") {
+    assert.match(comparison, /手算 Ambient 的 E-step 和 M-step/);
+    assert.match(comparison, /0\.271/);
     assert.match(html, /展开完整图/);
     assert.match(html, /回到第 0 步/);
     assert.match(html, /恢复默认参数/);
@@ -556,6 +578,8 @@ for (const [kind, heading] of Object.entries(expectedHeadings)) {
     }
   }
   if (kind === "gcn") {
+    assert.match(html, /虚线 · Edge 0.0/);
+    assert.equal((html.match(/<polyline\b/g) || []).length, 2);
     assert.match(html, /Layer 0 · Mean feature gap 1.000/);
     assert.match(html, /Boundary edge 2–3 weight 1.0/);
     assert.equal((html.match(/data-gcn-node=/g) || []).length, 6);

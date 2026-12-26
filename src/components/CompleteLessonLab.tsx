@@ -1,4 +1,14 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import CompactLabPlot, { LabOutcome } from "./CompactLabPlot";
+import { readLabSession, saveLabSession } from "../lib/labSession";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { Lesson } from "../data/lessons";
 import { completeLabCatalog } from "../data/completeLabCatalog";
 import type {
@@ -171,11 +181,43 @@ export function CompleteLabPlayer({
     () => Object.fromEntries(lab.controls.map((c) => [c.id, c.initial])),
     [lab],
   );
-  const [values, setValues] = useState(defaults),
-    [reference, setReference] = useState(defaults);
-  const [step, setStep] = useState(0),
+  const storageKey = "dla-complete-v1:" + lessonId;
+  const [saved] = useState(() => readLabSession(lab, storageKey));
+  const [values, setValues] = useState(saved.values),
+    [reference, setReference] = useState(saved.reference);
+  const [step, setStep] = useState(saved.step),
     [playing, setPlaying] = useState(false),
-    [speed, setSpeed] = useState(1);
+    [speed, setSpeed] = useState(saved.speed);
+  const [unavailable, setUnavailable] = useState(false);
+  const offsets = useRef(saved.offsets);
+  const controls = useRef<HTMLDivElement>(null);
+  const plot = useRef<HTMLDivElement>(null);
+  const lastControl = useRef<HTMLInputElement | null>(null);
+  const persist = useCallback(
+    () =>
+      setUnavailable(
+        !saveLabSession(storageKey, {
+          values,
+          reference,
+          step,
+          speed,
+          offsets: offsets.current,
+        }),
+      ),
+    [values, reference, step, speed, storageKey],
+  );
+  useLayoutEffect(() => {
+    const el = plot.current?.querySelector(".complete-chart-scroll");
+    if (el) el.scrollLeft = offsets.current[step];
+  }, [step]);
+  useEffect(persist, [persist]);
+  function jump(el: HTMLElement | null) {
+    el?.focus({ preventScroll: true });
+    el?.scrollIntoView({
+      block: el === plot.current ? "start" : "center",
+      behavior: "instant",
+    });
+  }
   const [reduced, setReduced] = useState(false),
     [notice, setNotice] = useState("");
   const container = useRef<HTMLDivElement>(null),
@@ -230,6 +272,10 @@ export function CompleteLabPlayer({
       .map((c) => `${c.label}=${displayNumber(params[c.id])}`)
       .join(" · ");
   function reset() {
+    offsets.current = [0, 0, 0, 0];
+    const el = plot.current?.querySelector(".complete-chart-scroll");
+    if (el) el.scrollLeft = 0;
+    setSpeed(1);
     setValues({ ...defaults });
     setReference({ ...defaults });
     selectStep(0);
@@ -269,7 +315,7 @@ export function CompleteLabPlayer({
           "",
         )}
       </p>
-      <div className="complete-controls">
+      <div className="complete-controls" ref={controls}>
         {lab.controls.map((c) => (
           <label key={c.id} htmlFor={`${uid}-${c.id}`}>
             <span>
@@ -285,6 +331,9 @@ export function CompleteLabPlayer({
               max={c.max}
               step={c.step}
               value={values[c.id]}
+              onFocus={(e) => {
+                lastControl.current = e.currentTarget;
+              }}
               aria-describedby={`${uid}-${c.id}-hint`}
               onChange={(e) => {
                 setValues((v) => ({ ...v, [c.id]: Number(e.target.value) }));
@@ -296,6 +345,13 @@ export function CompleteLabPlayer({
           </label>
         ))}
       </div>
+      <LabOutcome current={result.outcomes} reference={baseline.outcomes} />
+      <div className="complete-snapshot">
+        <button type="button" onClick={() => jump(plot.current)}>
+          看第 {step + 1} 步图 ↓
+        </button>
+        <span>Δ = 当前 − 对照</span>
+      </div>
       <div className="complete-comparison-controls">
         <button
           type="button"
@@ -305,6 +361,17 @@ export function CompleteLabPlayer({
           }}
         >
           固定当前参数为对照
+        </button>
+        <button
+          type="button"
+          disabled={lab.controls.every((c) => values[c.id] === reference[c.id])}
+          onClick={() => {
+            setValues({ ...reference });
+            setPlaying(false);
+            setNotice("已套用对照参数，步骤保持不变。");
+          }}
+        >
+          套用对照
         </button>
         <button type="button" onClick={reset}>
           全部重置
@@ -317,7 +384,9 @@ export function CompleteLabPlayer({
         <strong>固定对照：</strong>
         {controlText(reference)}
         <br />
-        调参会保留当前步骤，并暂停播放；固定对照保持不变。
+        {unavailable
+          ? "此标签页暂时无法保存，刷新可能丢失设置。"
+          : "本标签页记住每课参数、对照和步骤。调参时暂停播放。"}
       </p>
       <p className="complete-notice" role="status">
         {notice}
@@ -361,7 +430,13 @@ export function CompleteLabPlayer({
             setPlaying((p) => !p);
           }}
         >
-          {playing ? "暂停推演" : "播放推演"}
+          {playing
+            ? "暂停推演"
+            : step === result.stages.length - 1
+              ? "从头播放"
+              : step
+                ? "继续播放"
+                : "播放推演"}
         </button>
         <label>
           播放速度
@@ -389,11 +464,47 @@ export function CompleteLabPlayer({
         <p>{stage.explanation}</p>
         <p className="complete-formula">{stage.formula}</p>
       </div>
-      <CompleteLabChart
-        chart={stage.chart}
-        baseline={compare.chart}
-        label={`Step ${step + 1} · ${stage.title}`}
-      />
+      <div
+        className="complete-plot-group"
+        ref={plot}
+        tabIndex={-1}
+        onScrollCapture={(e) => {
+          const el = e.target;
+          if (
+            el instanceof HTMLElement &&
+            el.classList.contains("complete-chart-scroll") &&
+            el.clientWidth > 0 &&
+            el.scrollWidth > el.clientWidth
+          ) {
+            offsets.current[step] = el.scrollLeft;
+            persist();
+          }
+        }}
+      >
+        <div className="complete-snapshot">
+          <strong>
+            第 {step + 1} 步 · {stage.title}
+          </strong>
+          <button
+            type="button"
+            onClick={() =>
+              jump(
+                lastControl.current ||
+                  controls.current?.querySelector("input") ||
+                  null,
+              )
+            }
+          >
+            回到参数 ↑
+          </button>
+        </div>
+        <CompactLabPlot current={stage.chart} reference={compare.chart} />
+        <CompleteLabChart
+          chart={stage.chart}
+          baseline={compare.chart}
+          label={`Step ${step + 1} · ${stage.title}`}
+        />
+      </div>
       <details className="complete-chart-values">
         <summary>查看对照组本步的公式</summary>
         <p className="complete-formula">{compare.formula}</p>

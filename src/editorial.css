@@ -560,3 +560,237 @@ output,
     transition: none;
   }
 }
+
+/* The first lookup and the field map share one reading column on phones. */
+.lesson-finder {
+  max-width: 515px;
+  min-width: 0;
+}
+.lesson-finder form {
+  display: flex;
+  border: 1px solid #8298b8;
+  background: white;
+  border-radius: 8px;
+  padding: 3px;
+  gap: 4px;
+}
+.lesson-finder form:focus-within {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+}
+.lesson-finder input {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+  padding: 0 12px;
+  color: var(--ink);
+  font-size: 16px;
+  border: 0;
+  outline: none;
+  background: transparent;
+}
+.lesson-finder input::placeholder {
+  color: #566987;
+}
+.lesson-finder button {
+  flex: none;
+  min-height: 44px;
+  font-size: 15px;
+  border: 0;
+  border-radius: 5px;
+  padding: 0 18px;
+  color: white;
+  background: var(--blue);
+  font-weight: 600;
+  cursor: pointer;
+}
+.lesson-finder button:hover {
+  background: var(--blue-dark);
+}
+.lesson-finder a,
+.ai-scope .scope-link,
+.ai-scope nav a {
+  color: var(--blue-dark);
+  text-underline-offset: 4px;
+}
+.lesson-finder a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  line-height: 1.6;
+  font-size: 14px;
+  padding-block: 6px;
+}
+.finder-routes {
+  display: flex;
+  gap: 0 22px;
+  flex-wrap: wrap;
+  margin-top: 6px;
+}
+.finder-routes .finder-resume {
+  flex-basis: 100%;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--line);
+}
+.lesson-hits p {
+  color: #536481;
+  font-size: 14px;
+  margin: 14px 0 4px;
+}
+.lesson-hits a {
+  border-bottom: 1px solid var(--line);
+  justify-content: space-between;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+.ai-scope .scope-link {
+  display: block;
+  min-height: 44px;
+  line-height: 1.5;
+}
+.scope-link i {
+  font-style: normal;
+  font-weight: 400;
+  color: var(--blue);
+}
+.ai-scope .scope-link span {
+  color: var(--ink);
+}
+.ai-scope .ai-scope-applications {
+  padding: 12px 0 0;
+}
+.ai-scope nav {
+  display: flex;
+  align-items: center;
+  gap: 0 17px;
+  flex-wrap: wrap;
+}
+.ai-scope nav a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 14px;
+}
+.lesson-finder a:hover,
+.ai-scope .scope-link:hover strong,
+.ai-scope nav a:hover {
+  text-decoration: underline;
+}
+.ai-scope .ai-scope-reasoning p,
+.ai-scope > p {
+  color: #516683;
+  font-size: 13px;
+}
+.ai-area-detail .area-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-block: 6px;
+  font-size: 14px;
+}
+.empty-results .search-reset {
+  min-height: 44px;
+  font-size: 14px;
+}
+@media (max-width: 760px) {
+  .hero {
+    padding-block: 28px;
+    gap: 20px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .hero h1 {
+    margin-bottom: 8px;
+  }
+  .hero .hero-en {
+    font-size: 16px;
+    margin-bottom: 10px;
+  }
+  .hero .hero-description {
+    margin-bottom: 18px;
+  }
+  .finder-routes {
+    gap: 0 14px;
+    justify-content: space-between;
+  }
+  .lesson-mobile-toc:not([open]) {
+    padding-block: 0;
+  }
+  .lesson-mobile-toc summary {
+    line-height: 1.6;
+    padding-block: 12px;
+  }
+  .lesson-mobile-toc[open] {
+    padding-top: 0;
+  }
+  .atlas-tools input {
+    font-size: 16px;
+  }
+}
+@media (max-width: 420px) {
+  .hero .ai-scope {
+    padding: 16px;
+  }
+  .hero .ai-scope-methods {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    padding: 12px 0;
+  }
+  .hero .ai-scope-reasoning {
+    padding: 0;
+  }
+  .hero .ai-scope-reasoning p {
+    margin: 4px 0 0;
+  }
+  .hero .ai-scope-methods strong {
+    font-size: 15px;
+  }
+  .hero .ai-scope-methods span {
+    font-size: 13px;
+    margin-top: 3px;
+  }
+  .hero .ai-scope nav {
+    gap: 0 12px;
+  }
+}
+@media (max-width: 370px) {
+  .lesson-finder input {
+    padding: 0 5px;
+  }
+  .lesson-finder button {
+    padding: 0 10px;
+    font-size: 14px;
+  }
+  .finder-routes {
+    gap: 0 6px;
+  }
+  .finder-routes a {
+    font-size: 13px;
+  }
+}
+.animation-find {
+  display: block;
+  min-height: 44px;
+  padding: 8px 14px;
+  background: #184998;
+  color: white;
+  border: 0;
+  border-radius: 6px;
+  font-size: 15px;
+}
+.animation-find:hover {
+  background: #103774;
+}
+
+.detail-main .training-lesson-link a {
+  display: inline-block;
+  color: #184d99;
+  font-size: 15px;
+  line-height: 1.65;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: #91add3;
+  padding-block: 10px;
+  scroll-margin-top: 96px;
+}
+.detail-main .training-lesson-link a:hover { text-decoration-color: currentColor; }

@@ -48,7 +48,7 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
-  margin: 24px 0;
+  margin: 24px 0 12px;
   align-items: start;
 }
 .bio-parameter-tools {
@@ -141,7 +141,8 @@
 .bio-range input {
   width: 100%;
   accent-color: #245fbd;
-  min-height: 24px;
+  min-height: 32px;
+  margin: 0;
 }
 .bio-choice select {
   width: 100%;
@@ -189,11 +190,77 @@
   flex-wrap: wrap;
   gap: 8px;
   align-items: center;
-  margin: 20px 0;
+  margin: 12px 0;
 }
 .bio-stepper output {
   padding: 0 8px;
   font-variant-numeric: tabular-nums;
+}
+.bio-comparison {
+  grid-column: 1 / -1;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.6;
+  border-block: 1px solid #d6dfe9;
+  padding: 12px 0 4px;
+  min-width: 0;
+}
+.bio-comparison strong {
+  text-wrap: balance;
+}
+.bio-comparison dl {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 0;
+}
+.bio-comparison dl > div,
+.bio-comparison dd {
+  display: grid;
+  grid-template-columns: 8em minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+.bio-comparison dd {
+  grid-template-columns: minmax(0, 1fr) 6.5ch;
+  color: #184998;
+  font-weight: 650;
+  text-align: right;
+}
+.bio-comparison dd span {
+  background: #e9eef6;
+  height: 9px;
+}
+.bio-comparison dd i {
+  display: block;
+  height: 100%;
+  background: #245fbd;
+  transition: width 140ms ease;
+}
+.bio-comparison dl > div + div dd {
+  color: #425875;
+}
+.bio-comparison dl > div + div i {
+  background: #647d9c;
+}
+.bio-comparison summary {
+  color: #184998;
+  padding: 11px 0;
+  cursor: pointer;
+}
+.bio-comparison p {
+  margin: 0 0 10px;
+  overflow-wrap: anywhere;
+}
+.bio-em-result .bio-comparison {
+  border-top: 0;
+  padding-top: 0;
+  margin-bottom: 12px;
+}
+.bio-experiment > .bio-comparison + .bio-equation,
+.bio-controls:has(.bio-comparison) + .bio-equation {
+  margin-top: 0;
+  border-top: 0;
 }
 .bio-em-workspace {
   display: grid;
@@ -252,7 +319,7 @@
   border: 0;
   gap: 12px;
 }
-.bio-em-result dd {
+.bio-em-result .bio-readout dd {
   font-size: 16px;
   line-height: 1.5;
 }
@@ -263,6 +330,42 @@
   .bio-em-result {
     grid-column: auto;
     grid-row: auto;
+  }
+  .bio-em-workspace,
+  .bio-em-workspace .bio-controls,
+  .bio-controls {
+    gap: 12px;
+  }
+  .bio-range {
+    gap: 3px;
+  }
+  .bio-range small {
+    font-size: 13px;
+    color: #526885;
+  }
+  .bio-lab .bio-stepper {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .bio-stepper output,
+  .bio-stepper button {
+    grid-column: span 2;
+    font-size: 14px;
+    text-align: center;
+    padding-inline: 0;
+  }
+  .bio-stepper button:nth-of-type(n + 3) {
+    grid-column: span 3;
+  }
+  .bio-stepper small {
+    grid-column: 1/-1;
+  }
+  .bio-em-result {
+    padding: 12px;
+  }
+  .bio-comparison dl > div {
+    grid-template-columns: 7.5em minmax(0, 1fr);
   }
 }
 .bio-figure-pair {
@@ -552,7 +655,8 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .bio-plot * {
+  .bio-plot *,
+  .bio-comparison dd i {
     transition: none !important;
   }
 }

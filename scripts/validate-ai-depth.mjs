@@ -237,8 +237,20 @@ for (const lab of linkedLabs) {
 }
 const Directory = load("src/components/AnimationDirectory.tsx").default,
   html = renderToStaticMarkup(React.createElement(Directory));
-for (const lab of linkedLabs)
-  assert.ok(html.includes(`href="${lab.href}"`), lab.id);
+for (const lab of linkedLabs) {
+  for (const id of lab.lessons) {
+    const link = html
+      .match(new RegExp('id="experiment-' + id + '" href="([^"]+)"'))?.[1]
+      ?.replaceAll("&amp;", "&");
+    assert.ok(link, "missing experiment card: " + id);
+    const [path, query] = link.split("?");
+    const params = new URLSearchParams(query);
+    assert.equal(path + "?lab=" + params.get("lab"), lab.href, id);
+    assert.equal(new URLSearchParams(params.get("animations")).get("at"), id);
+    if (path === "#/bio-algorithms")
+      assert.equal(params.get("focus"), "parameters");
+  }
+}
 console.log(
   `Validated AI depth: ${count} numerical assertions, exhaustive HMM/path and assignment oracles, Kalman precision fusion, geometry round trips, seeded four-phase MCTS, beam/grammar distributions, 6 SSR experiments and 17 discoverable linked labs.`,
 );

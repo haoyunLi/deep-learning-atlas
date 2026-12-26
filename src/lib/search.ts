@@ -25,6 +25,20 @@ export const searchAliases: Record<string, string[]> = {
     "去卷积",
     "反卷积",
   ],
+  "domain-shift": ["Simpson", "辛普森悖论", "分布偏移", "分组反转"],
+  gcn: ["图卷积", "图卷积网络"],
+  gnn: ["图神经网络", "图网络"],
+  "bio-gcn-propagation": ["空间图卷积", "空间 GCN", "空间 图网络", "过平滑"],
+  "bio-gat-attention": ["空间图注意力", "空间 GAT"],
+  "spatial-assignment": ["bin-to-cell", "空间分配", "单细胞分配"],
+  "bio-graph-construction": ["空间建图", "空间图", "空间近邻"],
+  "em-objective-diagnostics": ["EM 收敛", "EM 排错"],
+  "regulon-tf-activity": ["TF", "转录因子", "转录因子活性", "regulon"],
+  "motif-pwm-scoring": ["TF motif", "转录因子结合", "基序"],
+  "ligand-receptor-inference": ["LR", "配体受体", "细胞通讯"],
+  scvi: ["单细胞", "单细胞转录组", "scRNA", "scRNA-seq", "single-cell"],
+  "agent-evaluation": ["智能体评估", "Agent 评测"],
+  attention: ["注意力机制", "QKV"],
   gat: ["图注意力", "图注意力网络"],
   "contrastive-learning": ["contrastive learning", "对比学习"],
   "reinforcement-learning": ["rl", "强化学习"],
@@ -154,19 +168,72 @@ export function normalizeSearch(value: string) {
     .toLowerCase()
     .replace(/[\s_\-–—/]+/g, "");
 }
+// Short names must not silently match letters inside longer words (GAT in propagation).
+// Other short strings still support prefix search while a learner is typing.
+const abbreviations = new Set([
+  "gat",
+  "ppo",
+  "llm",
+  "rl",
+  "em",
+  "tf",
+  "ml",
+  "cv",
+  "ai",
+  "dpo",
+  "cnn",
+  "gnn",
+  "rnn",
+  "gcn",
+  "gqa",
+  "gpt",
+  "vae",
+  "gan",
+  "svm",
+  "vit",
+  "sft",
+  "dqn",
+  "mse",
+  "rlm",
+  "rf",
+  "rag",
+  "sql",
+  "asr",
+  "rm",
+  "lm",
+  "kv",
+  "ann",
+  "mlp",
+  "knn",
+  "ocr",
+  "td",
+  "mae",
+  "rna",
+  ...Object.values(searchAliases)
+    .flat()
+    .filter((v) => /^[a-z]{2,3}$/.test(v)),
+]);
 export function matchesLesson(lesson: Lesson, query: string, extra = "") {
   const terms = query.trim().split(/\s+/).filter(Boolean).map(normalizeSearch);
-  const haystack = normalizeSearch(
-    [
-      lesson.id,
-      lesson.title,
-      lesson.englishTitle,
-      lesson.summary,
-      ...(searchAliases[lesson.id] || []),
-      extra,
-    ].join(" "),
-  );
-  return terms.every((term) => haystack.includes(term));
+  const fields = [
+    lesson.id,
+    lesson.title,
+    lesson.englishTitle,
+    lesson.summary,
+    ...(searchAliases[lesson.id] || []),
+    extra,
+  ];
+  const text = fields.join(" ").normalize("NFKC").toLowerCase();
+  const haystack = normalizeSearch(text);
+  return terms.every((term) => {
+    if (abbreviations.has(term)) {
+      return (
+        new RegExp("(^|[^a-z0-9])" + term + "([^a-z0-9]|$)").test(text) ||
+        fields.some((f) => normalizeSearch(f) === term)
+      );
+    }
+    return haystack.includes(term);
+  });
 }
 
 // Keep broad matches discoverable, but prefer names and whole words over

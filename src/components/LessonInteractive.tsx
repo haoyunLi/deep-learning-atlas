@@ -1,3 +1,4 @@
+import { alignLessonAnchor } from "../lib/lessonAnchor";
 import { useLayoutEffect } from "react";
 import type { Lesson } from "../data/lessons";
 import AnimatedExplainer from "./AnimatedExplainer";
@@ -6,27 +7,48 @@ import LessonExercises from "./LessonExercises";
 import FoundationContrasts from "./FoundationContrasts";
 import CompleteLessonLab from "./CompleteLessonLab";
 import { completeLabCatalog } from "../data/completeLabCatalog";
-import { biologyConnections, biologyChapterUrl, biologyLabUrl } from "../data/biologyConnections";
+import {
+  biologyConnections,
+  biologyChapterUrl,
+  biologyLabUrl,
+} from "../data/biologyConnections";
 
 export default function LessonInteractive({
   lesson,
   part,
   jump,
+  reading = "",
+  retry,
 }: {
   lesson: Lesson;
   part: "visual" | "quiz";
   jump?: string;
+  reading?: string;
+  retry?: string | null;
 }) {
   useLayoutEffect(() => {
     if (
       jump &&
       ((part === "quiz" && jump === "exercises") ||
         (part === "visual" && jump !== "exercises"))
-    )
-      document.getElementById(jump)?.scrollIntoView({ behavior: "instant" });
-  }, [lesson.id, part, jump]);
+    ) {
+      const target =
+        (part === "quiz" &&
+          retry &&
+          document.getElementById("question-" + lesson.id + "-" + retry)) ||
+        document.getElementById(jump);
+      if (!target) return;
+      if ((part === "quiz" && retry) || jump === "mix-opener")
+        target.focus({ preventScroll: true });
+      return alignLessonAnchor(target);
+    }
+  }, [lesson.id, part, jump, retry]);
   return part === "quiz" ? (
-    <LessonExercises key={lesson.id} lessonId={lesson.id} />
+    <LessonExercises
+      key={lesson.id + (retry || "")}
+      lessonId={lesson.id}
+      retry={retry}
+    />
   ) : (
     <>
       {biologyConnections[lesson.id] && (
@@ -34,8 +56,27 @@ export default function LessonInteractive({
           <strong>先连接生物对象：</strong>{" "}
           <a href={biologyChapterUrl(biologyConnections[lesson.id].chapter)}>
             {biologyConnections[lesson.id].label} ↗
-          </a>{" "} · {" "}
-          <a href={biologyLabUrl(biologyConnections[lesson.id].lab)}>Bio/CS 机制实验 ↗</a>
+          </a>{" "}
+          ·{" "}
+          <a href={biologyLabUrl(biologyConnections[lesson.id].lab)}>
+            Bio/CS 机制实验 ↗
+          </a>
+        </p>
+      )}
+      {[
+        "model-evaluation",
+        "domain-shift",
+        "cohort-design",
+        "agent-evaluation",
+        "segmentation-task-metrics",
+      ].includes(lesson.id) && (
+        <p className="training-lesson-link">
+          <a
+            id="mix-opener"
+            href={"#/mix?" + new URLSearchParams({ from: lesson.id, reading })}
+          >
+            分组实验 · 每个子组都更好，总体为什么反而更差？ →
+          </a>
         </p>
       )}
       {lesson.id === "backpropagation" && (
