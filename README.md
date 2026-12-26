@@ -24,6 +24,8 @@
 | 从科研问题进入 Single-cell / Spatial | [Spatial 项目路径](https://haoyunli.github.io/deep-learning-atlas/#/practice?research=spatial) |
 | 理解 TF、Enhancer、LR 与 VAF 的计算模型 | [生物调控学习路径](https://haoyunli.github.io/deep-learning-atlas/#/concepts/biology-regulation-inference) |
 
+试试 [Spatial 第 4 步](https://haoyunli.github.io/deep-learning-atlas/#/practice?research=spatial&stage=4&at=stage)，判断 assignment 是否需要 RL，再从方法表打开课程，点「返回项目路径」接着比较。三条项目路径各自记住当前标签页的步骤、切分实验和作答。实验方案会自动保存在本机浏览器，支持下载 Markdown。跨标签页编辑同一字段出现冲突时，可查看两版并选择。
+
 当前有 **257 节课程、514 道练习、18 条概念路径和 4 条全景路线**。其中 176 个 course-specific numerical labs 提供逐步计算与固定对照；其他课程连接已有机制图或计算实验。课程与实验的覆盖方式有重叠，实验数不能直接相加当作课程数。
 
 学习路径中的“上一步 / 下一步”沿当前路线继续；按领域浏览的目录用于查阅。阅读和答题记录保存在当前浏览器。计算例子明确标注 synthetic teaching model，其结果与真实数据分析的证据边界分别说明。方法资料链接到原论文或官方文档。
@@ -64,6 +66,8 @@ npm run preview
 
 ```bash
 node scripts/test-model-guide.mjs http://localhost:4173/
+node scripts/verify-research-browser.mjs http://localhost:4173/
+node scripts/verify-protocol-browser.mjs http://localhost:4173/
 node scripts/verify-compare-browser.mjs http://localhost:4173/
 node scripts/verify-transfer-browser.mjs http://localhost:4173/
 ```

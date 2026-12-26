@@ -840,7 +840,10 @@ function Detail({
   const fromAtlas = readingParams.has("atlas");
   const origin = resultLink(readingParams);
   const returnHere =
-    origin && (readingParams.has("compare") || fromTransfer) ? (
+    origin &&
+    (readingParams.has("compare") ||
+      readingParams.has("practice") ||
+      fromTransfer) ? (
       <a className="lesson-context-back" href={origin.href}>
         ← {origin.label}
       </a>
@@ -870,7 +873,15 @@ function Detail({
     from: lesson.id,
   });
   const entry = new URLSearchParams();
-  for (const name of ["atlas", "path", "guide", "animations", "glossary"]) {
+  for (const name of [
+    "atlas",
+    "path",
+    "guide",
+    "animations",
+    "glossary",
+    "practice",
+    "transfer",
+  ]) {
     if (readingParams.has(name)) entry.set(name, readingParams.get(name) || "");
   }
   if (entry.size) compareParams.set("reading", entry.toString());

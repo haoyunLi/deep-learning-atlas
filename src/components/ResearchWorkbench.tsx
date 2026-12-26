@@ -1,4 +1,6 @@
-import { useEffect, useState } from "react";
+import { useLayoutEffect } from "react";
+import { hashParts, replaceHash } from "../lib/routing";
+import { useResearchNotes, type ResearchControls } from "../lib/researchNotes";
 import { lessons } from "../data/lessons";
 import {
   researchPaths,
@@ -7,45 +9,46 @@ import {
 } from "../data/researchPaths";
 import AnimatedExplainer from "./AnimatedExplainer";
 import { hierarchySplit } from "./researchMath";
-import { navigatePractice, usePracticeRoute } from "../lib/practiceRouting";
+import { navigatePractice, useResearchRoute } from "../lib/practiceRouting";
+import ResearchProtocol from "./ResearchProtocol";
 import "../research.css";
 
-const protocolFields = [
-  ["unit", "Observation / independent unit"],
-  ["target", "Target / output"],
-  ["baseline", "Baseline"],
-  ["split", "Split / preprocessing"],
-  ["metric", "Evaluation"],
-  ["failure", "Failure / ablation"],
-] as const;
-type Protocol = ResearchPath["protocol"];
-const storageKey = "atlas-research-protocol-v1";
-function loadProtocols(): Record<string, Protocol> {
-  const defaults = Object.fromEntries(
-    researchPaths.map((p) => [p.id, { ...p.protocol }]),
-  );
-  try {
-    if (typeof window === "undefined") return defaults;
-    const saved = JSON.parse(localStorage.getItem(storageKey) || "{}");
-    for (const p of researchPaths) {
-      for (const [key] of protocolFields) {
-        if (typeof saved?.[p.id]?.[key] === "string")
-          defaults[p.id][key] = saved[p.id][key].slice(0, 2000);
-      }
-    }
-  } catch {
-    /* A malformed or unavailable store must not stop learning. */
-  }
-  return defaults;
+type CourseOrigin = { research: string; stage: string };
+function courseLink(id: string, origin: CourseOrigin, at: string) {
+  const saved = new URLSearchParams({ ...origin, at });
+  return {
+    href:
+      "#/lesson/" +
+      id +
+      "?" +
+      new URLSearchParams({ practice: saved.toString() }),
+    onClick() {
+      // The browser Back entry and the visible return link point to the same section.
+      const { params } = hashParts(window.location.hash);
+      saved.forEach((value, key) => params.set(key, value));
+      window.history.replaceState(
+        window.history.state,
+        "",
+        "#/practice?" + params,
+      );
+    },
+  };
 }
-
-function CourseLinks({ ids }: { ids: string[] }) {
+function CourseLinks({
+  ids,
+  origin,
+  section,
+}: {
+  ids: string[];
+  origin: CourseOrigin;
+  section: string;
+}) {
   return (
     <div className="research-course-links">
       {ids.map((id) => {
         const lesson = lessons.find((l) => l.id === id);
         return lesson ? (
-          <a key={id} href={`#/lesson/${id}`}>
+          <a key={id} {...courseLink(id, origin, section)}>
             {lesson.englishTitle} →
           </a>
         ) : null;
@@ -54,13 +57,20 @@ function CourseLinks({ ids }: { ids: string[] }) {
   );
 }
 
-export function HierarchyExample() {
-  const [cells, setCells] = useState(4);
-  const [mode, setMode] = useState<"row" | "group">("row");
-  const [revealed, setRevealed] = useState(false);
+function HierarchyExample({
+  origin,
+  notes,
+  edit,
+}: ResearchControls & { origin: CourseOrigin }) {
+  const { cells, mode, revealed } = notes;
   const result = hierarchySplit(cells, mode);
   return (
-    <section className="research-hierarchy" aria-labelledby="hierarchy-title">
+    <section
+      className="research-hierarchy"
+      id="project-split"
+      tabIndex={-1}
+      aria-labelledby="hierarchy-title"
+    >
       <h3 id="hierarchy-title">更多 cells，为什么没有更多未见 patients？</h3>
       <p>
         合成反例：4 位 donor 的 age 为 30、40、60、70。每个 donor 的 cells
@@ -78,20 +88,28 @@ export function HierarchyExample() {
           step="2"
           value={cells}
           aria-describedby="hierarchy-hint"
-          onChange={(e) => setCells(Number(e.target.value))}
+          onChange={(e) => edit({ cells: Number(e.target.value) })}
         />
       </label>
+      <p className="research-split-count" aria-live="polite">
+        Test {result.testRows} rows · 新 donor{" "}
+        {result.testDonors.length - result.overlap.length} 位
+        {revealed && <strong>MAE {result.mae.toFixed(1)} years</strong>}
+      </p>
       <p id="hierarchy-hint">
         先预测：增加 cells 会增加独立 donor 数吗？两种 split 都把一半 rows 用于
         train，另一半用于 test。
       </p>
       <div className="practice-tabs" role="group" aria-label="选择切分单位">
-        <button aria-pressed={mode === "row"} onClick={() => setMode("row")}>
+        <button
+          aria-pressed={mode === "row"}
+          onClick={() => edit({ mode: "row" })}
+        >
           Row split · 每 donor 各分一半
         </button>
         <button
           aria-pressed={mode === "group"}
-          onClick={() => setMode("group")}
+          onClick={() => edit({ mode: "group" })}
         >
           Group split · 留出 C、D
         </button>
@@ -128,7 +146,7 @@ export function HierarchyExample() {
       {!revealed ? (
         <button
           className="practice-button primary"
-          onClick={() => setRevealed(true)}
+          onClick={() => edit({ revealed: true })}
         >
           查看实际预测与 MAE
         </button>
@@ -139,19 +157,27 @@ export function HierarchyExample() {
             ；Train/Test donor overlap = {result.overlap.length}。Unseen
             fingerprint 的 fallback = {result.fallback.toFixed(1)}。
           </p>
+          <button
+            type="button"
+            className="practice-button"
+            onClick={() => edit({ revealed: false })}
+          >
+            隐藏结果，重新预测
+          </button>
           <div
             className="practice-table"
             tabIndex={0}
             role="region"
-            aria-label="每 donor 的 held-out age prediction（可横向滚动）"
+            aria-label="每 donor 的 held-out age prediction"
           >
             <table>
+              <caption>Test donor · Age prediction（年）</caption>
               <thead>
                 <tr>
-                  <th>Test donor</th>
-                  <th>True age</th>
-                  <th>Prediction</th>
-                  <th>Absolute error</th>
+                  <th>Donor</th>
+                  <th>实际</th>
+                  <th>预测</th>
+                  <th>绝对误差</th>
                 </tr>
               </thead>
               <tbody>
@@ -191,6 +217,8 @@ export function HierarchyExample() {
         </a>
       </p>
       <CourseLinks
+        section="split"
+        origin={origin}
         ids={[
           "nested-group-validation",
           "pseudobulk-hierarchy",
@@ -201,9 +229,12 @@ export function HierarchyExample() {
   );
 }
 
-function TransferCheck({ path }: { path: ResearchPath }) {
-  const [answer, setAnswer] = useState<number | null>(null);
-  const [submitted, setSubmitted] = useState(false);
+function TransferCheck({
+  path,
+  notes,
+  edit,
+}: ResearchControls & { path: ResearchPath }) {
+  const { answer, submitted } = notes;
   return (
     <section className="research-check">
       <h3>换一个情境，你会先查什么？</h3>
@@ -216,8 +247,7 @@ function TransferCheck({ path }: { path: ResearchPath }) {
               name={`research-check-${path.id}`}
               checked={answer === i}
               onChange={() => {
-                setAnswer(i);
-                setSubmitted(false);
+                edit({ answer: i, submitted: false });
               }}
             />
             {option}
@@ -227,7 +257,7 @@ function TransferCheck({ path }: { path: ResearchPath }) {
       <button
         className="practice-button"
         disabled={answer === null}
-        onClick={() => setSubmitted(true)}
+        onClick={() => edit({ submitted: true })}
       >
         检查我的判断
       </button>
@@ -245,82 +275,56 @@ function TransferCheck({ path }: { path: ResearchPath }) {
   );
 }
 
-function ResearchProtocol({ path }: { path: ResearchPath }) {
-  const [protocols, setProtocols] = useState(loadProtocols);
-  const [storageOk, setStorageOk] = useState(true);
-  useEffect(() => {
-    try {
-      localStorage.setItem(storageKey, JSON.stringify(protocols));
-      setStorageOk(true);
-    } catch {
-      setStorageOk(false);
-    }
-  }, [protocols]);
-  const protocol = protocols[path.id];
-  const markdown = `# ${path.name} · Experiment protocol\n\nQuestion: ${path.question}\n\n${protocolFields.map(([key, label]) => `## ${label}\n\n${protocol[key]}`).join("\n\n")}\n\n## Sources\n\n${path.sources.map((s) => `- [${s.label}](${s.url})`).join("\n")}\n\nLearning worksheet; not a completed experiment or validated research result.\n`;
-  return (
-    <details className="research-protocol">
-      <summary>写成你的实验方案 · 可编辑并下载</summary>
-      <p>
-        把阅读转为具体决策。每条路径单独保存草稿；用你的真实样本数、split
-        和指标替换起点。草稿保存在当前浏览器，可下载 Markdown。
-      </p>
-      <div className="research-protocol-fields">
-        {protocolFields.map(([key, label]) => (
-          <div key={key}>
-            <label htmlFor={`protocol-${path.id}-${key}`}>{label}</label>
-            <textarea
-              id={`protocol-${path.id}-${key}`}
-              rows={3}
-              maxLength={2000}
-              value={protocol[key]}
-              onChange={(e) =>
-                setProtocols((previous) => ({
-                  ...previous,
-                  [path.id]: { ...previous[path.id], [key]: e.target.value },
-                }))
-              }
-            />
-          </div>
-        ))}
-      </div>
-      <div className="practice-links">
-        <a
-          className="practice-button primary"
-          download={`${path.id}-experiment-protocol.md`}
-          href={`data:text/markdown;charset=utf-8,${encodeURIComponent(markdown)}`}
-        >
-          下载实验方案
-        </a>
-        <button
-          className="practice-button"
-          onClick={() =>
-            setProtocols((previous) => ({
-              ...previous,
-              [path.id]: { ...path.protocol },
-            }))
-          }
-        >
-          恢复这条路径的起点
-        </button>
-      </div>
-      <p role="status">
-        {storageOk
-          ? "草稿已保存到本机浏览器。"
-          : "浏览器存储不可用；当前草稿仍可编辑，请下载保存。"}
-      </p>
-    </details>
-  );
-}
-
 export default function ResearchWorkbench() {
-  const { research: requested } = usePracticeRoute();
+  const {
+    research: requested,
+    stage: requestedStage,
+    at,
+    tab,
+  } = useResearchRoute();
   const pathId = researchPaths.some((p) => p.id === requested)
     ? requested!
     : "spatial";
-  const [stageIndex, setStageIndex] = useState(0);
-  useEffect(() => setStageIndex(0), [pathId]);
   const path = researchPaths.find((p) => p.id === pathId)!;
+  const {
+    notes,
+    edit,
+    index: stageIndex,
+  } = useResearchNotes(path, requestedStage, at);
+  const origin = { research: pathId, stage: String(stageIndex + 1) };
+  const destination =
+    tab === "research" &&
+    at &&
+    [
+      "stage",
+      "split",
+      "sources",
+      ...path.choices.map((_, i) => "method-" + i),
+    ].includes(at)
+      ? at
+      : null;
+  useLayoutEffect(() => {
+    if (!destination) return;
+    const el = document.getElementById("project-" + destination);
+    if (!el) return;
+    if (destination.startsWith("method-")) {
+      const details = el.closest("details");
+      if (details) details.open = true;
+    }
+    el.focus({ preventScroll: true });
+    el.scrollIntoView({ behavior: "instant", block: "start" });
+  }, [destination, pathId, stageIndex]);
+  function setStageIndex(i: number) {
+    const { params } = hashParts(window.location.hash);
+    params.set("research", pathId);
+    params.set("stage", String(i + 1));
+    params.set("at", "stage");
+    if (destination === "stage" && i === stageIndex) {
+      const target = document.getElementById("project-stage");
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ behavior: "instant", block: "start" });
+    } else replaceHash("/practice", params);
+  }
   const stage = path.stages[stageIndex];
   const mechanismId =
     path.id === "spatial"
@@ -330,7 +334,7 @@ export default function ResearchWorkbench() {
         : "elastic-net";
   const mechanism = lessons.find((l) => l.id === mechanismId);
   function choosePath(id: string) {
-    setStageIndex(0);
+    if (pathId === id) return;
     navigatePractice({ tab: "research", research: id });
   }
   return (
@@ -352,7 +356,12 @@ export default function ResearchWorkbench() {
       </div>
       <div className="research-question">
         <h2 id="research-title">{path.question}</h2>
-        <details className="research-motivation">
+        <details
+          key={pathId}
+          className="research-motivation"
+          open={notes.motivation}
+          onToggle={(e) => edit({ motivation: e.currentTarget.open })}
+        >
           <summary>为什么这样问？现有方法还缺什么？</summary>
           <p>{path.why}</p>
           <p>
@@ -361,6 +370,35 @@ export default function ResearchWorkbench() {
           </p>
         </details>
       </div>
+      <nav className="project-shortcuts" aria-label="项目内跳转">
+        <button onClick={() => setStageIndex(stageIndex)}>
+          第 {stageIndex + 1} 步 · {researchStageNames[stageIndex]} ↓
+        </button>
+        <button
+          onClick={() => {
+            edit({ selection: true });
+            const target = document.querySelector<HTMLElement>(
+              "#project-options summary",
+            );
+            target?.focus({ preventScroll: true });
+            target?.parentElement?.scrollIntoView({
+              behavior: "instant",
+              block: "start",
+            });
+          }}
+        >
+          比较 {path.choices.length} 种方法 ↓
+        </button>
+        <button
+          onClick={() => {
+            const target = document.getElementById("project-split");
+            target?.focus({ preventScroll: true });
+            target?.scrollIntoView({ behavior: "instant", block: "start" });
+          }}
+        >
+          试试 Donor split ↓
+        </button>
+      </nav>
       <figure className="research-io">
         <div>
           <strong>Input</strong>
@@ -403,6 +441,8 @@ export default function ResearchWorkbench() {
         </nav>
         <section
           className="research-stage"
+          id="project-stage"
+          tabIndex={-1}
           aria-labelledby="research-stage-title"
           key={`${path.id}-${stageIndex}`}
         >
@@ -418,7 +458,7 @@ export default function ResearchWorkbench() {
             <strong>继续前先确认：</strong>
             {stage.check}
           </p>
-          <CourseLinks ids={stage.lessonIds} />
+          <CourseLinks ids={stage.lessonIds} origin={origin} section="stage" />
         </section>
         <div className="practice-links">
           <button
@@ -437,13 +477,19 @@ export default function ResearchWorkbench() {
           </button>
         </div>
       </div>
-      <details className="research-selection">
+      <details
+        key={"methods-" + pathId}
+        id="project-options"
+        className="research-selection"
+        open={notes.selection}
+        onToggle={(e) => edit({ selection: e.currentTarget.open })}
+      >
         <summary>在这个任务里，怎样比较算法的优缺点与设置？</summary>
         <div
           className="practice-table"
           tabIndex={0}
           role="region"
-          aria-label={`${path.name} 算法选型比较（可横向滚动）`}
+          aria-label={`${path.name} 算法选型比较`}
         >
           <table>
             <thead>
@@ -455,27 +501,42 @@ export default function ResearchWorkbench() {
               </tr>
             </thead>
             <tbody>
-              {path.choices.map((choice) => (
-                <tr key={choice.name}>
+              {path.choices.map((choice, i) => (
+                <tr key={choice.name} id={"project-method-" + i} tabIndex={-1}>
                   <td>
-                    <a href={`#/lesson/${choice.lessonId}`}>
+                    <a {...courseLink(choice.lessonId, origin, "method-" + i)}>
                       <strong>{choice.name} →</strong>
                     </a>
                     <p>{choice.use}</p>
                   </td>
-                  <td>{choice.strength}</td>
-                  <td>{choice.cost}</td>
-                  <td>{choice.settings}</td>
+                  <td>
+                    <span className="project-label" aria-hidden="true">
+                      优势
+                    </span>
+                    {choice.strength}
+                  </td>
+                  <td>
+                    <span className="project-label" aria-hidden="true">
+                      代价与边界
+                    </span>
+                    {choice.cost}
+                  </td>
+                  <td>
+                    <span className="project-label" aria-hidden="true">
+                      第一轮设置
+                    </span>
+                    {choice.settings}
+                  </td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       </details>
-      <HierarchyExample />
-      <TransferCheck key={path.id} path={path} />
+      <HierarchyExample origin={origin} notes={notes} edit={edit} />
+      <TransferCheck key={path.id} path={path} notes={notes} edit={edit} />
       <ResearchProtocol path={path} />
-      <section className="research-sources">
+      <section className="research-sources" id="project-sources" tabIndex={-1}>
         <h3>从教学例子回到原始方法</h3>
         <p>
           图中数据与计算是本站自编的机制例子；以下资料支持方法与假设，不是这些
@@ -491,6 +552,8 @@ export default function ResearchWorkbench() {
           ))}
         </ul>
         <CourseLinks
+          origin={origin}
+          section="sources"
           ids={[
             "count-likelihoods",
             "pseudobulk-hierarchy",

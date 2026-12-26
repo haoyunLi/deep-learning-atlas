@@ -281,7 +281,15 @@ export default function Compare({ routeQuery = "" }: { routeQuery?: string }) {
   const source = find(params.get("from"));
   const backSection = new URLSearchParams({ section: "related" });
   const reading = new URLSearchParams(params.get("reading") || "");
-  for (const key of ["atlas", "path", "animations", "glossary", "guide"]) {
+  for (const key of [
+    "atlas",
+    "path",
+    "animations",
+    "glossary",
+    "guide",
+    "practice",
+    "transfer",
+  ]) {
     if (reading.has(key)) backSection.set(key, reading.get(key) || "");
   }
   const preset = useRef<HTMLDetailsElement>(null);

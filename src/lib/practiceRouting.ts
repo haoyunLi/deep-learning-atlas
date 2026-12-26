@@ -31,6 +31,13 @@ export function readPracticeRoute(hash: string) {
 export function practiceHash(hash: string, choice: PracticeChoice) {
   const { path, params } = hashParts(hash);
   const next = path === "/practice" ? params : new URLSearchParams();
+  if (
+    choice.tab !== readPracticeRoute(hash).tab ||
+    choice.research !== undefined
+  )
+    next.delete("at");
+  if (choice.research !== undefined && choice.research !== next.get("research"))
+    next.delete("stage");
   next.set("tab", choice.tab);
   if (choice.lab !== undefined) next.set("lab", choice.lab);
   if (choice.research !== undefined) next.set("research", choice.research);
@@ -50,6 +57,16 @@ export function usePracticeRoute() {
   return readPracticeRoute(
     useSyncExternalStore(subscribe, snapshot, serverSnapshot),
   );
+}
+
+export function useResearchRoute() {
+  const hash = useSyncExternalStore(subscribe, snapshot, serverSnapshot);
+  const { params } = hashParts(hash);
+  return {
+    ...readPracticeRoute(hash),
+    stage: params.get("stage"),
+    at: params.get("at"),
+  };
 }
 
 export function navigatePractice(choice: PracticeChoice) {

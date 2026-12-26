@@ -40,6 +40,7 @@ export function bioExperimentHref(
 
 // Keep reading context in internal routes only. Never accept an arbitrary return URL.
 const results = [
+  ["practice", "返回项目路径", ["research", "stage", "at"]],
   ["transfer", "返回这组变式题", ["topic", "at"]],
   [
     "compare",
@@ -86,6 +87,8 @@ export function exampleLessonReturn(
     "glossary",
     "guide",
     "compare",
+    "practice",
+    "transfer",
   ]) {
     if (reading.has(key)) next.set(key, reading.get(key) || "");
   }
