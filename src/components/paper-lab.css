@@ -979,3 +979,52 @@ html:has(.paper-lab) {
     padding-inline: 3px;
   }
 }
+
+.pl-donor .pl-swap-table tbody td:last-child {
+  background: transparent;
+  font-weight: inherit;
+}
+.pl-donor .pl-swap-table tbody tr:first-child th {
+  color: var(--pl-accent);
+}
+.pl-donor .pl-swap-table tbody tr:last-child th {
+  color: var(--pl-warm);
+}
+.pl-donor .pl-buttons button {
+  flex: 1 1 auto;
+}
+.paper-lab .pl-donor-label {
+  margin-bottom: 6px;
+  font-weight: 650;
+}
+.paper-lab [data-donor-read] {
+  margin-top: 8px;
+  color: var(--pl-quiet);
+}
+.pl-donor-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 14px;
+}
+.pl-donor-row b {
+  font-size: 17px;
+}
+.pl-donor .pl-mass {
+  height: 10px;
+  margin: 4px 0 10px;
+}
+.paper-lab .pl-donor-note {
+  color: var(--pl-quiet);
+  margin: 14px 0 8px;
+}
+.paper-lab .pl-donor-question {
+  font-weight: 650;
+  margin-top: 16px;
+}
+@media (max-width: 800px) {
+  .pl-donor .pl-bridge-grid {
+    gap: 20px;
+  }
+}
