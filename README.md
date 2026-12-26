@@ -38,7 +38,11 @@
 
 ## 用同一个例子检验理解
 
-在 [Cell mask 实验](https://haoyunli.github.io/deep-learning-atlas/#/papers?case=boundary&cut=5) 固定第 5 列做对照，再把预测边界挪到第 7 列。两个实例的 IoU 交换，平均值仍是 84.52%。带着同一条边界去 [Bio/CS 数 transcript](https://haoyunli.github.io/intro-to-bio-for-computational-biology/paper-lab.html?case=boundary&cut=7)，解释为什么平均分一样，Cell A 的 G 计数却会变化。两站各有 5 个论文实验，每个都能固定对照、分步验算和反推两个参数目标。图和数字均为合成教学例子。
+在 [Cell mask 实验](https://haoyunli.github.io/deep-learning-atlas/#/papers?case=boundary&cut=5) 固定第 5 列做对照，再把预测边界挪到第 7 列。两个实例的 IoU 交换，平均值仍是 84.52%。带着同一条边界去 [Bio/CS 数 transcript](https://haoyunli.github.io/intro-to-bio-for-computational-biology/paper-lab.html?case=boundary&cut=7)，解释为什么平均分一样，Cell A 的 G 计数却会变化。
+
+打开[计数阈值练习](https://haoyunli.github.io/deep-learning-atlas/#/papers?case=boundary&cut=7&ref=5&part=threshold)，找出让 Cell A 两次判断不同的最小整数 T。再试第 7 和第 8 列，解释为什么换阈值也分不开。Cell mask 与 OmiCLIP 实验都会把当前值和已固定的对照带到另一站，判题和阈值练习记录保留在本站标签页。
+
+两站各有 5 个论文实验，每个都能固定对照、分步验算和反推两个参数目标。图和数字均为合成教学例子。
 
 [方法对比](https://haoyunli.github.io/deep-learning-atlas/#/compare) 提供 29 组常用组合。也可按课程编号、中英文或缩写自选两门课。切到原理、选型、调参或排错后，可以跳到对应课程段落，再回到同一行。
 
@@ -66,6 +70,8 @@ npm run preview
 
 ```bash
 node scripts/test-model-guide.mjs http://localhost:4173/
+node scripts/verify-paper-threshold-browser.mjs http://localhost:4173/
+node scripts/verify-paper-history-browser.mjs http://localhost:4173/ http://localhost:5176/
 node scripts/verify-research-browser.mjs http://localhost:4173/
 node scripts/verify-protocol-browser.mjs http://localhost:4173/
 node scripts/verify-compare-browser.mjs http://localhost:4173/

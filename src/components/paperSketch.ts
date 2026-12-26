@@ -1,4 +1,4 @@
-import { negativeWeights, projectReturn } from "../data/paperCases";
+import { boundaryCounts, negativeWeights, projectReturn } from "../data/paperCases";
 
 const ink = "#14284b";
 const blue = "#2253a2";
@@ -198,7 +198,7 @@ function cellBoundary(cut: number, step: number) {
   const offset = 16,
     w = 24,
     edge = offset + w * cut;
-  const points = [0, 1, 0, 1, 1, 3, 2, 0, 1, 1, 1, 1];
+  const points = boundaryCounts;
   const label = (x: number, y: number, s: string, color = ink) =>
     `<text x="${x}" y="${y}" text-anchor="middle" fill="${color}" font-size="13" font-weight="600">${s}</text>`;
   const sketch = points

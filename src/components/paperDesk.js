@@ -1,3 +1,6 @@
+import { attachBoundary, boundaryPanel } from "./paperThreshold";
+import { boundaryCounts } from "../data/paperCases";
+
 // A round trip keeps its course filter inside the originating tab. Only the
 // numeric example and an opaque reference are sent to the other site.
 export function roundTrip(site, params) {
@@ -5,6 +8,20 @@ export function roundTrip(site, params) {
   const key = site + ":paper-passage-v1";
   let trip = params.get("pass");
   if (!/^[a-f0-9-]{36}$/.test(trip || "")) trip = "";
+  // A privacy setting can disable sessionStorage. Only this browser history
+  // entry can recover its own originating lesson. No query crosses sites.
+  const origin = history.state?.paperOrigin;
+  if (
+    trip &&
+    !params.has("from") &&
+    origin?.site === site &&
+    origin.trip === trip &&
+    typeof origin.from === "string" &&
+    typeof origin.filter === "string"
+  ) {
+    params.set("from", origin.from);
+    params.set(field, origin.filter);
+  }
   try {
     if (trip && !params.has("from")) {
       const previous = JSON.parse(sessionStorage.getItem(key) || "[]");
@@ -93,14 +110,55 @@ export function mountPaperLab(
     revisit: initial.revisit === true,
     step: index(initial.step, 4),
     answer: index(initial.answer, check.options.length, -1),
+    ...(id === "boundary" && {
+      bridge: initial.bridge === true,
+      threshold: index(initial.threshold, 13) || 7,
+      thresholdAnswer:
+        typeof initial.thresholdAnswer?.stamp === "string"
+          ? {
+              stamp: initial.thresholdAnswer.stamp,
+              none: initial.thresholdAnswer.none === true,
+            }
+          : null,
+    }),
     pair: index(initial.pair, 2),
   });
-  const state = validated(read());
-  const incoming =
-    ["omiclip", "boundary"].includes(id) &&
-    validValue(inputValue) &&
-    history.state?.paperId !== id;
-  if (incoming) state.value = inputValue;
+  const recentState = read();
+  const hasSession = validValue(recentState.value);
+  const backup =
+    history.state?.paperId === id ? history.state?.paperBackup : null;
+  const state = validated(hasSession ? recentState : backup || {});
+  const shared = id === "omiclip" || id === "boundary";
+  const field = id === "boundary" ? "cut" : "similarity";
+  const scale = id === "boundary" ? 1 : 100;
+  const encode = (v) => String(Math.round(v * scale));
+  const query = (url) =>
+    site === "ai"
+      ? new URLSearchParams(url.hash.split("?")[1])
+      : url.searchParams;
+  const params = query(new URL(location.href));
+  const ref = Number(params.get("ref")) / scale;
+  const previousEntry = history.state?.paperId === id;
+  const startAtThreshold =
+    id === "boundary" &&
+    !!attachBoundary &&
+    params.get("part") === "threshold" &&
+    !previousEntry;
+  if (startAtThreshold) state.bridge = true;
+  // A shared example is specific to this history entry. A tab opened from the
+  // catalogue follows the latest work, even after a different tab of the lab.
+  const fixed =
+    shared &&
+    (previousEntry
+      ? history.state.paperFixed === true
+      : validValue(inputValue) || validValue(ref));
+  function restoreExample() {
+    if (!fixed && (hasSession || !previousEntry)) return;
+    if (validValue(inputValue)) state.value = inputValue;
+    if (validValue(ref)) state.reference = ref;
+    else if (previousEntry) state.reference = null;
+  }
+  restoreExample();
   const fmt = (n) => String(Number(n.toFixed(4)));
   const escape = (s) =>
     String(s).replace(
@@ -168,6 +226,7 @@ export function mountPaperLab(
           </div>
           <p class="pl-headline" role="status"></p>
           <p id="pl-hint">${escape(control.hint)}</p>
+          ${id === "boundary" && attachBoundary ? '<button type="button" data-open-threshold>试一试 · 计数会过线吗？ ↓</button>' : ""}
         </div>
       </div>
       <div class="pl-results" data-section="plot" tabindex="-1">
@@ -190,6 +249,7 @@ export function mountPaperLab(
         <button class="pl-up" data-jump="parameter">↑ 回到参数</button>
       </div>
     </div>
+    ${id === "boundary" ? boundaryPanel : ""}
     <section class="pl-reading" data-section="source" tabindex="-1">
       <div>
         <h2>回到原文</h2>${cite(source)}
@@ -231,6 +291,7 @@ export function mountPaperLab(
   `;
   const range = one("#pl-slider");
   const save = () => {
+    if (shared) remember();
     try {
       sessionStorage.setItem(key, JSON.stringify(state));
       sessionStorage.setItem(site + ":active-paper", id);
@@ -319,18 +380,23 @@ export function mountPaperLab(
     const { value, step } = state;
     if (id === "omiclip" || id === "boundary") {
       const suffix =
-        id === "boundary"
-          ? "&cut=" + value
-          : "&similarity=" + Math.round(value * 100);
-      all(".pl-transfer,.pl-bottom a:last-child").forEach(
-        (a) => (a.href = related.url + suffix + (trip ? "&pass=" + trip : "")),
-      );
-      const transfer = one(".pl-transfer");
-      transfer.textContent =
+        "&" +
+        field +
+        "=" +
+        encode(value) +
+        (state.reference === null ? "" : "&ref=" + encode(state.reference));
+      const label =
         "带入 " +
-        (id === "boundary" ? value + " 列" : value.toFixed(2)) +
+        valueText(value) +
+        (state.reference === null
+          ? "（不带对照）"
+          : " 和对照 " + valueText(state.reference)) +
         " · " +
         related.label;
+      all(".pl-transfer,.pl-bottom a:last-child").forEach((a) => {
+        a.href = related.url + suffix + (trip ? "&pass=" + trip : "");
+        a.textContent = label;
+      });
     }
     const data = current.run(value);
     const item = data.steps[step];
@@ -354,6 +420,7 @@ export function mountPaperLab(
       .join("");
     one(".pl-headline").textContent = data.headline;
     one(".pl-explain").textContent = data.explain;
+    refreshBoundary?.();
     const { plot } = data;
     all(".pl-legend span").forEach(
       (el, i) => (el.textContent = plot.legend[i]),
@@ -447,6 +514,17 @@ export function mountPaperLab(
   }
   const controller = new AbortController();
   const options = { signal: controller.signal };
+  const refreshBoundary =
+    id === "boundary" && attachBoundary
+      ? attachBoundary(
+          root,
+          boundaryCounts,
+          state,
+          save,
+          render,
+          controller.signal,
+        )
+      : null;
   range.addEventListener(
     "input",
     () => {
@@ -462,6 +540,17 @@ export function mountPaperLab(
       const button = event.target.closest("button");
       if (!button) return;
       const action = button.dataset;
+      if ("openThreshold" in action) {
+        state.bridge = true;
+        refreshBoundary();
+        one(".pl-bridge summary").focus({ preventScroll: true });
+        one(".pl-bridge").scrollIntoView({
+          block: "start",
+          behavior: "instant",
+        });
+        save();
+        return;
+      }
       const nudgeTop =
         "nudge" in action ? button.getBoundingClientRect().top : null;
       if ("jump" in action) return jump(action.jump);
@@ -544,15 +633,37 @@ export function mountPaperLab(
   );
   // Record this history entry only. A fresh link to a paper starts at its
   // question, even when the numbers and the last calculation were saved.
-  const address = location.href;
+  let address = location.href;
   let pending;
   function remember() {
     if (location.href !== address || !root.isConnected) return;
     try {
-      history.replaceState(
-        { ...history.state, paperY: window.scrollY, paperId: id },
-        "",
-      );
+      const url = new URL(address);
+      const entry = { ...history.state, paperY: window.scrollY, paperId: id };
+      if (shared) {
+        entry.paperFixed = fixed;
+        entry.paperBackup = { ...state };
+        if (trip && params.has("from")) {
+          entry.paperOrigin = {
+            site,
+            trip,
+            from: params.get("from"),
+            filter: params.get(site === "ai" ? "reading" : "q") || "",
+          };
+        }
+        const next = query(url);
+        next.set(field, encode(state.value));
+        if (state.reference === null) next.delete("ref");
+        else next.set("ref", encode(state.reference));
+        if (trip) {
+          next.set("pass", trip);
+          next.delete("from");
+          next.delete(site === "ai" ? "reading" : "q");
+        }
+        if (site === "ai") url.hash = "#/papers?" + next;
+      }
+      history.replaceState(entry, "", url.href);
+      address = location.href;
     } catch {}
   }
   window.addEventListener(
@@ -581,11 +692,20 @@ export function mountPaperLab(
     (event) => {
       if (event.persisted) {
         const recent = read();
-        if (validValue(recent.value)) Object.assign(state, validated(recent));
+        if (validValue(recent.value)) {
+          const { value, reference } = state;
+          Object.assign(state, validated(recent));
+          if (fixed) Object.assign(state, { value, reference });
+          else if (shared) remember();
+        }
         paint();
       }
       requestAnimationFrame(() => {
-        if (root.isConnected) range.value = String(state.value);
+        if (root.isConnected) {
+          range.value = String(state.value);
+          if (refreshBoundary)
+            one("#pl-threshold").value = String(state.threshold);
+        }
       });
     },
     options,
@@ -593,13 +713,13 @@ export function mountPaperLab(
   paint();
   const y = history.state?.paperId === id ? history.state?.paperY : undefined;
   if (Number.isFinite(y)) window.scrollTo({ top: y, behavior: "instant" });
+  else if (startAtThreshold)
+    one(".pl-bridge")?.scrollIntoView({ block: "start", behavior: "instant" });
   else if (compare) jump("compare");
   else if (resume) jump("parameter");
   else window.scrollTo({ top: 0, behavior: "instant" });
-  if (incoming) {
-    save();
-    remember();
-  }
+  if ((fixed && !previousEntry) || startAtThreshold) save();
+  else if (shared) remember();
   return () => {
     clearTimeout(pending);
     controller.abort();

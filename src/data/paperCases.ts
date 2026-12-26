@@ -579,6 +579,7 @@ const omiclip: PaperCase = {
     why: "查询只使用新图像，训练参考仍要保留 RNA。新 spot 的实测表达留给独立评价，不能参与近邻选择。",
   },
 };
+export const boundaryCounts = [0, 1, 0, 1, 1, 3, 2, 0, 1, 1, 1, 1];
 const boundary: PaperCase = {
   id: "boundary",
   name: "Cyto R-CNN",
