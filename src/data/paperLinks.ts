@@ -39,6 +39,13 @@ export const paperLinks = [
   },
   {
     id: "omiclip",
+    name: "RNA 错配",
+    lesson: "clip",
+    part: "pairing",
+    terms: ["RNA 错配", "RNA 配对错误", "spot ID", "RNA mismatch"],
+  },
+  {
+    id: "omiclip",
     name: "PathLUPI",
     lesson: "multiple-instance-learning",
     terms: ["PathLUPI", "PathLUPI 对齐", "特权信息", "Privileged Information"],
@@ -105,6 +112,20 @@ export const paperLinks = [
     terms: ["HEST", "HEST-1k", "患者分组验证"],
     pair: true,
   },
+  {
+    id: "omiclip",
+    name: "donor MAE",
+    lesson: "nested-group-validation",
+    part: "donor",
+    terms: [
+      "donor MAE",
+      "spot MAE",
+      "跨 donor 泛化",
+      "供体等权",
+      "按患者平均",
+      "HEST MAE",
+    ],
+  },
 ];
 export function paperHref(paper: (typeof paperLinks)[number], reading: string) {
   const params = new URLSearchParams({
@@ -112,6 +133,7 @@ export function paperHref(paper: (typeof paperLinks)[number], reading: string) {
     from: paper.lesson,
     reading,
   });
-  if (paper.pair) params.set("part", "compare");
+  if (paper.part) params.set("part", paper.part);
+  else if (paper.pair) params.set("part", "compare");
   return "#/papers?" + params;
 }

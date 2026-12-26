@@ -1,3 +1,4 @@
+import { normalizeSearch } from "../lib/search";
 import { atlasQuery, resultLink, exampleLessonReturn } from "../lib/routing";
 import { rememberReading } from "../lib/readingPosition";
 import { paperLinks, paperHref } from "../data/paperLinks";
@@ -51,12 +52,19 @@ export default function LessonInteractive({
       return alignLessonAnchor(target);
     }
   }, [lesson.id, part, jump, retry]);
-  const paper = paperLinks.find((p) => p.lesson === lesson.id);
   const params = new URLSearchParams(reading);
   const origin = resultLink(params);
   const savedSearch = new URLSearchParams(
     atlasQuery(new URLSearchParams(params.get("atlas") || "")),
   );
+  const term = normalizeSearch(savedSearch.get("q") || "");
+  const paper =
+    paperLinks.find(
+      (p) =>
+        p.lesson === lesson.id &&
+        p.part &&
+        p.terms.some((t) => normalizeSearch(t) === term),
+    ) || paperLinks.find((p) => p.lesson === lesson.id);
   savedSearch.set("at", lesson.id);
   const search =
     origin?.href || (params.has("atlas") ? "#/atlas?" + savedSearch : "");

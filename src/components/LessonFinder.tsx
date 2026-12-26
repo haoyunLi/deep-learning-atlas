@@ -90,7 +90,11 @@ export default function LessonFinder({ lastId }: { lastId?: string }) {
   const action =
     paper && paper.lesson === matches[0]?.lesson.id
       ? [
-          "论文实验",
+          paper.part === "donor"
+            ? "比较误差"
+            : paper.part === "pairing"
+              ? "交换 RNA"
+              : "论文实验",
           paperHref(paper, new URLSearchParams({ atlas: search }).toString()),
         ]
       : matches.length && quickExperiment(matches[0].lesson.id, search);
