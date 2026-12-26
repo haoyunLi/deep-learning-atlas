@@ -69,7 +69,7 @@ export function resultContext(
 
 export function exampleLessonReturn(
   params: URLSearchParams,
-  focus: "mix" | "risk",
+  focus: "mix" | "risk" | "paper",
 ) {
   const reading = new URLSearchParams(params.get("reading") || "");
   const next = new URLSearchParams({ focus });

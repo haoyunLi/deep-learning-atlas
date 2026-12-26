@@ -27,6 +27,7 @@ import {
 } from "./data/animationCatalog";
 import { completeLabCatalog } from "./data/completeLabCatalog";
 import RouteErrorBoundary from "./components/RouteErrorBoundary";
+const PaperLab = lazy(() => import("./components/PaperLab"));
 const AssignmentRisk = lazy(() => import("./components/AssignmentRisk"));
 const MixExperiment = lazy(() => import("./components/MixExperiment"));
 const LessonInteractive = lazy(() => import("./components/LessonInteractive"));
@@ -117,6 +118,7 @@ function Header({ route }: { route: string }) {
     { href: "#/practice", label: "实践工坊" },
     { href: "#/concepts", label: "关键概念" },
     { href: "#/atlas", label: "算法图谱" },
+    { href: "#/papers", label: "论文实验" },
     { href: "#/compare", label: "对比" },
     { href: "#/guide", label: "怎么选" },
     { href: "#/glossary", label: "术语" },
@@ -748,7 +750,7 @@ function Detail({
       !showAnimation &&
       !showSandbox &&
       !showExercise &&
-      !["mix", "risk"].includes(readingParams.get("focus") || "")
+      !["mix", "risk", "paper"].includes(readingParams.get("focus") || "")
     )
       window.scrollTo({ top: 0, behavior: "instant" });
   }, [
@@ -1003,15 +1005,17 @@ function Detail({
                   ? ["animation", "sandbox"].includes(section)
                     ? section
                     : undefined
-                  : readingParams.get("focus") === "risk"
-                    ? "risk-opener"
-                    : readingParams.get("focus") === "mix"
-                      ? "mix-opener"
-                      : showSandbox
-                        ? "sandbox"
-                        : showAnimation
-                          ? "animation"
-                          : undefined
+                  : readingParams.get("focus") === "paper"
+                    ? "paper-opener"
+                    : readingParams.get("focus") === "risk"
+                      ? "risk-opener"
+                      : readingParams.get("focus") === "mix"
+                        ? "mix-opener"
+                        : showSandbox
+                          ? "sandbox"
+                          : showAnimation
+                            ? "animation"
+                            : undefined
             }
           />
         </Suspense>
@@ -1620,6 +1624,7 @@ function App() {
     "/atlas": "算法图谱",
     "/path": "按领域浏览",
     "/animations": "动效实验室",
+    "/papers": "论文实验",
     "/assignment-risk": "联合归属与不确定性",
     "/mix": "分组与总体",
     "/practice": "实践工坊",
@@ -1664,6 +1669,8 @@ function App() {
         showExercise={params.get("exercise") === "1"}
       />
     );
+  else if (path === "/papers")
+    page = <PaperLab key={routeQuery} query={routeQuery} />;
   else if (path === "/assignment-risk") {
     const rawBin = Number(params.get("bin"));
     const initial =

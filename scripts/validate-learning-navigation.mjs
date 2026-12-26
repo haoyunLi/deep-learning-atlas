@@ -45,3 +45,14 @@ assert.ok(app.includes('本路径已到终点'));
 assert.ok(landscape.includes('pathId={`journey-${j.id}`}'));
 assert.ok(landscape.includes('id={`journey-${j.id}`}'));
 console.log(`PASS · ${learningRoutes.length} coherent routes / ${traversed} ordered steps, overlapping lessons, boundaries, malformed contexts and supported reading-focus flags`);
+
+const {paperLinks}=load('src/data/paperLinks.ts');
+const {matchesLesson,lessonSearchRank}=load('src/lib/search.ts');
+for(const paper of paperLinks) {
+  assert.ok(catalogue.includes(paper.lesson));
+  for(const term of paper.terms){
+    const matches=lessons.filter(l=>matchesLesson(l,term)).sort((a,b)=>lessonSearchRank(b,term)-lessonSearchRank(a,term));
+    assert.equal(matches[0]?.id,paper.lesson,term);
+  }
+}
+console.log('PASS · '+paperLinks.flatMap(p=>p.terms).length+' paper search terms and course targets');

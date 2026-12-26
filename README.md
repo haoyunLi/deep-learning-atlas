@@ -10,6 +10,8 @@
 | --- | --- |
 | 建立 AI / ML 知识地图 | [AI 全景](https://haoyunli.github.io/deep-learning-atlas/#/landscape) |
 | 按先后顺序连续学习 | [关键概念与学习路径](https://haoyunli.github.io/deep-learning-atlas/#/concepts) |
+| 比较 H&E 检索、加权预测和特权信息 | [OmiCLIP 与 PathLUPI](https://haoyunli.github.io/deep-learning-atlas/#/papers?case=omiclip) |
+| 读论文，手算投影、梯度和错配误差 | [C51、Contrastive Loss 与 Cross Modal Distillation](https://haoyunli.github.io/deep-learning-atlas/#/papers) |
 | 按主题查找算法 | [算法目录](https://haoyunli.github.io/deep-learning-atlas/#/atlas) |
 | 改参数、看中间计算与结果对照 | [动效实验室](https://haoyunli.github.io/deep-learning-atlas/#/animations) |
 | 固定两个 bin 的归属概率，比较平均计数和超过阈值的概率 | [Bin-to-cell · 联合归属实验](https://haoyunli.github.io/deep-learning-atlas/#/assignment-risk?bin=80) |
@@ -26,6 +28,8 @@
 
 同一标签页会记住从课程目录选择的段落、手算沙盘的参数和步骤。首页优先续读当前标签页的课程，已学标记与答题记录在同一浏览器内共享。四步推演保留参数、对照、步骤和各步的横向位置。用「全部重置」恢复默认值。从[错题复习](https://haoyunli.github.io/deep-learning-atlas/#/review)重答时，上一次的答案会先收起，提交后再更新记录。
 
+首页搜 `OmiCLIP` 进入论文实验。检索时更像 A，就该直接采用 A 的表达吗？先调相似度比较检索与加权预测，再用「带入」去 Bio/CS 看留出患者的预测误差。练习采用合成数字，原文链接和公式位置随题列出。当前标签页分别保存参数、计算步骤、对照选择和自测答案。
+
 ## 本地运行与检查
 
 需要 Node.js 22.12 或更新版本。
@@ -41,6 +45,8 @@ npm run preview
 ```
 
 `npm run build` 包含 TypeScript、内容与链接、学习路径、练习、数值模型和图形渲染检查。构建产物位于 `dist/`，本机依赖与预览截图不提交。
+
+安装 Playwright 和 Chrome 后，可用 `node scripts/verify-papers-browser.mjs <预览站根地址>` 复查论文实验的手机和电脑布局、滑块、浏览器返回与答案恢复。
 
 ## 仓库结构
 

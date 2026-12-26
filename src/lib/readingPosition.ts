@@ -30,7 +30,9 @@ export function rememberReading(
   }
   if (section && sections.has(section)) clean.set("section", section);
   else if (readingSection(params)) clean.set("section", readingSection(params));
-  else if (["experiment", "mix", "risk"].includes(params.get("focus") || ""))
+  else if (
+    ["experiment", "mix", "risk", "paper"].includes(params.get("focus") || "")
+  )
     clean.set("focus", params.get("focus")!);
   else if (params.get("exercise") === "1") {
     clean.set("exercise", "1");

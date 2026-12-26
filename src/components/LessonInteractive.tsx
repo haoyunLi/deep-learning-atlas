@@ -1,3 +1,6 @@
+import { atlasQuery, resultLink, exampleLessonReturn } from "../lib/routing";
+import { rememberReading } from "../lib/readingPosition";
+import { paperLinks, paperHref } from "../data/paperLinks";
 import { alignLessonAnchor } from "../lib/lessonAnchor";
 import { useLayoutEffect } from "react";
 import type { Lesson } from "../data/lessons";
@@ -41,12 +44,21 @@ export default function LessonInteractive({
       if (
         (part === "quiz" && retry) ||
         jump === "mix-opener" ||
-        jump === "risk-opener"
+        jump === "risk-opener" ||
+        jump === "paper-opener"
       )
         target.focus({ preventScroll: true });
       return alignLessonAnchor(target);
     }
   }, [lesson.id, part, jump, retry]);
+  const paper = paperLinks.find((p) => p.lesson === lesson.id);
+  const params = new URLSearchParams(reading);
+  const origin = resultLink(params);
+  const search =
+    origin?.href ||
+    (params.has("atlas")
+      ? "#/atlas?" + atlasQuery(new URLSearchParams(params.get("atlas") || ""))
+      : "");
   return part === "quiz" ? (
     <LessonExercises
       key={lesson.id + (retry || "")}
@@ -55,6 +67,46 @@ export default function LessonInteractive({
     />
   ) : (
     <>
+      {paper && (
+        <p className="training-lesson-link">
+          <a
+            id="paper-opener"
+            href={paperHref(paper, reading)}
+            onClick={(event) => {
+              if (
+                event.button !== 0 ||
+                event.metaKey ||
+                event.ctrlKey ||
+                event.shiftKey ||
+                event.altKey
+              )
+                return;
+              const params = exampleLessonReturn(
+                new URLSearchParams({ reading }),
+                "paper",
+              );
+              rememberReading(lesson.id, params.toString());
+              try {
+                window.history.replaceState(
+                  { ...window.history.state, resumeExperiment: false },
+                  "",
+                  "#/lesson/" + lesson.id + "?" + params,
+                );
+              } catch {
+                /* The explicit link back still carries the lesson. */
+              }
+            }}
+          >
+            论文实验 · {paper.name}{" "}
+            {paper.pair ? "切换条件，看结果差在哪" : "改参数，逐步算一遍"} →
+          </a>
+          {search && (
+            <a className="paper-continue" href={search}>
+              {origin?.label || "继续找课"} →
+            </a>
+          )}
+        </p>
+      )}
       {biologyConnections[lesson.id] && (
         <p className="training-lesson-link">
           <strong>先连接生物对象：</strong>{" "}

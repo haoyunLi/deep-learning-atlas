@@ -811,4 +811,19 @@ output,
   padding-block: 10px;
   scroll-margin-top: 96px;
 }
-.detail-main .training-lesson-link a:hover { text-decoration-color: currentColor; }
+.detail-main .training-lesson-link a:hover {
+  text-decoration-color: currentColor;
+}
+@media (max-width: 540px) {
+  .finder-routes a:not(.finder-resume) {
+    flex: 0 0 calc(50% - 6px);
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+  }
+}
+
+.detail-main .training-lesson-link .paper-continue {
+  margin-inline-start: 14px;
+  white-space: nowrap;
+}

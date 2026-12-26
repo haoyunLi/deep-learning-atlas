@@ -1,3 +1,5 @@
+import { paperLinks, paperHref } from "../data/paperLinks";
+import { normalizeSearch } from "../lib/search";
 import { resumeReading } from "../lib/readingPosition";
 import { useMemo, useState } from "react";
 import { handCalculationLessonIds } from "../data/animationCatalog";
@@ -60,8 +62,16 @@ export default function LessonFinder({ lastId }: { lastId?: string }) {
   );
   const search = query ? new URLSearchParams({ q: query }).toString() : "";
   const dest = "#/atlas" + (search ? "?" + search : "");
+  const paper = paperLinks.find((p) =>
+    p.terms.some((t) => normalizeSearch(t) === normalizeSearch(query)),
+  );
   const action =
-    matches.length && quickExperiment(matches[0].lesson.id, search);
+    paper && paper.lesson === matches[0]?.lesson.id
+      ? [
+          "论文实验",
+          paperHref(paper, new URLSearchParams({ atlas: search }).toString()),
+        ]
+      : matches.length && quickExperiment(matches[0].lesson.id, search);
   const last = lessons.find((l) => l.id === lastId);
   return (
     <div className="lesson-finder">
@@ -140,6 +150,7 @@ export default function LessonFinder({ lastId }: { lastId?: string }) {
           )}
           <a href="#/landscape">探索 AI 全景 →</a>
           <a href="#/bio-algorithms?lab=em">Spatial 实验 →</a>
+          <a href="#/papers">论文实验 →</a>
           <a href="#/review">复习错题 →</a>
         </div>
       )}

@@ -1,3 +1,4 @@
+import { paperLinks } from "../data/paperLinks";
 import type { Lesson } from "../data/lessons";
 export const searchAliases: Record<string, string[]> = {
   "learning-paradigms": [
@@ -206,6 +207,11 @@ export const searchAliases: Record<string, string[]> = {
     "在线学习",
   ],
 };
+for (const paper of paperLinks) {
+  searchAliases[paper.lesson] = [
+    ...new Set([...(searchAliases[paper.lesson] ?? []), ...paper.terms]),
+  ];
+}
 export function normalizeSearch(value: string) {
   return value
     .normalize("NFKC")
