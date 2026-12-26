@@ -890,3 +890,92 @@ html:has(.paper-lab) {
     font-size: 13px;
   }
 }
+
+.pl-pairing .pl-buttons {
+  justify-content: flex-start;
+}
+.paper-lab .pl-pairing [data-predict] {
+  min-width: 68px;
+}
+.paper-lab .pl-pairing [data-pair-sim] {
+  flex: 1 1 auto;
+  padding-inline: 5px;
+}
+.pl-pair-weights,
+.pl-pair-calc {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 14px;
+}
+.pl-pair-weights span:first-child {
+  color: var(--pl-accent);
+}
+.pl-pair-weights > span:last-child,
+.pl-pair-weights span:last-child span {
+  color: var(--pl-warm);
+}
+.pl-mass {
+  height: 14px;
+  background: var(--pl-warm);
+  margin-block: 6px;
+}
+.pl-mass i {
+  display: block;
+  height: 100%;
+  background: var(--pl-accent);
+  border-right: 2px solid white;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pl-mass i {
+    transition: width 0.2s ease-out;
+  }
+}
+.pl-swap-table {
+  width: 100%;
+  margin-top: 14px;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+.pl-swap-table caption {
+  color: var(--pl-quiet);
+  text-align: left;
+  padding-bottom: 6px;
+}
+.pl-swap-table :is(th, td) {
+  padding: 6px 4px;
+  text-align: center;
+  border-block: 1px solid var(--pl-rule);
+}
+.pl-swap-table tbody td:last-child {
+  background: var(--pl-tint);
+  font-weight: 650;
+}
+.pl-pair-verdict:not(:empty) {
+  padding: 9px 12px;
+  border-left: 3px solid var(--pl-accent);
+  background: var(--pl-tint);
+}
+.pl-pair-calc {
+  padding-block: 7px;
+  border-bottom: 1px solid var(--pl-rule);
+}
+.pl-pair-calc b {
+  font-size: 17px;
+}
+.paper-lab .pl-pair-error {
+  margin-top: 12px;
+}
+.paper-lab .pl-pairing [data-again] {
+  padding-inline: 0;
+}
+@media (max-width: 800px) {
+  .pl-pairing .pl-bridge-grid {
+    gap: 14px;
+  }
+  .paper-lab .pl-pairing [data-pair-sim] {
+    font-size: 13px;
+    padding-inline: 3px;
+  }
+}

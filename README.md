@@ -34,6 +34,8 @@
 
 同一标签页会记住从课程目录选择的段落、手算沙盘的参数和步骤。首页优先续读当前标签页的课程，已学标记与答题记录在同一浏览器内共享。四步推演保留参数、对照、步骤和各步的横向位置。用「全部重置」恢复默认值。从[错题复习](https://haoyunli.github.io/deep-learning-atlas/#/review)重答时，上一次的答案会先收起，提交后再更新记录。
 
+[先试 RNA 错配练习](https://haoyunli.github.io/deep-learning-atlas/#/papers?case=omiclip&similarity=90&part=pairing)。权重固定时，把两行表达值接反，预测会升高、降低还是不变？再试相似度 0.30 和 0.60，看看为什么单个 spot 的误差不能证明配对正确。
+
 首页搜 `OmiCLIP` 进入论文实验。检索时更像 A，就该直接采用 A 的表达吗？先调相似度比较检索与加权预测，再用「带入」去 Bio/CS 看留出患者的预测误差。练习采用合成数字，原文链接和公式位置随题列出。当前标签页分别保存参数、计算步骤、对照选择和自测答案。
 
 ## 用同一个例子检验理解
@@ -70,6 +72,7 @@ npm run preview
 
 ```bash
 node scripts/test-model-guide.mjs http://localhost:4173/
+node scripts/verify-pairing-browser.mjs http://localhost:4173/
 node scripts/verify-paper-threshold-browser.mjs http://localhost:4173/
 node scripts/verify-paper-history-browser.mjs http://localhost:4173/ http://localhost:5176/
 node scripts/verify-research-browser.mjs http://localhost:4173/
