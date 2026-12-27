@@ -6,6 +6,7 @@ import { alignLessonAnchor } from "../lib/lessonAnchor";
 import { useLayoutEffect, useRef } from "react";
 import { mountCoverage } from "./coveragePractice";
 import "./coverage-practice.css";
+import TrialPractice from "./TrialPractice";
 import type { Lesson } from "../data/lessons";
 import AnimatedExplainer from "./AnimatedExplainer";
 import HandCalculationSandbox from "./HandCalculationSandbox";
@@ -55,15 +56,25 @@ export default function LessonInteractive({
       ((part === "quiz" && jump === "exercises") ||
         (part === "visual" && jump !== "exercises"))
     ) {
+      const fromCheck = jump === "trials" && history.state?.fromTrialCheck;
       const target =
+        (fromCheck && document.getElementById("trials-check")) ||
         (part === "quiz" &&
           retry &&
           document.getElementById("question-" + lesson.id + "-" + retry)) ||
         document.getElementById(jump);
       if (!target) return;
+      if (fromCheck) {
+        try {
+          history.replaceState({ ...history.state, fromTrialCheck: false }, "");
+        } catch {
+          /* No change needed to the visible URL. */
+        }
+      }
       if (
         (part === "quiz" && retry) ||
         jump === "coverage" ||
+        jump === "trials" ||
         jump === "mix-opener" ||
         jump === "risk-opener" ||
         jump === "paper-opener"
@@ -203,6 +214,9 @@ export default function LessonInteractive({
         <AnimatedExplainer key={lesson.id} lesson={lesson}>
           {back}
         </AnimatedExplainer>
+      )}
+      {lesson.id === "agent-evaluation" && (
+        <TrialPractice reading={reading} search={search} />
       )}
       {lesson.id === "conformal-selective-prediction" && (
         <CoveragePractice reading={reading} />

@@ -55,6 +55,8 @@ const biologyCases: Record<string, [string, string]> = {
 function quickExperiment(id: string, search: string) {
   const reading = new URLSearchParams({ atlas: search }).toString();
   const example = new URLSearchParams({ from: id, reading });
+  if (id === "agent-evaluation")
+    return ["算概率", "#/lesson/" + id + "?section=trials&" + reading];
   if (
     id === "conformal-selective-prediction" &&
     coverageTerms.some(

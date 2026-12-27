@@ -4,6 +4,7 @@ const sections = new Set([
   "animation",
   "sandbox",
   "coverage",
+  "trials",
   "mechanics",
   "usage",
   "tuning",

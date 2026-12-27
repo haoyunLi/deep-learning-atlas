@@ -9,6 +9,24 @@ export const coverageTerms = [
   "边界覆盖率",
   "风险覆盖率",
 ];
+// The finite-sample practice supports five recorded trials.
+const trialKeywords = [
+  "pass@k",
+  "pass^k",
+  "pass at k",
+  "pass hat k",
+  ...[1, 2, 3, 4, 5].flatMap((k) => [
+    "pass@" + k,
+    "pass^" + k,
+    "pass" + k,
+    "pass at " + k,
+    "pass hat " + k,
+  ]),
+];
+export function trialCountForQuery(query: string) {
+  const match = /^pass(?:@|\^|at|hat)?([1-5])$/.exec(normalizeSearch(query));
+  return match ? Number(match[1]) : undefined;
+}
 export const searchAliases: Record<string, string[]> = {
   "learning-paradigms": [
     "ai",
@@ -79,7 +97,12 @@ export const searchAliases: Record<string, string[]> = {
   "motif-pwm-scoring": ["TF motif", "转录因子结合", "基序"],
   "ligand-receptor-inference": ["LR", "配体受体", "细胞通讯"],
   scvi: ["单细胞", "单细胞转录组", "scRNA", "scRNA-seq", "single-cell"],
-  "agent-evaluation": ["智能体评估", "Agent 评测"],
+  "agent-evaluation": [
+    "智能体评估",
+    "智能体评测",
+    "Agent 评测",
+    ...trialKeywords,
+  ],
   attention: [
     "注意力机制",
     "自注意力",

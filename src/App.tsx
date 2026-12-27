@@ -791,7 +791,9 @@ function Detail({
   const readingParams = new URLSearchParams(routeQuery);
   const selectedSection = readingSection(readingParams);
   const section =
-    selectedSection === "coverage" && id !== "conformal-selective-prediction"
+    (selectedSection === "coverage" &&
+      id !== "conformal-selective-prediction") ||
+    (selectedSection === "trials" && id !== "agent-evaluation")
       ? ""
       : selectedSection;
   const fromTransfer = readingParams.has("transfer");
@@ -806,7 +808,9 @@ function Detail({
       const target = document.getElementById(section);
       if (
         target &&
-        !["animation", "sandbox", "coverage", "exercises"].includes(section)
+        !["animation", "sandbox", "coverage", "trials", "exercises"].includes(
+          section,
+        )
       ) {
         target.tabIndex = -1;
         target.focus({ preventScroll: true });
@@ -907,6 +911,9 @@ function Detail({
       : []),
     ...(lesson.id === "conformal-selective-prediction"
       ? [["coverage", "拒答 Risk–Coverage"]]
+      : []),
+    ...(lesson.id === "agent-evaluation"
+      ? [["trials", "手算 pass@k 与 pass^k"]]
       : []),
     ["mechanics", "步骤 Mechanics"],
     ["usage", "选型与上手 Use"],
@@ -1107,7 +1114,9 @@ function Detail({
               resumeExperiment
                 ? undefined
                 : section
-                  ? ["animation", "sandbox", "coverage"].includes(section)
+                  ? ["animation", "sandbox", "coverage", "trials"].includes(
+                      section,
+                    )
                     ? section
                     : undefined
                   : readingParams.get("focus") === "paper"
