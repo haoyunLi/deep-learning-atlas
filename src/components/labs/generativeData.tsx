@@ -443,98 +443,108 @@ function Cohort({ step, value }: LabProps) {
   );
 }
 
+const records = [
+  { name: "既往记录", day: -40 },
+  { name: "基线检查", day: -10 },
+  { name: "治疗反应", day: 5 },
+  { name: "出院编码", day: 30 },
+];
+function auditTimes(cutoff: number) {
+  return records.map(
+    (r) =>
+      ({
+        ...r,
+        state: r.day > cutoff ? "未纳入" : r.day > 0 ? "泄漏" : "可用",
+      }) as const,
+  );
+}
+
 function Leakage({ step, value }: LabProps) {
-  const cutoff = Math.round(value),
-    times = [-40, -10, 5, 30],
-    origin = 342;
+  const rows = auditTimes(value);
+  const x = (day: number) => 99 + (day + 40) * 1.99;
+  const colors = { 未纳入: "#57697f", 泄漏: "#a14315", 可用: "#146656" };
+  const alerts = rows.filter((r) => r.state === "泄漏");
+  const guide = [
+    "四个点是报告首次可读的日期。蓝色虚线是查询截止日，橙色底纹是做预测时还看不到的未来。",
+    alerts.length
+      ? alerts.map((r) => r.name).join("和") +
+        "在预测时还不可用。把截止日退回 0。"
+      : "这次没有选入未来信息。仍要核对数据库有没有事后补写的字段。",
+    "再看预处理。训练集的 2、4 给出均值 3。混入测试值 12 后均值变成 6，即使没看标签也用到了测试数据。",
+    "最后按对象查重。若要预测新患者，同一人的历史和复诊不能分到训练和测试两边。",
+  ];
   return (
-    <LabCanvas
-      label={`数据泄漏：特征截断日${cutoff}，预测发生在第0天，晚于第0天的特征不可用。`}
+    <div
+      className="cohort-time"
+      role="region"
+      aria-label="比较四条记录的可用日期与截止日"
     >
-      <VizText x={25} y={30} size={17} weight={700}>
-        Data leakage · 这条信息在预测时已经知道吗？
-      </VizText>
-      <rect x={origin} y={85} width={225} height={108} fill="#fff0e4" />
-      <line
-        x1={70}
-        y1={157}
-        x2={660}
-        y2={157}
-        stroke="#8da2bd"
-        strokeWidth={2}
-      />
-      <line
-        x1={origin}
-        y1={65}
-        x2={origin}
-        y2={220}
-        stroke={orange}
-        strokeWidth={3}
-      />
-      <VizText x={origin} y={244} anchor="middle" fill={orange}>
-        预测时点 t = 0
-      </VizText>
-      <line
-        x1={origin + cutoff * 5}
-        y1={80}
-        x2={origin + cutoff * 5}
-        y2={205}
-        stroke={blue}
-        strokeDasharray="5 4"
-        strokeWidth={3}
-      />
-      {times.map((day, i) => {
-        const included = day <= cutoff,
-          leak = included && day > 0,
-          x = origin + day * 5;
-        return (
-          <g key={day} opacity={included ? 1 : 0.3}>
-            <circle cx={x} cy={150} r={12} fill={leak ? orange : teal} />
-            <VizText x={x} y={116} anchor="middle" size={13}>
-              {["既往记录", "基线检查", "治疗反应", "出院编码"][i]}
-            </VizText>
-            <VizText x={x} y={185} anchor="middle" size={12}>
-              {day} 天
-            </VizText>
-            {leak && (
-              <VizText x={x} y={53} fill={orange} anchor="middle" weight={700}>
-                未来信息！
+      <svg
+        viewBox="0 0 316 219"
+        role="img"
+        aria-label={`预测日 0，截止日 ${value}。${rows.map((r) => r.name + "在第" + r.day + "天" + r.state).join("，")}`}
+      >
+        <rect
+          x={x(0)}
+          y="45"
+          width={x(30) - x(0)}
+          height="158"
+          fill="#fff0df"
+        />
+        <VizText x={7} y={17} weight={700}>
+          首次可用日
+        </VizText>
+        <VizText x={x(0)} y={17} anchor="middle" fill="#963f19">
+          预测日
+        </VizText>
+        {[-40, -20, 0, 15, 30].map((day) => (
+          <VizText key={day} x={x(day)} y={37} anchor="middle">
+            {day}
+          </VizText>
+        ))}
+        <path d={`M${x(0)} 43V203`} stroke="#af5626" strokeWidth={2.5} />
+        <path
+          d={`M${x(value)} 43V203`}
+          stroke={blue}
+          strokeWidth={2.5}
+          strokeDasharray="5 3"
+        />
+        {rows.map(({ name, day, state }, i) => {
+          const y = 65 + 40 * i;
+          return (
+            <g key={day}>
+              <VizText x={6} y={y + 5} size={15}>
+                {name}
               </VizText>
-            )}
-          </g>
-        );
-      })}
-      <VizNode
-        x={35}
-        y={270}
-        width={190}
-        label={`纳入特征 ${times.filter((d) => d <= cutoff).length} 项`}
-        sublabel={`cutoff = ${cutoff} 天`}
-        active={step === 0}
-      />
-      <VizNode
-        x={265}
-        y={270}
-        width={190}
-        label={`泄漏 ${times.filter((d) => d <= cutoff && d > 0).length} 项`}
-        sublabel="只按时点检查的示例"
-        active={step === 1}
-        color={orange}
-      />
-      <VizNode
-        x={495}
-        y={270}
-        width={190}
-        label={step === 3 ? "独立测试集评估" : "训练集拟合预处理"}
-        sublabel={
-          step === 3 ? "test 从未参与拟合" : "scaler / imputer / selector"
-        }
-        active={step >= 2}
-      />
-      <VizText x={25} y={345} size={13} fill={muted}>
-        时间合规只是第一关；还要检查同一人重复、标签代理、全量数据拟合预处理。
-      </VizText>
-    </LabCanvas>
+              <path d={`M99 ${y}H${x(30)}`} stroke="#abc0cd" />
+              <circle
+                cx={x(day)}
+                cy={y}
+                r={6}
+                stroke={colors[state]}
+                strokeWidth="2"
+                fill={state === "未纳入" ? "white" : colors[state]}
+              />
+              <VizText
+                x={308}
+                y={y + 5}
+                anchor="end"
+                fill={colors[state]}
+                weight={700}
+                size={15}
+              >
+                {state}
+              </VizText>
+            </g>
+          );
+        })}
+      </svg>
+      <div>
+        <strong>截止日 {value} 天 · 预测日始终为 0</strong>
+        <p>{guide[step]}</p>
+        <p>填实的点已纳入，空心点尚未纳入。截止日当天也算。</p>
+      </div>
+    </div>
   );
 }
 
@@ -789,6 +799,16 @@ export const generativeDataLabs: Record<string, LabDefinition> = {
       unit: "天",
       hint: "预测发生在第 0 天；把 cutoff 移到右边，观察未来信息何时被误纳入。",
     },
+    readoutHeading: "按可用日筛选 · 只检查时间泄漏",
+    readout: (value) => {
+      const rows = auditTimes(value);
+      const n = (state: string) => rows.filter((r) => r.state === state).length;
+      return [
+        { label: "已纳入", value: String(4 - n("未纳入")) },
+        { label: "其中可用", value: String(n("可用")) },
+        { label: "其中泄漏", value: String(n("泄漏")) },
+      ];
+    },
     render: Leakage,
     steps: [
       {
@@ -799,7 +819,7 @@ export const generativeDataLabs: Record<string, LabDefinition> = {
       {
         title: "排除未来信号",
         explanation:
-          "对于第 0 天的预测，治疗反应和出院信息属于未来。图中的橙色特征表示已经被 cutoff 纳入但不可在预测时使用。",
+          "对于第 0 天的预测，治疗反应和出院信息属于未来。选入橙色区域里的记录就会泄漏。",
       },
       {
         title: "训练范围内拟合",
