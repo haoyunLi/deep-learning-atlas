@@ -102,60 +102,66 @@ export const mlTrainingLabs: CompleteLabMap = {
   ),
   "model-evaluation": make(
     "model-evaluation",
-    "同一组 scores，为什么换 threshold 会改变结论？",
-    "四个独立 synthetic 样本：labels=[1,1,0,0]，scores=[.9,.6,.7,.2]。",
+    "改变阈值后，谁会收到迟到提醒？",
+    "四笔模拟验证订单。实际迟到记为 1，发出提醒也记为 1。",
     control(
       "Decision threshold",
       0.1,
       0.9,
       0.1,
       0.5,
-      "以 score≥threshold 判 positive；不能在独立 test 上选 threshold。",
+      "分数 ≥ 阈值就提醒。试试恰好等于 0.7 的第 3 单。",
     ),
     (t) => {
       const ys = [1, 1, 0, 0],
         ps = [0.9, 0.6, 0.7, 0.2],
         pred = ps.map((p) => +(p >= t));
-      let tp = 0,
-        fp = 0,
-        fn = 0,
-        tn = 0;
-      ys.forEach((y, i) => {
-        if (y && pred[i]) tp++;
-        else if (!y && pred[i]) fp++;
-        else if (y) fn++;
-        else tn++;
+      const counts = { TP: 0, FP: 0, FN: 0, TN: 0 };
+      const decisions = ys.map((actual, i) => {
+        const predicted = pred[i];
+        const outcome: keyof typeof counts = actual
+          ? predicted
+            ? "TP"
+            : "FN"
+          : predicted
+            ? "FP"
+            : "TN";
+        counts[outcome]++;
+        return { score: ps[i], actual, predicted, outcome };
       });
+      const { TP: tp, FP: fp, FN: fn, TN: tn } = counts;
       const acc = (tp + tn) / 4,
         f1 = (2 * tp) / (2 * tp + fp + fn);
       return {
+        decisions,
+        interpretation: `猜对 ${tp + tn}/4 单。误报 ${fp} 次，漏报 ${fn} 次。误报每次 1 元，漏报每次 5 元，共损失 ${fp + 5 * fn} 元。`,
         stages: [
           stage(
-            "固定预测",
-            "切分和模型不变，只有 action threshold 变化。",
+            "固定分数",
+            "四单的分数保持不变。s1 到 s4 按订单原来的顺序排列。",
             "scores=[.9,.6,.7,.2]",
             ["s1", "s2", "s3", "s4"],
             ps,
             "score",
           ),
           stage(
-            "阈值变动作",
-            "相同 ranking 可以对应不同 confusion matrix。",
-            `prediction=1[score≥${fmt(t, 1)}]`,
+            "按阈值提醒",
+            "每单分数和阈值比一次。达到阈值记 1，未达到记 0。",
+            `阈值 ${fmt(t, 1)} → 提醒 [${pred.join(", ")}]`,
             ["s1", "s2", "s3", "s4"],
             pred,
             "class",
           ),
           stage(
             "按真值计数",
-            "先看四种错误，再看汇总。",
-            "rows=true class; columns=predicted class",
+            "行看实际，列看提醒。右上是误报 FP，左下是漏报 FN，另外两格都猜对了。",
+            `TN ${tn} + FP ${fp} + FN ${fn} + TP ${tp} = 4`,
             ["TP", "FP", "FN", "TN"],
             [tp, fp, fn, tn],
             "samples",
             matrix(
-              ["true 0", "true 1"],
-              ["pred 0", "pred 1"],
+              ["准时 0", "迟到 1"],
+              ["不提醒 0", "提醒 1"],
               [
                 [tn, fp],
                 [fn, tp],
@@ -165,10 +171,10 @@ export const mlTrainingLabs: CompleteLabMap = {
           ),
           stage(
             "计算指标",
-            "F1 忽略 TN；Accuracy 与 F1 回答不同问题。",
-            `Accuracy=(TP+TN)/4; F1=2TP/(2TP+FP+FN)`,
-            ["Accuracy", "Recall", "F1"],
-            [acc, tp / 2, f1],
+            "Accuracy 看全部订单。Recall 只问两笔迟到的订单提醒了几笔。F1 综合 Precision 与 Recall，不计 TN。",
+            `Accuracy = (${tp} + ${tn})/4，F1 = ${2 * tp}/(${2 * tp} + ${fp} + ${fn})`,
+            ["Accuracy", "Precision", "Recall", "F1"],
+            [acc, tp / (tp + fp), tp / 2, f1],
             "fraction",
           ),
         ],
@@ -181,7 +187,7 @@ export const mlTrainingLabs: CompleteLabMap = {
         "用于核查“更高 Accuracy”是否掩盖了少数类漏检。",
       ],
       tune: [
-        "从自然 prevalence 的 validation set 画 threshold–error 曲线。",
+        "用接近部署场景的验证集，比较各个阈值下的错误数和代价。",
         "误报成本高时提高 threshold，但同步记录 Recall 和绝对漏报数。",
       ],
       fail: [

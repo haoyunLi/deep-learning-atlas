@@ -348,6 +348,48 @@ export function CompleteLabPlayer({
           </label>
         ))}
       </div>
+      {result.decisions && (
+        <table className="decision-grid">
+          <caption>逐单判断 · 1 代表迟到或已提醒</caption>
+          <thead>
+            <tr>
+              <th scope="col">订单</th>
+              {result.decisions.map((_, i) => (
+                <th scope="col" key={i}>
+                  s{i + 1}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {(["score", "actual", "predicted", "outcome"] as const).map(
+              (key) => (
+                <tr key={key}>
+                  <th scope="row">
+                    {
+                      {
+                        score: "分数",
+                        actual: "迟到",
+                        predicted: "提醒",
+                        outcome: "结果",
+                      }[key]
+                    }
+                  </th>
+                  {result.decisions?.map((d, i) => (
+                    <td key={i} data-error={d.predicted !== d.actual}>
+                      {key === "outcome"
+                        ? { TP: "命中", FP: "误报", FN: "漏报", TN: "放行" }[
+                            d.outcome
+                          ]
+                        : d[key]}
+                    </td>
+                  ))}
+                </tr>
+              ),
+            )}
+          </tbody>
+        </table>
+      )}
       {result.interpretation && (
         <p className="complete-interpretation" role="status">
           {result.interpretation}
@@ -506,7 +548,11 @@ export function CompleteLabPlayer({
             回到参数 ↑
           </button>
         </div>
-        <CompactLabPlot current={stage.chart} reference={compare.chart} />
+        <CompactLabPlot
+          current={stage.chart}
+          reference={compare.chart}
+          decisionMatrix={!!result.decisions}
+        />
         <CompleteLabChart
           chart={stage.chart}
           baseline={compare.chart}

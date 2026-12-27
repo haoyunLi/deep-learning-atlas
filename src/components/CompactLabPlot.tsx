@@ -52,7 +52,9 @@ export function LabOutcome({
 export default function CompactLabPlot({
   current,
   reference,
+  decisionMatrix = false,
 }: {
+  decisionMatrix?: boolean;
   current: LabChart;
   reference: LabChart;
 }) {
@@ -166,7 +168,11 @@ export default function CompactLabPlot({
     return (
       <div className="compact-chart">
         <div className="compact-caption">
-          {current.unit} · 蓝正，橙负，白色为 0
+          {decisionMatrix ? (
+            "按订单计数 · 上排准时，下排迟到。左列不提醒，右列提醒。"
+          ) : (
+            <>{current.unit} · 蓝正，橙负，白色为 0</>
+          )}
         </div>
         <div className="compact-matrices">
           {[current, reference].map((m, k) => (
@@ -199,6 +205,11 @@ export default function CompactLabPlot({
                               : "rgba(36,95,189," + v / max + ")",
                         }}
                       >
+                        {decisionMatrix &&
+                          [
+                            ["TN", "FP"],
+                            ["FN", "TP"],
+                          ][i][j] + " "}
                         {m.columns.length <= 3 && fmt(v).length <= 4
                           ? fmt(v)
                           : null}
@@ -211,7 +222,14 @@ export default function CompactLabPlot({
           ))}
         </div>
         <div className="compact-caption">
-          两图共用色阶，最大绝对值 {fmt(max)}。行列标签与数值见完整图和下表。
+          {decisionMatrix ? (
+            "蓝色越深，订单越多。右上 FP 是误报，左下 FN 是漏报。"
+          ) : (
+            <>
+              两图共用色阶，最大绝对值 {fmt(max)}
+              。行列标签与数值见完整图和下表。
+            </>
+          )}
         </div>
       </div>
     );

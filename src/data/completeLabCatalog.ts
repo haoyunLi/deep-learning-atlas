@@ -39,7 +39,7 @@ export const completeLabCatalog: Record<string, { group: CompleteLabGroup; label
   "model-evaluation": {
     "group": "ml",
     "label": "Decision threshold",
-    "hint": "同一组 scores，为什么换 threshold 会改变结论？"
+    "hint": "改变阈值后，谁会收到迟到提醒？"
   },
   "domain-shift": {
     "group": "ml",

@@ -29,6 +29,12 @@ export type LabCalculation = {
   stages: LabStage[];
   outcomes: LabMetric[];
   interpretation?: string;
+  decisions?: {
+    score: number;
+    actual: number;
+    predicted: number;
+    outcome: "TP" | "FP" | "FN" | "TN";
+  }[];
 };
 export type CompleteLab = {
   question: string;
