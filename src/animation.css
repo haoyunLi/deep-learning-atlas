@@ -1084,3 +1084,20 @@
   .ridge-path circle {transition:cx .16s,cy .16s}
   .ridge-path rect {transition:x .16s,y .16s}
 }
+
+.cohort-time {
+  width:100%;
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));
+  gap:10px 20px;
+  align-items:center;
+  color:#183656;
+  line-height:1.6;
+  font-size:15px;
+  font-variant-numeric:tabular-nums;
+}
+.cohort-time svg {width:100%;max-width:430px;margin:auto}
+.cohort-time p {margin:6px 0}
+@media (prefers-reduced-motion:no-preference) {
+  .cohort-band {transition:width .2s}
+}

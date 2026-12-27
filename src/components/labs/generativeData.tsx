@@ -328,122 +328,118 @@ function Clip({ step, value }: LabProps) {
   );
 }
 
+const machines = [
+  { id: "A", day: 15, group: "训练" },
+  { id: "B", day: 45, group: "验证" },
+  { id: "C", day: 100, group: "测试" },
+];
+function cohortLabels(horizon: number) {
+  return machines.map(({ day }) => Number(day <= horizon));
+}
 function Cohort({ step, value }: LabProps) {
-  const horizon = Math.round(value),
-    origin = 300,
-    scale = 2.4;
+  const x = (day: number) => 102 + day * 1.54;
+  const labels = cohortLabels(value);
+  const count = labels.reduce((a, b) => a + b, 0);
+  const comments = [
+    "D 只有 5 天历史，未达到 60 天的要求。改变 H 不会让 D 入组。",
+    "蓝色是可回看的时间。第 −2 天的记录若到第 1 天才上传，仍然不能用。",
+    value === 45
+      ? "B 在最后一天发生故障。右端点计入，B 的标签是 1。"
+      : value < 45
+        ? "B 的故障还在窗口外。把 H 增加到 45 天再看。"
+        : value < 100
+          ? "B 已在窗口内。第 100 天才故障的 C 仍然记 0。"
+          : "三台都在窗口内。这时没有阴性，无法检验区分正负的能力。",
+    "示意按设备分组。同一台设备的所有记录留在同一组。每组一台仅供读图，不能估计模型性能。",
+  ];
   return (
-    <LabCanvas
-      label={`Cohort 时间窗：预测日0，特征来自过去60天，结局窗口${horizon}天。`}
-    >
-      <VizText x={25} y={30} size={17} weight={700}>
-        Cohort · 先画出你在什么时候预测什么
-      </VizText>
-      <rect
-        x={156}
-        y={80}
-        width={144}
-        height={65}
-        fill="#e1edf9"
-        stroke={blue}
-      />
-      <rect
-        x={300}
-        y={80}
-        width={horizon * scale}
-        height={65}
-        fill="#e1f2ed"
-        stroke={teal}
-      />
-      <VizText x={228} y={106} anchor="middle" fill={blue}>
-        Feature window
-      </VizText>
-      <VizText x={228} y={128} anchor="middle" size={13}>
-        过去 60 天
-      </VizText>
-      <VizText
-        x={origin + (horizon * scale) / 2}
-        y={175}
-        anchor="middle"
-        fill={teal}
+    <div className="cohort-time" role="region" aria-label="预测窗口与设备标签">
+      <svg
+        viewBox="0 0 316 231"
+        role="img"
+        aria-label={`第 0 天预测，回看 60 天，等待 0 天，观察 ${value} 天。A、B、C 标签分别是 ${labels.join("、")}。`}
       >
-        Outcome: (0, {horizon}] 天
-      </VizText>
-      <line
-        x1={85}
-        y1={155}
-        x2={650}
-        y2={155}
-        stroke="#829bb8"
-        strokeWidth={2}
-      />
-      <line
-        x1={origin}
-        y1={62}
-        x2={origin}
-        y2={214}
-        stroke={orange}
-        strokeWidth={3}
-      />
-      <VizText x={origin} y={238} anchor="middle" fill={orange} weight={700}>
-        Index date = 0
-      </VizText>
-      {[-60, -30, 0, 30, 60, 90, 120].map((day) => (
-        <g key={day}>
-          <line
-            x1={origin + day * scale}
-            y1={148}
-            x2={origin + day * scale}
-            y2={161}
-            stroke="#829bb8"
-          />
-          <VizText x={origin + day * scale} y={196} size={12} anchor="middle">
-            {day}
+        <rect
+          x={x(-60)}
+          y="43"
+          width={x(0) - x(-60)}
+          height="141"
+          fill={step === 1 ? "#c8defa" : "#e6effb"}
+        />
+        <rect
+          x={x(0)}
+          y="43"
+          width={x(value) - x(0)}
+          height="141"
+          fill="#d3eee8"
+          className="cohort-band"
+        />
+        <VizText x={9} y={24} size={15} fill={blue}>
+          历史 60 天
+        </VizText>
+        <VizText x={111} y={24} size={15} fill="#11635a">
+          故障窗口 (0, {value}] 天
+        </VizText>
+        <path
+          d={`M${x(value)} 38V45 M${x(value)} 72V91 M${x(value)} 118V137 M${x(value)} 164V189`}
+          stroke="#137568"
+          strokeWidth={2}
+          strokeDasharray="4 3"
+        />
+        <path d="M102 35V189" stroke="#984116" strokeWidth={2.5} />
+        {machines.map(({ id, day, group }, i) => {
+          const y = 76 + 46 * i,
+            hit = labels[i] === 1;
+          return (
+            <g key={id}>
+              <VizText x={17} y={y + 5} weight={700} size={16}>
+                {id} · {step === 3 ? group : `${day} 天`}
+              </VizText>
+              <path d={`M102 ${y} H${x(120)}`} stroke="#8ca4b4" />
+              <circle
+                cx={x(day)}
+                cy={y}
+                r={7}
+                stroke={hit ? "#11635a" : "#596e86"}
+                strokeWidth="2.5"
+                fill={hit ? "#11635a" : "white"}
+              />
+              <VizText
+                x={x(day)}
+                y={y - 12}
+                anchor="middle"
+                weight={700}
+                size={16}
+              >
+                {step === 3 ? `${day} 天` : labels[i]}
+              </VizText>
+            </g>
+          );
+        })}
+        {[-60, 0, 30, 60, 90, 120].map((t) => (
+          <VizText
+            key={t}
+            x={x(t)}
+            y={205}
+            anchor={t === -60 ? "start" : "middle"}
+            size={14}
+          >
+            {t}
           </VizText>
-        </g>
-      ))}
-      {[15, 45, 100].map((event, i) => (
-        <g key={event} opacity={step >= 2 ? 1 : 0.4}>
-          <circle
-            cx={origin + event * scale}
-            cy={115}
-            r={8}
-            fill={event <= horizon ? teal : "#b7c1ce"}
-          />
-          <VizText x={origin + event * scale} y={67} anchor="middle" size={12}>
-            {["A", "B", "C"][i]}: {event}天
-          </VizText>
-        </g>
-      ))}
-      <VizNode
-        x={30}
-        y={269}
-        width={205}
-        label="定义纳入人群"
-        sublabel="Eligibility criteria"
-        active={step === 0}
-      />
-      <VizNode
-        x={254}
-        y={269}
-        width={205}
-        label={`事件落窗：${[15, 45, 100].filter((d) => d <= horizon).length}/3`}
-        sublabel="示例均有完整随访"
-        active={step === 2}
-        color={teal}
-      />
-      <VizNode
-        x={478}
-        y={269}
-        width={205}
-        label="按个体分组切分"
-        sublabel="同一人不能跨 train/test"
-        active={step === 3}
-      />
-      <VizText x={25} y={344} size={13} fill={muted}>
-        改变 horizon 会改变任务标签；真实研究还要处理失访、删失和时间变化。
-      </VizText>
-    </LabCanvas>
+        ))}
+        <VizText x={102} y={226} fill="#984116" anchor="middle" weight={700}>
+          预测日
+        </VizText>
+        <VizText x={300} y={226} anchor="end">
+          天
+        </VizText>
+      </svg>
+      <div>
+        <strong>窗口内故障 {count} / 3 台</strong>
+        <p>圆点标出故障日。实心计入，空心不计。绿色区域从预测日之后开始。</p>
+        <p>{comments[step]}</p>
+      </div>
+    </div>
   );
 }
 
@@ -750,30 +746,36 @@ export const generativeDataLabs: Record<string, LabDefinition> = {
       unit: "天",
       hint: "拖动预测日之后的观察窗口，看哪些已记录事件被计入标签。",
     },
+    readoutHeading: "标签 · 1 表示窗口内发生故障",
+    readout: (value) =>
+      machines.map(({ id, day }, i) => ({
+        label: id + " · 第 " + day + " 天",
+        value: String(cohortLabels(value)[i]),
+      })),
     render: Cohort,
     steps: [
       {
-        title: "明确研究人群",
+        title: "按规则入组",
         explanation:
-          "先写清目标人群与纳入排除标准。Cohort 是按共同标准定义的人群，不是一种神经网络。",
+          "A、B、C 都有 60 天历史。D 历史不足，不能仅凭未来是否故障来决定纳入它。",
       },
       {
-        title: "固定预测时点",
+        title: "固定预测日",
         explanation:
-          "在 index date 做预测，特征窗口只能使用当时已可获得的信息。图中固定过去 60 天的特征窗。",
+          "第 0 天做决定。特征取第 −60 至 −1 天发生、到第 0 天已经获知的信息。",
       },
       {
-        title: "定义结局窗口",
+        title: "观察故障日",
         explanation:
-          "事件是否落入 (0,horizon] 决定此示例的二元标签。延长窗口会改变任务本身；这里假设三人均有完整随访。",
+          "这里 Gap 为 0。第 0 天不算，最后一天算。观察时间越长，问题本身也随之改变。",
       },
       {
-        title: "按个体与环境验证",
+        title: "按设备切分",
         explanation:
-          "避免同一个人的多条记录分散到训练和测试；根据目标部署环境使用时间或地点外部验证。真实数据还需处理失访与删失。",
+          "同一设备不能跨组。真实评估还需要更多设备，并根据目标场景做时间或地点验证。",
       },
     ],
-    note: "合成时间线，不是临床分析或真实患病率；窗口需根据具体任务定义。",
+    note: "合成设备时间线。下面的手算沙盒独立使用 8 次虚构就诊，初始 H 为 30 天，Gap 同样为 0。留意其中未完整随访的记录。",
   },
   "data-leakage": {
     title: "未来信息是怎样混进训练的？",
