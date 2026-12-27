@@ -33,8 +33,8 @@ export const completeLabCatalog: Record<string, { group: CompleteLabGroup; label
   },
   "learning-paradigms": {
     "group": "ml",
-    "label": "Sampled advantage A",
-    "hint": "同一个参数，换反馈来源后会朝哪边更新？"
+    "label": "相对表现 Advantage A",
+    "hint": "这次走的路线，下次还会选吗？"
   },
   "model-evaluation": {
     "group": "ml",

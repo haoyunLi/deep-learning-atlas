@@ -25,7 +25,11 @@ export type LabStage = {
   metrics: LabMetric[];
   chart: LabChart;
 };
-export type LabCalculation = { stages: LabStage[]; outcomes: LabMetric[] };
+export type LabCalculation = {
+  stages: LabStage[];
+  outcomes: LabMetric[];
+  interpretation?: string;
+};
 export type CompleteLab = {
   question: string;
   input: string;

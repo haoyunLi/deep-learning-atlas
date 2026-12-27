@@ -1,6 +1,5 @@
 .complete-lesson-lab {
   margin-block: 32px;
-  scroll-margin-top: 85px;
   border-block: 1px solid #d6dfe9;
   padding-block: 24px;
   min-width: 0;
@@ -28,6 +27,13 @@
 }
 .complete-input {
   max-width: 75ch;
+}
+.complete-player .complete-interpretation {
+  margin: 0 0 14px;
+  color: #174e8b;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.65;
 }
 .complete-player .complete-scope,
 .complete-reference {

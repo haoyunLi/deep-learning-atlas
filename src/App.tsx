@@ -21,6 +21,7 @@ import { researchLinksForLesson } from "./data/researchPaths";
 import AnimationDirectory from "./components/AnimationDirectory";
 import LessonFinder from "./components/LessonFinder";
 import AIScopeDiagram from "./components/AIScopeDiagram";
+import OrderFeedback from "./components/OrderFeedback";
 import "./components/ai-landscape.css";
 import {
   animationCatalog,
@@ -1109,14 +1110,18 @@ function Detail({
           {lesson.introduction && (
             <figure className="first-calculation" key={id}>
               <figcaption>{lesson.introduction.caption}</figcaption>
-              <dl>
-                {lesson.introduction.steps.map(([label, value]) => (
-                  <div key={label}>
-                    <dt>{label}</dt>
-                    <dd>{value}</dd>
-                  </div>
-                ))}
-              </dl>
+              {lesson.introduction.steps === "order-feedback" ? (
+                <OrderFeedback />
+              ) : (
+                <dl>
+                  {lesson.introduction.steps.map(([label, value]) => (
+                    <div key={label}>
+                      <dt>{label}</dt>
+                      <dd>{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
               <p>{lesson.introduction.explain}</p>
               <details>
                 <summary>{lesson.introduction.check[0]}</summary>

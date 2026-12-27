@@ -34,7 +34,7 @@ export type Lesson = {
   introduction?: {
     question: string;
     caption: string;
-    steps: [string, string][];
+    steps: [string, string][] | "order-feedback";
     explain: string;
     check: [string, string];
     experiment: string;

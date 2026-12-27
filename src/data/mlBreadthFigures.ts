@@ -250,26 +250,17 @@ export const mlBreadthFigures: Record<
       "Synthetic specified SCM。给定模型可算 effect；此观察分布存在 positivity failure，不能只靠观测表证明该因果结论。",
   },
   "learning-paradigms": {
-    question: "Architecture、learning paradigm 和 Agent 是同一条分类轴吗？",
+    question: "同一个图像模型，训练和使用各看什么？",
     nodes: [
+      { title: "补全图块", detail: "遮住包裹照片的一角，再用原图核对。" },
+      { title: "判断破损", detail: "给模型看带标注的照片，数一数漏掉了几件。" },
       {
-        title: "Feedback + target",
-        detail: "Labels / masked tokens / rewards",
-      },
-      {
-        title: "Objective examples",
-        detail: "MSE=1；CE=ln4；return=.9",
-      },
-      {
-        title: "System composition",
-        detail: "One Agent may combine several objectives",
+        title: "交给 Agent",
+        detail: "系统用预测结果建立工单，最后检查工单是否正确。",
       },
     ],
-    edges: [
-      "Choose what observations count as supervision",
-      "Backbone + tools + state + evaluation",
-    ],
+    edges: ["保留学到的特征，换上分类头", "接入工具，按任务结果评估"],
     caption:
-      "Synthetic objectives：y=[2,4]、ŷ=[1,3]；masked-target p=.25；rewards=[0,1], γ=.9。Loss 数值单位不同，不能直接用大小评判哪种 paradigm 更好。",
+      "模拟场景（Synthetic example）。补全是自监督，破损分类是有监督。Agent 可以直接使用训练好的模型。看见它调用工具，仍需另查有没有用奖励更新策略。",
   },
 };

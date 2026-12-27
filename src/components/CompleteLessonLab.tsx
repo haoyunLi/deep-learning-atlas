@@ -173,9 +173,11 @@ function ChartValues({
 export function CompleteLabPlayer({
   lab,
   lessonId,
+  experiment,
 }: {
   lab: CompleteLab;
   lessonId: string;
+  experiment?: string;
 }) {
   const defaults = useMemo(
     () => Object.fromEntries(lab.controls.map((c) => [c.id, c.initial])),
@@ -304,6 +306,7 @@ export function CompleteLabPlayer({
   return (
     <div className="complete-player" ref={container}>
       <h2>{lab.question}</h2>
+      {experiment && <p>{experiment}</p>}
       <p className="complete-input">
         <strong>输入与问题：</strong>
         {lab.input}
@@ -345,6 +348,11 @@ export function CompleteLabPlayer({
           </label>
         ))}
       </div>
+      {result.interpretation && (
+        <p className="complete-interpretation" role="status">
+          {result.interpretation}
+        </p>
+      )}
       <LabOutcome current={result.outcomes} reference={baseline.outcomes} />
       <div className="complete-snapshot">
         <button type="button" onClick={() => jump(plot.current)}>
@@ -609,7 +617,12 @@ export default function CompleteLessonLab({
           </button>
         </div>
       ) : lab ? (
-        <CompleteLabPlayer key={lesson.id} lab={lab} lessonId={lesson.id} />
+        <CompleteLabPlayer
+          key={lesson.id}
+          lab={lab}
+          lessonId={lesson.id}
+          experiment={lesson.introduction?.experiment}
+        />
       ) : (
         <p role="status">正在载入本课计算与图形…</p>
       )}

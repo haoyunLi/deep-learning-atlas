@@ -13,15 +13,15 @@ import { make, control, stage, binaryEntropy, sq, range } from "./mlHelpers";
 export const mlTrainingLabs: CompleteLabMap = {
   "learning-paradigms": make(
     "learning-paradigms",
-    "同一个参数，换反馈来源后会朝哪边更新？",
-    "固定 logit θ=.5、step size=.1；比较 label=1 的 Supervised gradient、两视图一致性的 gradient 与单个 sampled action 的 Policy Gradient。",
+    "这次走的路线，下次还会选吗？",
+    "只剩两条路线，这次选了路线 1。模型的原始分数 θ 从 0.5 起步，步长固定为 0.1。A 衡量这次选择比当前策略在同一情境下的平均表现好多少。",
     control(
-      "Sampled advantage A",
+      "相对表现 Advantage A",
       -2,
       2,
       0.25,
       1,
-      "只改变 RL 的反馈符号；reward 不是 class label。",
+      "正数表示好于预期，负数表示低于预期。离 0 越远，这一次更新越大。",
     ),
     (a) => {
       const p = sigmoid(0.5),
@@ -29,36 +29,42 @@ export const mlTrainingLabs: CompleteLabMap = {
         gc = 1,
         gr = -a * (1 - p),
         updates = [0.5 - 0.1 * gs, 0.5 - 0.1 * gc, 0.5 - 0.1 * gr];
+      const before = fmt(p * 100, 2) + "%";
+      const after = fmt(sigmoid(updates[2]) * 100, 2) + "%";
       return {
+        interpretation:
+          a === 0
+            ? `表现符合预期。θ 仍为 0.5，再选路线 1 的概率保持在 ${before}。`
+            : `θ 从 0.5 ${a > 0 ? "升" : "降"}至 ${fmt(updates[2])}。再选路线 1 的概率从 ${before} ${a > 0 ? "升" : "降"}至 ${after}。`,
         stages: [
           stage(
             "共享输出",
-            "先固定模型，区别来自学习信号。",
-            `p=σ(.5)=${fmt(p)}`,
+            "先把两个选择的分数设为 0.5 和 0。用上节的 Softmax 算路线 1 的概率，化简后就是 Sigmoid。三种更新共用这个起点。",
+            `p = exp(0.5) / (exp(0.5) + 1) = σ(0.5) ≈ ${fmt(p)}`,
             ["P(action=1)", "P(action=0)"],
             [p, 1 - p],
             "probability",
           ),
           stage(
             "定义反馈",
-            "Consistency toy 比较 θ 与 −θ，loss=(θ−(−θ))²/4=θ²。",
-            "Supervised:y=1; consistency:two views; RL:sampled A",
-            ["label", "consistency target", "advantage"],
+            "有监督学习直接给出标签 1。一致性训练希望同一订单两种表示的分数差为 0，本例分数设为 θ 和 −θ。RL 只知道所选动作相对预期的好坏。",
+            `y = 1，L_cons = (θ − (−θ))² / 4 = θ²，A = ${a}`,
+            ["标签 y", "目标分差", "Advantage"],
             [1, 0, a],
             "signal",
           ),
           stage(
             "计算梯度",
-            "这里是单样本 surrogate，不是三种训练效果的比较。",
-            `gSL=p−1=${fmt(gs)}; gCons=2θ=1; gRL=−A(1−p)=${fmt(gr)}`,
+            "有监督用交叉熵，一致性用平方损失。RL 这次只针对选过的路线 1，计算 −A × ln(p) 的梯度。A 取 0 时，只有 RL 的梯度会变为 0。",
+            `gSL = p−1 ≈ ${fmt(gs)}，gCons = 2θ = 1，gRL = −(${a}) × (1−p) ≈ ${fmt(gr)}`,
             ["Supervised", "Consistency", "Policy gradient"],
             [gs, gc, gr],
             "gradient",
           ),
           stage(
             "执行一次更新",
-            "负梯度使 θ 增大；负 advantage 会反转 Policy Gradient 方向。",
-            "θnew=θ−.1g",
+            "从原分数减去步长乘梯度。对比三根蓝条，只有 RL 使用了滑块上的 A。橙色轮廓是你保留的参数对照。",
+            `θ_new = θ − 0.1 × g。RL 这一项为 0.5 − 0.1 × (${fmt(gr)}) ≈ ${fmt(updates[2])}`,
             ["Supervised θ", "Consistency θ", "RL θ"],
             updates,
             "parameter",
@@ -72,27 +78,26 @@ export const mlTrainingLabs: CompleteLabMap = {
     },
     {
       use: [
-        "先按 label、unlabelled views 或 delayed reward 判定反馈契约，再选 architecture。",
-        "同一 encoder 可同时接受多种 objective，但每项 loss 的目标与尺度要分开记录。",
+        "模仿过去的选择用历史标签。改进实际派送效果需要看行动之后的结果。",
+        "如果同一模型同时学习多个目标，分别记录每项损失的单位和量级。",
       ],
       tune: [
-        "先固定一项 objective 和 learning rate，检查 gradient 的符号，再增加混合权重。",
-        "当辅助 loss 主导更新时比较每项 gradient norm；不要只比较 loss 的裸数值。",
+        "先固定步长，比较 A = +1、0、−1 的更新方向，再考虑调整步长。",
+        "如果辅助任务主导更新，检查每项梯度的大小。不同单位的损失值不能直接比较。",
       ],
       fail: [
         [
           "Loss 降低但任务变差",
-          "检查 consistency 是否把不同语义视图拉到一起。",
-          "改 augmentation 或减小辅助权重，并在独立任务指标复验。",
+          "两种视图是否保留了相同的订单含义。",
+          "换一种数据变换或降低一致性损失的权重，在独立验证集上复查。",
         ],
         [
           "RL 更新方向反了",
-          "检查 advantage 的 baseline、符号和 policy log-prob。",
-          "用 A=±1 的一条 trajectory 手算更新。",
+          "A 的参照值和正负号，以及是否取了实际选择那条路线的对数概率。",
+          "按第 3 步的公式，分别代入 A = +1 和 −1 手算。",
         ],
       ],
-      limit:
-        "只展示三种局部更新信号；不训练完整模型，不将 gradient 大小解释为效果排名。",
+      limit: "模拟一次更新，用来比较三种反馈的方向。梯度大小不能给方法排名。",
     },
   ),
   "model-evaluation": make(

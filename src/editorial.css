@@ -705,6 +705,35 @@ output,
   line-height:1.6;
 }
 .first-calculation nav :is(a,button):hover {text-decoration:underline}
+.order-feedback {
+  margin: 8px 0 14px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 14px;
+}
+.order-feedback [role="group"] {display:flex;flex-wrap:wrap;column-gap:16px}
+.order-feedback button {
+  min-height:44px;
+  padding:4px 0;
+  background:none;
+  border:0;
+  border-bottom:3px solid transparent;
+  color:#405675;
+  font-size:15px;
+}
+.order-feedback button:hover {color:var(--blue-dark)}
+.order-feedback [aria-pressed="true"] {
+  color:var(--blue-dark);
+  border-bottom-color:var(--blue);
+  font-weight:700;
+}
+.order-feedback dl {display:grid;grid-template-columns:repeat(3,1fr);margin-top:0}
+.order-feedback dl > div {
+  display:block;
+  text-align:center;
+  background:#f3f7fc;
+}
+.order-feedback p + p {margin-top:6px}
+.order-feedback p[lang] {font-size:15px;color:var(--blue-dark);font-weight:600}
 .animated-explainer .first-lab-bridge {
   font-size:15px;
   line-height:1.7;
