@@ -350,6 +350,9 @@ export default function AnimatedExplainer({
           {String(count).padStart(2, "0")}
         </span>
       </div>
+      {!flow && lesson.introduction && (
+        <p className="first-lab-bridge">{lesson.introduction.experiment}</p>
+      )}
       {visualSpec && (
         <div
           className="animation-mode-tabs"

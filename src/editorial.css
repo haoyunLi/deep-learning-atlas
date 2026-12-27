@@ -298,6 +298,10 @@ output,
 .detail-section {
   margin-top: 40px;
 }
+/* The document already reserves 90px for the site header on anchor jumps. */
+.detail-main > :is(.animated-explainer, .detail-section) {
+  scroll-margin-top: 0;
+}
 .detail-section h2 {
   font-size: 24px;
   line-height: 1.5;
@@ -599,12 +603,13 @@ output,
   border: 0;
   border-radius: 5px;
   padding: 0 18px;
-  color: white;
-  background: var(--blue);
+  color: var(--blue-dark);
+  background: #edf3fc;
   font-weight: 600;
   cursor: pointer;
 }
 .lesson-finder button:hover {
+  color: white;
   background: var(--blue-dark);
 }
 .lesson-finder a,
@@ -631,11 +636,80 @@ output,
   display: inline-block;
   white-space: nowrap;
 }
-.finder-routes .finder-resume {
-  flex-basis: 100%;
+.lesson-finder :is(.finder-start,.finder-resume) {
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+  padding: 12px 16px;
+  background: var(--blue-dark);
+  border-radius: 7px;
+  color: white;
+  font-size: 16px;
   font-weight: 600;
   overflow-wrap: anywhere;
+}
+.lesson-finder :is(.finder-start,.finder-resume):hover {
+  background: #103774;
+  color: white;
+}
+.lesson-finder :is(.finder-start,.finder-resume) span {
+  font-size: 20px;
+  line-height: 1;
+}
+.first-calculation {
+  margin: 20px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+.first-calculation figcaption {
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--blue-dark);
+}
+.first-calculation dl {
+  margin: 10px 0 14px;
+  border-top: 1px solid var(--line);
+}
+.first-calculation dl > div {
+  display: grid;
+  grid-template-columns: minmax(0, 35fr) minmax(0, 65fr);
+  gap: 10px;
+  padding: 10px 0;
+  line-height: 1.6;
   border-bottom: 1px solid var(--line);
+}
+.first-calculation dt {color:#465e80;font-size:14px;overflow-wrap:anywhere}
+.first-calculation dd {margin:0;font-weight:600}
+.first-calculation p {font:inherit;font-size:16px;line-height:1.75;margin:0}
+.first-calculation details {margin-top:10px;line-height:1.7}
+.first-calculation summary {padding-block:10px;color:var(--blue-dark);cursor:pointer}
+.first-calculation nav {
+  display:flex;
+  flex-wrap:wrap;
+  gap:0 18px;
+  justify-content:space-between;
+  align-items:center;
+  margin-top:8px;
+  border-top:1px solid var(--line);
+}
+.first-calculation nav :is(a,button) {
+  display:flex;
+  align-items:center;
+  min-height:44px;
+  min-width:0;
+  border:0;
+  background:none;
+  padding:6px 0;
+  color:var(--blue-dark);
+  font-size:14px;
+  font-weight:600;
+  line-height:1.6;
+}
+.first-calculation nav :is(a,button):hover {text-decoration:underline}
+.animated-explainer .first-lab-bridge {
+  font-size:15px;
+  line-height:1.7;
+  margin:0;
+  padding:0 16px 14px;
 }
 .lesson-hits p {
   color: #536481;
@@ -819,7 +893,7 @@ output,
   text-decoration-color: currentColor;
 }
 @media (max-width: 540px) {
-  .finder-routes a:not(.finder-resume) {
+  .finder-routes a {
     flex: 0 0 calc(50% - 6px);
     min-height: 44px;
     display: flex;
@@ -889,7 +963,6 @@ output,
     grid-template-columns:1fr 1fr;
     gap:0 10px;
   }
-  .finder-routes .finder-resume {grid-column:1/-1}
   .finder-routes .finder-part {display:block}
 }
 

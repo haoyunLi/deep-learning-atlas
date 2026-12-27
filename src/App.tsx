@@ -365,13 +365,14 @@ function Home({
       <section className="hero page-gutter">
         <div className="hero-copy">
           <h1>
-            从 AI 全景，
+            AI 怎样从数据中
             <br />
-            看懂每种方法
+            学会预测？
           </h1>
           <p className="hero-en">AI · ML · Computer Vision · Agents</p>
           <p className="hero-description">
-            从统计学习、搜索与推理，到视觉、语言和生成模型。选一节课，先看计算过程，再改参数，判断何时换方法。
+            先算一次预测，看看它错了多少，再学着调整模型。也可以按主题查找机器学习、视觉、语言和
+            Agent 课程。
           </p>
           <LessonFinder lastId={last?.id} />
         </div>
@@ -418,8 +419,11 @@ function Home({
         <div className="section-intro">
           <h2>按领域浏览</h2>
           <p>
-            这里按主题筛选课程；要连续学习，请选择 AI
-            全景或关键概念中的学习路径。
+            选一个领域筛选课程。想从头学，可以从
+            <a className="text-link" href="#/lesson/neural-networks">
+              第 1 课
+            </a>
+            开始，也可以沿 AI 全景或关键概念中的路径学习。
           </p>
         </div>
         <div className="route-grid">
@@ -876,6 +880,19 @@ function Detail({
   );
   const nextLesson = lessons.find((item) => item.id === navigation.nextId);
   const researchConnections = researchLinksForLesson(lesson.id);
+  const researchContext = researchConnections.length > 0 && (
+    <section className="lesson-research-context">
+      <h2>把这节课放回你的研究问题</h2>
+      <p>
+        先分清输入、预测目标和独立样本，再选一个简单模型作比较。打开对应路径，查看这个算法在项目中的作用与边界。
+      </p>
+      {researchConnections.map((path) => (
+        <a key={path.id} href={`#/practice?research=${path.id}`}>
+          <strong>{path.name}</strong> · {path.question} →
+        </a>
+      ))}
+    </section>
+  );
   const related = lesson.compareTo
     .map((other) => lessons.find((item) => item.id === other))
     .filter((item): item is Lesson => Boolean(item));
@@ -987,7 +1004,16 @@ function Detail({
             ))}
         </div>
       </aside>
-      <article className="detail-main">
+      <article
+        className="detail-main"
+        onFocus={(event) => {
+          if (!lesson.introduction || fromTransfer) return;
+          const block = event.target.closest(
+            "#animation, #exercises, #intuition",
+          );
+          if (block) rememberReading(id, routeQuery, block.id);
+        }}
+      >
         {(origin || fromAtlas) && (
           <a className="lesson-search-return" href={origin?.href ?? atlasHref}>
             ← {origin?.label ?? "返回找课结果"}
@@ -1055,20 +1081,7 @@ function Detail({
             </a>
           </p>
         )}
-        {researchConnections.length > 0 && (
-          <section className="lesson-research-context">
-            <h2>把这节课放回你的研究问题</h2>
-            <p>
-              先明确 Input、Output 和独立样本，再选择
-              baseline、设置和评估。打开对应路径，查看这个算法在项目中的作用与边界。
-            </p>
-            {researchConnections.map((path) => (
-              <a key={path.id} href={`#/practice?research=${path.id}`}>
-                <strong>{path.name}</strong> · {path.question} →
-              </a>
-            ))}
-          </section>
-        )}
+        {!lesson.introduction && researchContext}
         <details className="lesson-mobile-toc">
           <summary>本节目录 · 跳到原理、设置或练习</summary>
           <nav aria-label="手机课程目录">
@@ -1089,9 +1102,43 @@ function Detail({
         <section className="detail-section intuition-section" id="intuition">
           {section === "intuition" && returnHere}
           <h2>
-            一句话直觉 <span>Intuition</span>
+            {lesson.introduction?.question || "一句话直觉"}{" "}
+            <span>Intuition</span>
           </h2>
           <p>{lesson.intuition}</p>
+          {lesson.introduction && (
+            <figure className="first-calculation" key={id}>
+              <figcaption>{lesson.introduction.caption}</figcaption>
+              <dl>
+                {lesson.introduction.steps.map(([label, value]) => (
+                  <div key={label}>
+                    <dt>{label}</dt>
+                    <dd>{value}</dd>
+                  </div>
+                ))}
+              </dl>
+              <p>{lesson.introduction.explain}</p>
+              <details>
+                <summary>{lesson.introduction.check[0]}</summary>
+                <p>{lesson.introduction.check[1]}</p>
+              </details>
+              <nav aria-label="算例之后">
+                <button onClick={() => jump("animation")}>动手试算 ↓</button>
+                {nextLesson && (
+                  <a
+                    href={lessonHref(
+                      nextLesson.id,
+                      navigation.route?.id,
+                      routeQuery,
+                    )}
+                  >
+                    {navigation.route ? "路径下一步" : "下一课"} ·{" "}
+                    {nextLesson.title} →
+                  </a>
+                )}
+              </nav>
+            </figure>
+          )}
         </section>
         <Suspense fallback={null}>
           <BioLessonFigure
@@ -1135,6 +1182,7 @@ function Detail({
             }
           />
         </Suspense>
+        {lesson.introduction && researchContext}
         {codeLabLessonIds.has(lesson.id) && (
           <aside className="lesson-code-lab-link">
             <div>

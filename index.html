@@ -12,7 +12,35 @@
     <title>深度学习图谱 · Deep Learning Atlas</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <main style="max-width:36rem;margin:10vh auto;padding:0 24px;color:#14284b;font:1rem/1.7 system-ui">
+        <strong>深度学习图谱</strong>
+        <p id="startup" role="status">正在打开课程…</p>
+        <button id="retry" hidden style="padding:12px 18px;font:inherit">重新载入</button>
+        <noscript>请启用 JavaScript 后重新打开，才能阅读课程和操作图解。</noscript>
+      </main>
+    </div>
+    <script>
+      (() => {
+        const status = document.getElementById("startup");
+        const retry = document.getElementById("retry");
+        if (!location.hash || location.hash === "#/") {
+          status.textContent = "正在打开学习首页。入门三课会用一笔运费讲清预测、误差和模型更新。";
+        }
+        retry.onclick = () => location.reload();
+        const slow = setTimeout(() => {
+          if (!status.isConnected) return;
+          status.textContent = "课程还在加载，可以继续等候或重新载入。";
+          retry.hidden = false;
+        }, 8000);
+        window.addEventListener("error", event => {
+          if (!status.isConnected || !(event.target instanceof HTMLScriptElement)) return;
+          clearTimeout(slow);
+          status.textContent = "课程加载失败，请检查网络后重试。";
+          retry.hidden = false;
+        }, true);
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

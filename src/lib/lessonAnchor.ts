@@ -9,17 +9,32 @@ export function alignLessonAnchor(target: HTMLElement) {
   if (!article || typeof ResizeObserver === "undefined") return;
 
   const controller = new AbortController();
-  const observer = new ResizeObserver(() => {
+  const checkPosition = () => {
     if (!target.isConnected) return stop();
     const y = target.getBoundingClientRect().top;
     if (Math.abs(y - expected) > 1) {
       align();
       expected = target.getBoundingClientRect().top;
     }
-  });
+  };
+  const observer = new ResizeObserver(checkPosition);
   let expected = target.getBoundingClientRect().top;
+  // A reload can restore a stale pixel offset after focus, without resizing
+  // the article. Recheck at the first paint, unless the reader has moved on.
+  let frame = requestAnimationFrame(checkPosition);
+  if (document.readyState !== "complete") {
+    window.addEventListener(
+      "pageshow",
+      () => {
+        cancelAnimationFrame(frame);
+        frame = requestAnimationFrame(checkPosition);
+      },
+      { once: true, signal: controller.signal },
+    );
+  }
   const timeout = window.setTimeout(stop, 12000);
   function stop() {
+    cancelAnimationFrame(frame);
     observer.disconnect();
     controller.abort();
     window.clearTimeout(timeout);

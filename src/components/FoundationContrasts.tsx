@@ -29,8 +29,8 @@ function XorContrast() {
     >
       <h2>保留权重，只移除 activation</h2>
       <p>
-        四个输入的目标是
-        XOR。示例权重人为构造，当前没有训练：s=x₁+x₂，h₁=φ(s)，h₂=φ(s−1)，margin=h₁−2h₂−0.5；margin&gt;0
+        XOR 的规则很简单。两个输入不同就输出 1，相同就输出 0。
+        这里手动设好权重，只切换激活函数 φ。计算 s=x₁+x₂，h₁=φ(s)，h₂=φ(s−1)，margin=h₁−2h₂−0.5。margin&gt;0
         预测 1。
       </p>
       <label className="contrast-control">

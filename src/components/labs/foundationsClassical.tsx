@@ -102,7 +102,9 @@ export function toyNetwork(weight: number) {
 function NetworkLab({ step, value }: LabProps) {
   const { z1, h1, h2, output } = toyNetwork(value);
   return (
-    <LabCanvas label="MLP 前向传播，调节权重观察 ReLU 与输出变化">
+    <LabCanvas
+      label={`MLP 前向传播，w = ${f(value)}，ReLU 输出 ${f(h1)}，预测 ${f(output)}`}
+    >
       <VizText x={34} y={32} size={15} weight={700}>
         一个可手算的 2 → 2 → 1 网络
       </VizText>
@@ -209,14 +211,16 @@ function NetworkLab({ step, value }: LabProps) {
   );
 }
 
+const huber = (r: number) =>
+  Math.abs(r) <= 1 ? 0.5 * r * r : Math.abs(r) - 0.5;
 function LossLab({ step, value }: LabProps) {
   const px = (r: number) => 55 + ((r + 3) / 6) * 420;
   const py = (l: number) => 290 - (l / 9) * 225;
-  const huber = (r: number) =>
-    Math.abs(r) <= 1 ? 0.5 * r * r : Math.abs(r) - 0.5;
   const activeColor = step < 2 ? teal : orange;
   return (
-    <LabCanvas label="MSE 与 Huber 的损失和梯度对比">
+    <LabCanvas
+      label={`残差 ${f(value)}，MSE ${f(value * value)}，Huber ${f(huber(value))}`}
+    >
       <PlotFrame xlabel="residual r = ŷ − y" ylabel="单样本 loss" />
       <path
         d={path(samples((r) => [px(r), py(r * r)], -3, 3))}
@@ -300,7 +304,9 @@ export function toyBackprop(weight: number) {
 function BackpropLab({ step, value }: LabProps) {
   const n = toyBackprop(value);
   return (
-    <LabCanvas label="链式法则沿计算图反向传播">
+    <LabCanvas
+      label={`权重 ${f(value)}，梯度 ${f(n.gradient)}，更新后权重 ${f(n.updated)}`}
+    >
       <VizText x={36} y={35} size={15} weight={700}>
         x = 2，target y = 3，L = ½(z − 3)²
       </VizText>
@@ -1388,13 +1394,13 @@ function LogisticLab({ step, value }: LabProps) {
 
 export const foundationsClassicalLabs: Record<string, LabDefinition> = {
   "neural-networks": {
-    title: "让一个权重流过神经网络",
+    title: "从一个权重到整个网络",
     englishTitle: "MLP forward pass",
     steps: [
       {
         title: "输入 Input",
         explanation:
-          "固定 x₁=1、x₂=0.5。一个 feature 向量沿每条连线传入隐藏层；权重决定各输入的贡献。",
+          "这里换成两个输入 x₁=1、x₂=0.5。中间一层有两个 neuron，各自把输入乘上权重再求和。滑块只控制上面一条连接。",
       },
       {
         title: "线性组合 Affine",
@@ -1418,9 +1424,18 @@ export const foundationsClassicalLabs: Record<string, LabDefinition> = {
       max: 3,
       step: 0.1,
       initial: 1,
-      hint: "在 w=0.5 附近拖动，观察 ReLU 何时开始传递信号。",
+      hint: "换成两个输入，先看第一条路径。把 w 从 1 降到 0.5，再往下拖，预测还会变吗？",
     },
     note: "所有数值来自显示的 toy network。其余权重固定，仅展示 forward pass；真实训练要同时计算梯度和更新参数。",
+    readout: (w) => {
+      const n = toyNetwork(w);
+      return [
+        { label: "第一路加权 z₁", value: f(n.z1) },
+        { label: "ReLU 后 h₁", value: f(n.h1) },
+        { label: "另一路 h₂", value: f(n.h2) },
+        { label: "预测 ŷ", value: f(n.output) },
+      ];
+    },
     render: NetworkLab,
   },
   "loss-functions": {
@@ -1453,10 +1468,22 @@ export const foundationsClassicalLabs: Record<string, LabDefinition> = {
       min: -3,
       max: 3,
       step: 0.1,
-      initial: 1.5,
-      hint: "拖过 ±1，观察 Huber 由二次段切换到线性段。",
+      initial: -1,
+      hint: "实付 3 元。比较 r = −1 和 +1 时的预测，再拖到 +2，哪种损失增加得更快？",
     },
     note: "此处聚焦回归损失；MSE 与 Huber 的标准定义系数不同，不能单凭 loss 数值大小判断谁更好。",
+    readout: (r) => [
+      { label: "预测运费", value: f(3 + r) + " 元" },
+      {
+        label: "与实付相比",
+        value:
+          r === 0
+            ? "刚好"
+            : (r > 0 ? "多算 " : "少算 ") + f(Math.abs(r)) + " 元",
+      },
+      { label: "MSE", value: f(r * r) },
+      { label: "Huber", value: f(huber(r), 3) },
+    ],
     render: LossLab,
   },
   backpropagation: {
@@ -1489,10 +1516,20 @@ export const foundationsClassicalLabs: Record<string, LabDefinition> = {
       min: 0,
       max: 2.5,
       step: 0.1,
-      initial: 0.8,
-      hint: "试试 w=1.5：预测等于目标，loss 与梯度同时归零。",
+      initial: 1,
+      hint: "从 w = 1 开始，试试更新后的 1.2，再调到 1.5。何时梯度变成 0？",
     },
     note: "一条计算路径的局部导数相乘；复杂计算图里多条汇入路径的梯度还需要相加。",
+    readout: (w) => {
+      const n = toyBackprop(w);
+      const next = toyBackprop(n.updated);
+      return [
+        { label: "预测 → 更新后", value: f(n.output) + " → " + f(next.output) },
+        { label: "损失 → 更新后", value: f(n.loss) + " → " + f(next.loss, 4) },
+        { label: "梯度 ∂L/∂w", value: f(n.gradient) },
+        { label: "更新后 w′", value: f(n.updated) },
+      ];
+    },
     render: BackpropLab,
   },
   "gradient-descent": {

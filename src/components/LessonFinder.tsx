@@ -137,6 +137,13 @@ export default function LessonFinder({ lastId }: { lastId?: string }) {
   const other = Object.hasOwn(biologyCases, term) ? biologyCases[term] : null;
   return (
     <div className="lesson-finder">
+      <a
+        className={last ? "finder-resume" : "finder-start"}
+        href={last ? resumeReading(last.id) : "#/lesson/neural-networks"}
+      >
+        {last ? "接着读 · " + last.title : "第 1 课 · 模型怎样做预测？"}
+        <span aria-hidden="true">→</span>
+      </a>
       <form
         role="search"
         aria-label="首页找课"
@@ -220,11 +227,6 @@ export default function LessonFinder({ lastId }: { lastId?: string }) {
         </div>
       ) : (
         <div className="finder-routes">
-          {last && (
-            <a className="finder-resume" href={resumeReading(last.id)}>
-              接着读 · {last.title} →
-            </a>
-          )}
           <a href="#/landscape">探索 AI 全景 →</a>
           <a href="#/bio-algorithms?lab=em">Spatial 实验 →</a>
           <a

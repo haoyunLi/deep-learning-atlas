@@ -8,6 +8,7 @@
 
 | 你想做什么 | 在线入口 |
 | --- | --- |
+| 从一笔模拟运费学会预测、计算误差和更新参数 | [第 1 课 · Neural Networks](https://haoyunli.github.io/deep-learning-atlas/#/lesson/neural-networks) · [第 2 课 · Loss](https://haoyunli.github.io/deep-learning-atlas/#/lesson/loss-functions) · [第 3 课 · Backpropagation](https://haoyunli.github.io/deep-learning-atlas/#/lesson/backpropagation) |
 | 建立 AI / ML 知识地图 | [AI 全景](https://haoyunli.github.io/deep-learning-atlas/#/landscape) |
 | 先选任务、数据条件和 baseline | [选型指南 · 15 类任务](https://haoyunli.github.io/deep-learning-atlas/#/guide) |
 | 对比同一张 Spatial graph 上的两种传播方式 | [Spatial GCN 与 GAT · 调参](https://haoyunli.github.io/deep-learning-atlas/#/compare?a=bio-gcn-propagation&b=bio-gat-attention&axis=tuning) |
@@ -86,6 +87,7 @@ node scripts/verify-pairing-browser.mjs http://localhost:4173/
 node scripts/verify-donor-browser.mjs http://localhost:4173/
 node scripts/verify-paper-threshold-browser.mjs http://localhost:4173/
 node scripts/verify-trials-browser.mjs http://localhost:4173/
+node scripts/verify-start-browser.mjs http://localhost:4173/
 node scripts/verify-instances-browser.mjs http://localhost:4173/
 node scripts/verify-coverage-browser.mjs http://localhost:4173/
 node scripts/verify-paper-resume-browser.mjs http://localhost:4173/

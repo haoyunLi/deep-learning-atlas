@@ -238,13 +238,6 @@ export default function LessonInteractive({
           </a>
         </p>
       )}
-      {lesson.id === "backpropagation" && (
-        <p className="training-lesson-link">
-          <a href="#/studio/training">
-            进一步：把 Forward、两层 chain rule 与同时 SGD 串成一轮可调计算 →
-          </a>
-        </p>
-      )}
       {completeLabCatalog[lesson.id] ? (
         <CompleteLessonLab key={lesson.id} lesson={lesson}>
           {back}
@@ -264,6 +257,13 @@ export default function LessonInteractive({
         <CoveragePractice reading={reading} />
       )}
       <FoundationContrasts key={`contrast-${lesson.id}`} lessonId={lesson.id} />
+      {lesson.id === "backpropagation" && (
+        <p className="training-lesson-link">
+          <a href="#/studio/training">
+            进阶练习 · 计算两层网络的预测、梯度和 SGD 更新 →
+          </a>
+        </p>
+      )}
       <HandCalculationSandbox
         key={`sandbox-${lesson.id}`}
         lessonId={lesson.id}

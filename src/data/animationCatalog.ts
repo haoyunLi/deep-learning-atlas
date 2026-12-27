@@ -19,15 +19,15 @@ export const animationCatalog: Record<string, { label: string; hint: string }> =
     },
     "neural-networks": {
       label: "第一条连接的权重 w",
-      hint: "在 w=0.5 附近拖动，观察 ReLU 何时开始传递信号。",
+      hint: "换成两个输入，先看第一条路径。把 w 从 1 降到 0.5，再往下拖，预测还会变吗？",
     },
     "loss-functions": {
       label: "预测残差 r = ŷ − y",
-      hint: "拖过 ±1，观察 Huber 由二次段切换到线性段。",
+      hint: "实付 3 元。比较 r = −1 和 +1 时的预测，再拖到 +2，哪种损失增加得更快？",
     },
     backpropagation: {
       label: "当前权重 w",
-      hint: "试试 w=1.5：预测等于目标，loss 与梯度同时归零。",
+      hint: "从 w = 1 开始，试试更新后的 1.2，再调到 1.5。何时梯度变成 0？",
     },
     "gradient-descent": {
       label: "Learning rate η",
