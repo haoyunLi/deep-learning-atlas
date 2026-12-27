@@ -1066,3 +1066,21 @@
 @media (prefers-reduced-motion:no-preference) {
   .adam-path rect {transition: width .25s}
 }
+
+.ridge-path {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 302px), 1fr));
+  align-items: center;
+  gap: 10px 22px;
+  color: #17375b;
+  font-size: 15px;
+  line-height: 1.55;
+  font-variant-numeric: tabular-nums;
+}
+.ridge-path svg {width:100%;max-width:420px;margin:auto}
+.ridge-path p {margin:6px 0}
+@media (prefers-reduced-motion:no-preference) {
+  .ridge-path circle {transition:cx .16s,cy .16s}
+  .ridge-path rect {transition:x .16s,y .16s}
+}

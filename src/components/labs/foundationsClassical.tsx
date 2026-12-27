@@ -630,76 +630,175 @@ function AdamWLab({ step, value }: LabProps) {
   );
 }
 
+function ridge(lambda: number) {
+  const w = 2 / (1 + lambda);
+  const train = (w - 2) ** 2 / 2;
+  const penalty = (lambda * w ** 2) / 2;
+  const valid = (w - 1) ** 2 / 2;
+  return { w, train, penalty, valid };
+}
+
 function RegularizationLab({ step, value }: LabProps) {
-  const w = 2 / (1 + value);
-  const px = (x: number) => 55 + (x / 3) * 420;
-  const maxY = 5 + value * 2;
-  const py = (y: number) => 290 - (y / maxY) * 225;
+  const { w, train, penalty, valid } = ridge(value);
+  const compare = step === 3;
+  const xMax = compare ? 6 : 2.5;
+  const yMax = compare ? 1.6 : 2.5;
+  const px = (x: number) => 36 + (x * 258) / xMax;
+  const py = (y: number) => 191 - (y * 150) / yMax;
+  const point = px(compare ? value : w);
+  const fit = (x: number) => (x - 2) ** 2 / 2;
+  const cost = (x: number) => (value * x * x) / 2;
+  const total = (x: number) => fit(x) + cost(x);
+  // Stop each path at the top of its fixed plotting area.
+  const curve = (
+    fn: (x: number) => number,
+    color: string,
+    end = xMax,
+    dash?: string,
+  ) => (
+    <path
+      d={path(samples((x) => [px(x), py(fn(x))], 0, Math.min(xMax, end), 120))}
+      fill="none"
+      stroke={color}
+      strokeWidth={3}
+      strokeDasharray={dash}
+    />
+  );
+  const training = "#275b9b",
+    accent = "#a64816",
+    sum = "#137366";
+  const title = compare ? "各自拟合，比较两单误差" : "误差与惩罚（分）";
   return (
-    <LabCanvas label="L2 正则如何改变目标函数及最优参数">
-      <PlotFrame
-        xlabel="weight w"
-        ylabel={`objective（纵轴上限 ${f(maxY, 1)}）`}
-      />
-      <path
-        d={path(samples((x) => [px(x), py(0.5 * (x - 2) ** 2)], 0, 3))}
-        fill="none"
-        stroke={blue}
-        strokeWidth={step === 0 ? 4 : 2}
-      />
-      {step >= 1 && (
+    <div
+      className="ridge-path"
+      role="region"
+      aria-label="单价、训练目标与验证误差"
+    >
+      <svg
+        viewBox="0 0 310 247"
+        role="img"
+        aria-label={`${title}。λ = ${value}，w* = ${f(w, 3)}，训练误差 ${f(train, 3)}，${compare ? "验证误差 " + f(valid, 3) : step === 0 ? "蓝线最低点在 2" : "惩罚 " + f(penalty, 3)}`}
+      >
+        <VizText x={35} y={21} size={16} weight={700}>
+          {title}
+        </VizText>
+        {(compare ? [0, 0.4, 0.8, 1.2, 1.6] : [0, 0.5, 1, 1.5, 2, 2.5]).map(
+          (y) => (
+            <g key={y}>
+              <path
+                d={`M36 ${py(y)}H294`}
+                stroke={y === 0 ? "#748c9b" : "#dbe3e8"}
+              />
+              <VizText x={29} y={py(y) + 5} anchor="end">
+                {y}
+              </VizText>
+            </g>
+          ),
+        )}
+        {(compare ? [0, 1, 2, 3, 4, 5, 6] : [0, 0.5, 1, 1.5, 2, 2.5]).map(
+          (x) => (
+            <VizText key={x} x={px(x)} y={213} anchor="middle">
+              {x}
+            </VizText>
+          ),
+        )}
+        <VizText x={163} y={238} anchor="middle" size={15}>
+          {compare ? "限制强度 λ" : "单价 w（元/kg）"}
+        </VizText>
         <path
-          d={path(
-            samples(
-              (x) => [px(x), py(0.5 * value * x * x)],
-              0,
-              Math.min(3, Math.sqrt((maxY * 2) / Math.max(value, 0.01))),
-            ),
-          )}
-          fill="none"
-          stroke={orange}
-          strokeWidth={3}
+          d={`M${point} 41V191`}
+          stroke="#718599"
+          strokeWidth={1.5}
+          strokeDasharray="3 3"
         />
-      )}
-      {step >= 2 && (
-        <path
-          d={path(
-            samples(
-              (x) => [px(x), py(0.5 * (x - 2) ** 2 + 0.5 * value * x * x)],
-              0,
-              Math.min(
-                3,
-                (2 + Math.sqrt(Math.max(0, 4 - (1 + value) * (4 - 2 * maxY)))) /
-                  (1 + value),
-              ),
-            ),
-          )}
-          fill="none"
-          stroke={teal}
-          strokeWidth={4}
-        />
-      )}
-      {step >= 2 && (
-        <circle
-          cx={px(w)}
-          cy={py(0.5 * (w - 2) ** 2 + 0.5 * value * w * w)}
-          r={8}
-          fill={teal}
-          style={transition}
-        />
-      )}
-      <Metric y={69} label="无正则最优 w" value="2.00" color={blue} />
-      <Metric y={138} label="L2 最优 w* = 2/(1+λ)" value={f(w)} />
-      <Metric
-        y={209}
-        label="参数收缩比例 w*/2"
-        value={`${f(100 / (1 + value), 0)}%`}
-        color={orange}
-      />
-      <VizText x={55} y={331} size={13}>
-        蓝：½(w−2)²　橙：½λw²　绿：两项相加；更小的 w 不自动保证泛化更好。
-      </VizText>
-    </LabCanvas>
+        {compare ? (
+          <>
+            {curve((x) => ridge(x).train, training)}
+            {curve((x) => ridge(x).valid, accent, xMax, "6 3")}
+            <circle cx={point} cy={py(train)} r={5} fill={training} />
+            <rect
+              x={point - 5}
+              y={py(valid) - 5}
+              width={10}
+              height={10}
+              stroke={accent}
+              strokeWidth={2.5}
+              fill="none"
+            />
+          </>
+        ) : (
+          <>
+            {curve(fit, training)}
+            {step > 0 &&
+              curve(
+                cost,
+                accent,
+                value > 0 ? Math.sqrt((2 * yMax) / value) : xMax,
+                "6 3",
+              )}
+            {step === 2 &&
+              curve(
+                total,
+                sum,
+                (2 + Math.sqrt(4 + (1 + value) * (2 * yMax - 4))) / (1 + value),
+              )}
+            <circle cx={point} cy={py(train)} r={5} fill={training} />
+            {step > 0 && (
+              <rect
+                x={point - 5}
+                y={py(penalty) - 5}
+                width={10}
+                height={10}
+                stroke={accent}
+                strokeWidth={2.5}
+                fill="none"
+              />
+            )}
+            {step === 2 && (
+              <circle
+                cx={point}
+                cy={py(total(w))}
+                r={7.5}
+                fill="none"
+                stroke={sum}
+                strokeWidth={3}
+              />
+            )}
+          </>
+        )}
+      </svg>
+      <div>
+        <strong>
+          λ = {value}　w* ≈ {f(w, 3)}
+        </strong>
+        <p style={{ color: training }}>● 训练误差　½(w*−2)² ≈ {f(train, 3)}</p>
+        {step > 0 && (
+          <p style={{ color: accent }}>
+            {compare
+              ? "□ 验证误差　½(w*−1)² ≈ " + f(valid, 3)
+              : "□ 惩罚项　½λ(w*)² ≈ " + f(penalty, 3)}
+          </p>
+        )}
+        {step === 2 && (
+          <p style={{ color: sum }}>◎ 两项相加 ≈ {f(train + penalty, 3)}</p>
+        )}
+        <p>
+          {compare
+            ? value === 1
+              ? "验证单刚好收 1 元，误差为 0。继续增大 λ 就会低估这笔运费。"
+              : value > 1
+                ? "两张订单都被低估。再加大 λ，两条误差曲线都会升高。"
+                : "单价超过 1 元。把 λ 调到 1，看哪条曲线先碰到 0。"
+            : step === 0
+              ? "蓝线最低点在 2。蓝点标出当前方案的单价，试把 λ 拉到 0。"
+              : step === 1
+                ? "沿竖线读两个数。蓝线想靠近 2，橙线在 λ 大于 0 时偏好 0。"
+                : value === 0
+                  ? "λ 为 0，绿线和蓝线重合，最低点仍在 2。"
+                  : "绿圈是总目标最低点。增大 λ，单价会向左移动。"}
+        </p>
+      </div>
+    </div>
   );
 }
 
@@ -1688,28 +1787,28 @@ export const foundationsClassicalLabs: Record<string, LabDefinition> = {
     render: AdamWLab,
   },
   regularization: {
-    title: "L2 如何把最优权重拉向零",
-    englishTitle: "Ridge regularization geometry",
+    title: "限制单价，能让新订单算得更准吗？",
+    englishTitle: "L2 Regularization · Ridge",
     steps: [
       {
-        title: "拟合 Data loss",
+        title: "先看训练单",
         explanation:
-          "玩具数据损失是 ½(w−2)²，不加惩罚时最优参数为 w=2。蓝色曲线只衡量拟合误差。",
+          "横轴是单价 w，纵轴是误差。蓝线按 ½(w−2)² 计分。每改一次 λ，蓝点就标出新方案在训练单上的误差。",
       },
       {
-        title: "加入 L2 penalty",
+        title: "加上 L2 penalty",
         explanation:
-          "橙色曲线是 ½λw²，偏好较小权重。λ 决定你愿意为减小参数而牺牲多少训练拟合。",
+          "橙色虚线按 ½λw² 计分。横轴仍是单价，固定 λ 时单价翻倍，惩罚变成四倍。图只画到 2.5 分。",
       },
       {
-        title: "求新的最优点",
+        title: "求总目标最低点",
         explanation:
-          "总目标求导：(w−2)+λw=0，得到 w*=2/(1+λ)。绿点是解析最优点，不是预设动画。",
+          "每个单价下把蓝线和橙线的高度相加，得到绿线。令斜率 (w−2)+λw 等于 0，解得 w* = 2/(1+λ)。",
       },
       {
-        title: "判断 Bias–variance",
+        title: "拿新订单检验",
         explanation:
-          "λ 越大，参数越小，但训练误差会增加。真实任务用验证集选择 λ；仅让权重变小不保证泛化更好。",
+          "横轴现在是 λ。每个 λ 对应一个训练得到的 w*。橙色虚线改为验证误差，两条线都不计惩罚。",
       },
     ],
     parameter: {
@@ -1718,9 +1817,19 @@ export const foundationsClassicalLabs: Record<string, LabDefinition> = {
       max: 6,
       step: 0.1,
       initial: 1,
-      hint: "对比 λ=0、1、5；图中纵轴随目标范围缩放。",
+      hint: "试试 0、1、5。看第 4 步的验证误差在哪里最低。",
     },
-    note: "展示 L2/ridge 目标，不代表 dropout、early stopping 等所有正则方式；AdamW 的独立 weight decay 另有专门实验。",
+    note: "两张 1 kg 的模拟订单分别实收 2 元、1 元。这里求的是 Ridge 的最优解，AdamW 的独立衰减、Dropout 和 Early Stopping 机制各不相同。",
+    readoutHeading: "同一单价 · 比较时去掉惩罚项",
+    readout: (value) => {
+      const { w, train, valid } = ridge(value);
+      return [
+        { label: "最优单价 w*", value: f(w, 3) },
+        { label: "保留比例 w*/2", value: f((100 * w) / 2, 1) + "%" },
+        { label: "训练误差", value: f(train, 3) },
+        { label: "验证误差", value: f(valid, 3) },
+      ];
+    },
     render: RegularizationLab,
   },
   "expectation-maximization": {

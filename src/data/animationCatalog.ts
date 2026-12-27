@@ -39,7 +39,7 @@ export const animationCatalog: Record<string, { label: string; hint: string }> =
     },
     regularization: {
       label: "L2 强度 λ",
-      hint: "对比 λ=0、1、5；图中纵轴随目标范围缩放。",
+      hint: "试试 0、1、5。看第 4 步的验证误差在哪里最低。",
     },
     "expectation-maximization": {
       label: "初始均值间距 |μ₂−μ₁|",
