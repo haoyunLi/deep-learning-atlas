@@ -38,6 +38,8 @@
 
 [Agent Evaluation 手算](https://haoyunli.github.io/deep-learning-atlas/#/lesson/agent-evaluation?section=trials)。逐组数出哪些组合至少成功一次，哪些次次成功，再对照未来独立试验的概率。
 
+[实例匹配与 Panoptic Quality](https://haoyunli.github.io/deep-learning-atlas/#/lesson/segmentation-task-metrics?section=instances)。移动 6 个像素之间的分界，分别检查前景 Dice、逐对 IoU、对象配对和 RNA 计数。
+
 [Risk–Coverage 练习](https://haoyunli.github.io/deep-learning-atlas/#/lesson/conformal-selective-prediction?section=coverage)。用同一批 10 个预测，改变拒答阈值，再交换 1 号和 10 号的分数。比较内部和边界各有多少点进入了评分。
 
 [比较两种 MAE](https://haoyunli.github.io/deep-learning-atlas/#/papers?case=omiclip&part=donor)。把 10 个 spot 分给两位 donor，看看按 spot 和按 donor 选出的模型为何不同。再加入训练见过的 donor，判断结论能否成立。
@@ -84,6 +86,7 @@ node scripts/verify-pairing-browser.mjs http://localhost:4173/
 node scripts/verify-donor-browser.mjs http://localhost:4173/
 node scripts/verify-paper-threshold-browser.mjs http://localhost:4173/
 node scripts/verify-trials-browser.mjs http://localhost:4173/
+node scripts/verify-instances-browser.mjs http://localhost:4173/
 node scripts/verify-coverage-browser.mjs http://localhost:4173/
 node scripts/verify-paper-resume-browser.mjs http://localhost:4173/
 node scripts/verify-paper-history-browser.mjs http://localhost:4173/ http://localhost:5176/

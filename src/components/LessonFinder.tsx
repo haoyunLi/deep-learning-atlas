@@ -1,5 +1,5 @@
 import { paperLinks, paperHref } from "../data/paperLinks";
-import { coverageTerms, normalizeSearch } from "../lib/search";
+import { coverageTerms, instanceTerms, normalizeSearch } from "../lib/search";
 import { resumeReading } from "../lib/readingPosition";
 import { useMemo, useState } from "react";
 import { handCalculationLessonIds } from "../data/animationCatalog";
@@ -57,13 +57,15 @@ function quickExperiment(id: string, search: string) {
   const example = new URLSearchParams({ from: id, reading });
   if (id === "agent-evaluation")
     return ["算概率", "#/lesson/" + id + "?section=trials&" + reading];
+  const term = normalizeSearch(new URLSearchParams(search).get("q") || "");
+  if (
+    id === "segmentation-task-metrics" &&
+    instanceTerms.some((t) => normalizeSearch(t) === term)
+  )
+    return ["切边界", "#/lesson/" + id + "?section=instances&" + reading];
   if (
     id === "conformal-selective-prediction" &&
-    coverageTerms.some(
-      (t) =>
-        normalizeSearch(t) ===
-        normalizeSearch(new URLSearchParams(search).get("q") || ""),
-    )
+    coverageTerms.some((t) => normalizeSearch(t) === term)
   )
     return ["调阈值", "#/lesson/" + id + "?section=coverage&" + reading];
   if (id === "spatial-assignment" || id === "structured-assignment-inference")

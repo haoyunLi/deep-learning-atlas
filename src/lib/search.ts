@@ -1,6 +1,25 @@
 import { paperLinks } from "../data/paperLinks";
 import { glossaryEntries } from "../data/glossary";
 import { lessons, type Lesson } from "../data/lessons";
+export const instanceTerms = [
+  "Panoptic Quality",
+  "PQ",
+  "Foreground Dice",
+  "Dice",
+  "实例分割",
+  "instance segmentation",
+  "过分割",
+  "欠分割",
+  "oversegmentation",
+  "undersegmentation",
+  "分割评估",
+  "分割指标",
+  "分割 Dice",
+  "分割 IoU",
+  "实例匹配",
+  "合并与拆分",
+  "细胞分割评估",
+];
 export const coverageTerms = [
   "Risk–Coverage",
   "Selective Risk",
@@ -340,13 +359,7 @@ const studyQuestions: Record<string, string[]> = {
     "样本不平衡",
     "正负样本不平衡",
   ],
-  "segmentation-task-metrics": [
-    "Cellpose",
-    "分割指标",
-    "分割评估",
-    "分割 Dice",
-    "分割 IoU",
-  ],
+  "segmentation-task-metrics": ["Cellpose", ...instanceTerms],
   "model-evaluation": ["训练误差", "测试集", "验证集", "模型评估"],
   "retrieval-augmented-generation": [
     "检索增强生成",

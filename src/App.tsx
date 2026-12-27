@@ -793,9 +793,14 @@ function Detail({
   const section =
     (selectedSection === "coverage" &&
       id !== "conformal-selective-prediction") ||
-    (selectedSection === "trials" && id !== "agent-evaluation")
+    (selectedSection === "trials" && id !== "agent-evaluation") ||
+    (selectedSection.startsWith("instances") &&
+      id !== "segmentation-task-metrics")
       ? ""
       : selectedSection;
+  const interactiveSection =
+    ["animation", "sandbox", "coverage", "trials"].includes(section) ||
+    section.startsWith("instances");
   const fromTransfer = readingParams.has("transfer");
   useLayoutEffect(() => {
     if (lesson && !fromTransfer) rememberReading(id, routeQuery);
@@ -806,12 +811,7 @@ function Detail({
   useLayoutEffect(() => {
     if (section && !resumeExperiment) {
       const target = document.getElementById(section);
-      if (
-        target &&
-        !["animation", "sandbox", "coverage", "trials", "exercises"].includes(
-          section,
-        )
-      ) {
+      if (target && !interactiveSection && section !== "exercises") {
         target.tabIndex = -1;
         target.focus({ preventScroll: true });
         return alignLessonAnchor(target);
@@ -831,6 +831,7 @@ function Detail({
   }, [
     id,
     section,
+    interactiveSection,
     resumeExperiment,
     showAnimation,
     showSandbox,
@@ -914,6 +915,9 @@ function Detail({
       : []),
     ...(lesson.id === "agent-evaluation"
       ? [["trials", "手算 pass@k 与 pass^k"]]
+      : []),
+    ...(lesson.id === "segmentation-task-metrics"
+      ? [["instances", "实例匹配 PQ"]]
       : []),
     ["mechanics", "步骤 Mechanics"],
     ["usage", "选型与上手 Use"],
@@ -1114,9 +1118,7 @@ function Detail({
               resumeExperiment
                 ? undefined
                 : section
-                  ? ["animation", "sandbox", "coverage", "trials"].includes(
-                      section,
-                    )
+                  ? interactiveSection
                     ? section
                     : undefined
                   : readingParams.get("focus") === "paper"

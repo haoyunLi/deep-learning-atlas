@@ -6,6 +6,8 @@ import { alignLessonAnchor } from "../lib/lessonAnchor";
 import { useLayoutEffect, useRef } from "react";
 import { mountCoverage } from "./coveragePractice";
 import "./coverage-practice.css";
+import { mountInstances } from "./instancePractice";
+import "./instance-practice.css";
 import TrialPractice from "./TrialPractice";
 import type { Lesson } from "../data/lessons";
 import AnimatedExplainer from "./AnimatedExplainer";
@@ -19,6 +21,42 @@ import {
   biologyChapterUrl,
   biologyLabUrl,
 } from "../data/biologyConnections";
+
+function InstancePractice({ reading }: { reading: string }) {
+  const host = useRef<HTMLElement>(null);
+  useLayoutEffect(
+    () =>
+      mountInstances(host.current!, "ai", (section) => {
+        rememberReading("segmentation-task-metrics", reading, section);
+        const params = new URLSearchParams(reading);
+        params.set("section", section);
+        try {
+          history.replaceState(
+            history.state,
+            "",
+            "#/lesson/segmentation-task-metrics?" + params,
+          );
+        } catch {
+          /* The tab bookmark still works. */
+        }
+      }),
+    [reading],
+  );
+  return (
+    <section
+      className="pq-lab"
+      id="instances"
+      aria-labelledby="instances-title"
+      tabIndex={-1}
+      ref={host}
+      onFocus={(event) => {
+        const part =
+          event.target.closest("[id^=instances-][tabindex]")?.id || "instances";
+        rememberReading("segmentation-task-metrics", reading, part);
+      }}
+    />
+  );
+}
 
 function CoveragePractice({ reading }: { reading: string }) {
   const host = useRef<HTMLElement>(null);
@@ -75,6 +113,7 @@ export default function LessonInteractive({
         (part === "quiz" && retry) ||
         jump === "coverage" ||
         jump === "trials" ||
+        jump.startsWith("instances") ||
         jump === "mix-opener" ||
         jump === "risk-opener" ||
         jump === "paper-opener"
@@ -214,6 +253,9 @@ export default function LessonInteractive({
         <AnimatedExplainer key={lesson.id} lesson={lesson}>
           {back}
         </AnimatedExplainer>
+      )}
+      {lesson.id === "segmentation-task-metrics" && (
+        <InstancePractice reading={reading} />
       )}
       {lesson.id === "agent-evaluation" && (
         <TrialPractice reading={reading} search={search} />
