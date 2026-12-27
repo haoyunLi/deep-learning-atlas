@@ -423,70 +423,97 @@ const coreLessons: Lesson[] = [
       label: "Deep Learning, Ch. 8: Optimization",
       url: "https://www.deeplearningbook.org/contents/optimization.html",
     },
+    supplementarySources: [
+      {
+        label: "Google · Linear regression and gradient descent",
+        url: "https://developers.google.com/machine-learning/crash-course/linear-regression/gradient-descent",
+      },
+    ],
     title: "梯度下降怎么走",
-    englishTitle: "SGD & Learning Rates",
+    englishTitle: "Gradient Descent · SGD & Learning Rates",
     category: "training",
     level: "入门",
     duration: "8 分钟",
     icon: "↘",
-    summary: "梯度给出局部上坡方向；沿反方向走多远，由 learning rate 决定。",
+    summary:
+      "预测偏高，应该往下调多少？试着调一次，看看从偏高变成偏低时，误差有没有缩小。",
     intuition:
-      "在浓雾里下山：梯度告诉你脚下最陡的上坡方向，反过来迈一步。Batch SGD 用一小批样本估计坡度，因此方向有噪声，但每步计算便宜。",
-    core: "Mini-batch SGD 每步仅抽部分样本求平均梯度；momentum 把连续方向积累起来，减少来回摆动。学习率过大可震荡或发散，过小则训练缓慢；schedule 常在后期逐渐减小步幅。",
-    equation: "θₜ₊₁ = θₜ − η∇L_batch(θₜ);  momentum: vₜ = μvₜ₋₁ + gₜ",
+      "第 3 课调的是每千克的单价。这次假设快递公司先定了 3 元的基础价，模型只学一个可正可负的加价 θ。用同一笔订单练习，它的实付恰好也是 3 元，所以加价越接近 0 越好。",
+    introduction: {
+      question: "报价高了 2.4 元，一次要减多少？",
+      caption: "同一笔模拟订单 · 第 6 课，先走一步",
+      steps: [
+        ["当前报价", "3 + 2.4 = 5.4 元"],
+        ["损失 Loss", "½ × (5.4 − 3)² = 2.88"],
+        ["梯度 Gradient", "g = 5.4 − 3 = 2.4"],
+        ["学习率 η = 0.5", "减去 0.5 × 2.4 = 1.2"],
+        ["更新后", "θ = 1.2，报价 4.2 元，Loss 降到 0.72"],
+      ],
+      explain:
+        "这里的损失是 L = ½θ²，求导得 g = θ。加价多 1 元，报价就多 1 元，所以这次不用像第 3 课那样再乘重量。每步减去 η × g，梯度为负时就会往上调。",
+      check: [
+        "若第一次改用 η = 1.5，跨过 0 就算失败吗？",
+        "θ 从 2.4 减去 3.6，变成 −1.2。报价 1.8 元，低了 1.2 元。和刚才高出 1.2 元一样，Loss 都是 0.72。再走一步，θ 会变成 +0.6。",
+      ],
+      experiment:
+        "横轴是加价 θ，纵轴是 Loss。橙点是当前值。先看一遍三次更新，再换一个学习率。",
+    },
+    core: "Backpropagation 负责算梯度 g，Gradient Descent 用它更新参数。梯度指向局部上坡方向，反方向的小步通常会降低 Loss。实际走多远取决于学习率（Learning Rate）和梯度大小。这里能精确算出当前位置的斜率。处理许多订单时，常在每一步随机抽取一小批（Mini-batch），用它们的平均梯度来估计方向。这就是常用的随机梯度下降（Stochastic Gradient Descent，SGD）。这样每步计算量小，但方向也会有噪声。",
+    equation: "θₜ₊₁ = θₜ − ηgₜ，gₜ = ∇L_batch(θₜ)",
     whenToUse: [
-      "几乎所有可微模型训练都需要优化器；SGD+momentum 是可靠基线。",
-      "大规模视觉任务中，经过调参的 SGD 仍很常见。",
+      "数据量小、能一次算完所有样本的平均梯度时，可用 Full-batch Gradient Descent。",
+      "训练集很大时，用 Mini-batch SGD 每次抽一小批。训练视觉分类器时可以先试 SGD 加 Momentum，和 AdamW 比较验证表现。",
     ],
     howToUse: [
-      "先选一个能让 loss 稳定下降的学习率，再定 batch size 和 schedule。",
-      "记录 train/validation loss 与学习率曲线；前几百步就发散时先减小 η。",
-      "用 warmup 加余弦衰减处理大型模型训练的起步和后期收敛。",
-      "先用少量 batch 观察 loss 是否单调趋势下降；若第一步即 NaN，检查数据尺度、loss 和学习率。",
+      "先固定训练集、验证集、初始参数和每批样本数。用同样多次更新比较不同学习率。",
+      "例如从 0.001、0.003、0.01 各跑一小段，记录训练和验证 Loss。数字只用于演示搜索间隔，起点取决于模型和输入尺度。",
+      "随机抽样会让单步 Loss 起伏。看连续多步的总体趋势，再看未参与更新的验证集是否也有改善。",
+      "固定学习率可用后，再试学习率调度（Schedule）。例如先用 Warmup 逐步升高，再按余弦曲线降低。",
     ],
     tuning: [
-      "学习率通常按对数尺度尝试，例如相邻候选相差约 3 倍。",
-      "batch 变大常需重调学习率，不能照搬旧配置。",
-      "改变 batch 或梯度累积时记录实际 optimizer step 数；同样 epoch 数不代表同样的更新预算。",
+      "先按约 3 倍的间隔粗试，找到有进展且稳定的区间后再细调。",
+      "每遍历一次训练集叫一个 Epoch。100 个样本、每批 10 个、每批更新一次，一轮就有 10 步。改成每批 20 个只剩 5 步。",
+      "比较不同 Batch Size 时同时记录看过多少样本、做过多少次更新。改变每批大小后重查学习率。",
     ],
     modifications: [
-      "加入 momentum 或 Nesterov momentum。",
-      "显存不足时用梯度累积保持有效 batch size。",
+      "Momentum 用 vₜ = μvₜ₋₁ + gₜ 累积方向，再用 θₜ₊₁ = θₜ − ηvₜ 更新。μ = 0 就退回普通 SGD。可进一步比较 Nesterov Momentum。",
+      "显存有限时可累积多个小批的梯度，再更新一次。大小相同的 4 批若各用平均 Loss，累积前各除以 4 才能保持平均梯度的尺度。",
     ],
     pitfalls: [
-      "只凭一次训练的最终分数判断优化器，忽略随机种子和 schedule。",
-      "把训练发散全部归因于模型结构，漏查数据尺度与学习率。",
+      "跨过最低点后，先看偏差的绝对值。来回摆动时也可能越来越近。",
+      "只看一个随机种子的最终分数，容易把抽样差异当成优化器差异。比较时保留每轮曲线和学习率记录。",
     ],
     example:
-      "某分类器 loss 一直 NaN：先查看输入异常值和梯度，再把 learning rate 从 0.1 降到 0.01。",
+      "遇到 NaN，先找第一个非有限值。首次更新前就出错，先查输入、前向计算和 Loss。更新后才出错，再查梯度和实际更新量。若更新过大，可从同一起点把学习率从 0.1 降到 0.01 作对照。",
     mechanicsSteps: [
-      "从一个 batch 计算当前参数的 loss 和梯度，确认梯度指向局部上升方向。",
-      "SGD 按参数减去学习率乘梯度；mini-batch 让每次更新只用部分样本，带来计算效率和随机性。",
-      "可用 momentum 累积近期方向，减少来回震荡；学习率调度决定训练后期步幅。",
-      "每个 epoch 检查训练/验证曲线和梯度尺度，选择停止点而不是只追求训练 loss 最低。",
+      "算当前 Loss。实付 3 元，报 5.4 元，半平方误差是 2.88。",
+      "算当前梯度。这次 g = 2.4，继续抬高报价会让 Loss 增大。",
+      "更新参数。η = 0.5 时从 θ 减去 1.2，再算一遍，Loss 变成 0.72。",
+      "重算梯度。新位置 g = 1.2，下一次只减 0.6。即使学习率不变，每步移动的距离也可以不同。",
     ],
     limits: [
-      "梯度只给局部方向，无法保证非凸深网络找到全局最优。",
-      "若参数不可微或目标反馈只能从环境中采样，普通 SGD 不能直接提供所需梯度。",
+      "这个例子只有一个谷底。深层网络的曲面更复杂，局部梯度无法保证找到全局最优。",
+      "环境只返回一次选择的奖惩时，需要先构造可求导的目标或梯度估计。上一课的 Policy Gradient 就是一个例子。",
     ],
     settings: [
       {
-        name: "学习率",
-        start: "在短跑实验中对数尺度扫描，选 loss 能稳定下降且速度合理的区间。",
-        adjust: "发散、振荡就减小；稳定但进展太慢可提高或检查梯度是否过小。",
+        name: "Learning Rate",
+        start: "固定其余配置，先用小规模试跑比较训练曲线。",
+        adjust:
+          "若摆动幅度越来越大，先减小学习率。若稳定但进展慢，确认梯度没有接近零，再试高一档。",
       },
       {
-        name: "batch size",
+        name: "Batch Size",
+        start: "确认一次能放下多少样本，并记下每次更新用几批数据。",
+        adjust:
+          "小批的方向波动太大时，比较更大的批或梯度累积。同步检查验证曲线。",
+      },
+      {
+        name: "Momentum / Schedule",
         start:
-          "从显存能容纳且吞吐稳定的大小开始，记录有效 batch 与每步样本数。",
+          "先保留固定学习率、无动量的结果。再单独试 μ = 0.9，看方向一致时是否更快。",
         adjust:
-          "增大 batch 后需重新检查学习率和泛化；过小导致估计噪声大可用累积。",
-      },
-      {
-        name: "momentum/调度",
-        start: "先用固定学习率 baseline，再比较 momentum 与逐步衰减。",
-        adjust:
-          "谷底附近反复摆动时加 momentum 或降低后期学习率；不要只凭训练速度判优。",
+          "动量会把上一步的方向带过谷底。若越摆越远，先降低学习率，再单独尝试较小的 μ。",
       },
     ],
     compareTo: ["adamw", "backpropagation", "learning-rate-schedules"],

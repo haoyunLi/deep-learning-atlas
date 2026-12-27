@@ -31,7 +31,7 @@ export const animationCatalog: Record<string, { label: string; hint: string }> =
     },
     "gradient-descent": {
       label: "Learning rate η",
-      hint: "比较 η=0.1、1、1.5、2.2 的三次更新轨迹。",
+      hint: "从 0.5 调到 1.5。第一次落点不同，Loss 会变吗？再试 1、2 和 2.2。",
     },
     adamw: {
       label: "Weight decay λ",

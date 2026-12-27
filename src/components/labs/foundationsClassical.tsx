@@ -404,60 +404,111 @@ function BackpropLab({ step, value }: LabProps) {
   );
 }
 
+// The slider moves in tenths. After three updates even the smallest
+// nonzero loss (0.00000288) can be shown exactly with eight decimals.
+const gdNumber = (x: number) => String(Number(x.toFixed(8)));
+const gdLoss = (x: number) => gdNumber((x * x) / 2);
+function gdTrend(eta: number) {
+  if (eta < 1) return "始终偏高，逐步靠近";
+  if (eta === 1) return "一步到达，之后不动";
+  if (eta < 2) return "两侧交替，越走越近";
+  if (eta === 2) return "两侧交替，距离不变";
+  return "两侧交替，越走越远";
+}
+
 function GradientLab({ step, value }: LabProps) {
   const sequence = toyGradientDescent(value);
   const theta = sequence[step];
-  const px = (x: number) => 55 + ((x + 5) / 10) * 420;
-  const py = (y: number) => 290 - (y / 13) * 220;
+  const from = sequence[Math.max(0, step - 1)];
+  const px = (x: number) => 158 + x * 27;
+  const py = (x: number) => 166 - 5.25 * x * x;
+  const label = `学习率 ${value}，第 ${step} 次更新后 θ = ${gdNumber(theta)}，Loss = ${gdLoss(theta)}，${gdTrend(value)}`;
   return (
-    <LabCanvas label="学习率控制一维二次函数上的梯度下降轨迹">
-      <PlotFrame xlabel="parameter θ" ylabel="L(θ) = ½θ²" />
-      <path
-        d={path(samples((x) => [px(x), py(0.5 * x * x)], -5, 5))}
-        stroke={teal}
-        fill="none"
-        strokeWidth={3}
-      />
-      {sequence.slice(0, step + 1).map((x, i) => (
-        <g key={i}>
-          {i > 0 && (
-            <VizArrow
-              x1={px(sequence[i - 1])}
-              y1={py(0.5 * sequence[i - 1] ** 2)}
-              x2={px(x)}
-              y2={py(0.5 * x ** 2)}
-              active={i === step}
-              color={orange}
-            />
-          )}
-          <circle
-            cx={px(x)}
-            cy={py(0.5 * x * x)}
-            r={i === step ? 8 : 5}
-            fill={i === step ? orange : teal}
-          />
-          <VizText
-            x={px(x)}
-            y={py(0.5 * x * x) - 15}
-            size={12}
-            anchor="middle"
-          >{`θ${i}`}</VizText>
-        </g>
-      ))}
-      <Metric y={70} label={`Step ${step} · θ`} value={f(theta, 3)} />
-      <Metric y={137} label="gradient g = θ" value={f(theta, 3)} />
-      <Metric
-        y={204}
-        label="loss = ½θ²"
-        value={f(0.5 * theta * theta, 3)}
-        color={orange}
-      />
-      <VizText
-        x={55}
-        y={333}
-        size={14}
-      >{`θₜ₊₁ = (1 − η)θₜ；η = ${f(value)} → ${value < 1 ? "逐步靠近 0" : value === 1 ? "一步到达 0" : value < 2 ? "跨过谷底，振荡收敛" : value === 2 ? "等幅振荡" : "振荡发散"}`}</VizText>
-    </LabCanvas>
+    <div className="gd-trajectory" role="region" aria-label="加价与损失的变化">
+      <svg viewBox="0 0 310 200" role="img" aria-label={label}>
+        <VizText x={8} y={19} size={14}>
+          Loss = ½θ²
+        </VizText>
+        <VizText x={301} y={19} anchor="end" size={14}>
+          加价 θ（元）
+        </VizText>
+        <path
+          d="M23 166H293 M158 36V166"
+          stroke="#829bb9"
+          strokeDasharray="4 4"
+        />
+        {[-4, -2, 0, 2, 4].map((x) => (
+          <VizText key={x} x={px(x)} y={188} anchor="middle">
+            {x}
+          </VizText>
+        ))}
+        <path
+          d={path(samples((x) => [px(x), py(x)], -5, 5))}
+          stroke={teal}
+          fill="none"
+          strokeWidth={2.5}
+        />
+        {sequence.slice(0, step).map((x, i) => (
+          <g key={i}>
+            {x !== sequence[i + 1] && (
+              <VizArrow
+                x1={px(x)}
+                y1={py(x)}
+                x2={px(sequence[i + 1])}
+                y2={py(sequence[i + 1])}
+                active={i === step - 1}
+                color="#bc5513"
+              />
+            )}
+            <circle cx={px(x)} cy={py(x)} r="3.5" fill={teal} />
+          </g>
+        ))}
+        <circle
+          className="gd-current"
+          cx={px(theta)}
+          cy={py(theta)}
+          r="6"
+          fill="#bf500c"
+          stroke="white"
+          strokeWidth={1.5}
+        />
+        <VizText
+          x={px(theta)}
+          y={py(theta) - 15}
+          size={14}
+          weight={700}
+          anchor="middle"
+          fill="#94420b"
+        >
+          θ{step}
+        </VizText>
+      </svg>
+      <div className="gd-values">
+        <strong>
+          {step === 0 ? "起点" : `更新 ${step} 次`} · θ = {gdNumber(theta)}
+        </strong>
+        <p>
+          {step === 0
+            ? "从报价 5.4 元开始，实付 3 元。"
+            : `${gdNumber(from)} − ${value} × ${from < 0 ? `(${gdNumber(from)})` : gdNumber(from)} = ${gdNumber(theta)}`}
+        </p>
+        <dl>
+          <div>
+            <dt>当前梯度 g</dt>
+            <dd>{gdNumber(theta)}</dd>
+          </div>
+          <div>
+            <dt>当前 Loss</dt>
+            <dd>{gdLoss(theta)}</dd>
+          </div>
+        </dl>
+        <p>
+          {3 + theta < 0
+            ? `报价 ${gdNumber(3 + theta)} 元，已变成负数。这个模型没限制最低价。`
+            : `报价 ${gdNumber(3 + theta)} 元，${theta === 0 ? "恰好等于实付。" : `比实付${theta > 0 ? "高" : "低"} ${gdNumber(Math.abs(theta))} 元。`}`}
+        </p>
+      </div>
+    </div>
   );
 }
 
@@ -1533,27 +1584,28 @@ export const foundationsClassicalLabs: Record<string, LabDefinition> = {
     render: BackpropLab,
   },
   "gradient-descent": {
-    title: "学习率决定下坡的每一步",
+    title: "学习率怎样改变报价？",
     englishTitle: "Learning-rate trajectories",
     steps: [
       {
         title: "初始位置 θ₀",
         explanation:
-          "从 θ₀=2.4 出发，目标是 L(θ)=½θ²。此处 gradient g=θ，最优点在 θ=0。",
+          "还没有移动。上方读数先给出三步的结果，点下一步看第一次更新。横轴的 0 对应报价刚好 3 元。",
       },
       {
         title: "第一次更新",
-        explanation: "计算 θ₁=θ₀−ηθ₀=(1−η)θ₀。η 控制步长；η>1 会跨过谷底。",
+        explanation:
+          "从加价中减去学习率乘梯度。这里 g = θ，所以每走一步，相当于把 θ 乘以 (1 − η)。",
       },
       {
         title: "重算局部梯度",
         explanation:
-          "来到新位置后重算梯度，再执行同一规则。振荡本身不等于发散，要看距最优点是否在缩小。",
+          "重新计算 g。报价偏低时 g 为负，减去一个负数会让报价回升。若已经到了谷底，梯度为 0，参数就不再改变。",
       },
       {
         title: "检查稳定性",
         explanation:
-          "对这个曲率为 1 的二次函数，0<η<2 收敛；η=2 等幅振荡；η>2 发散。实际损失曲率不同，稳定范围也不同。",
+          "检查倍数 |1 − η|。小于 1 就越走越近，等于 1 时距离不变，大于 1 就越走越远。对这条曲线，0 < η < 2 收敛，η = 2 等幅振荡，η > 2 发散。",
       },
     ],
     parameter: {
@@ -1562,9 +1614,18 @@ export const foundationsClassicalLabs: Record<string, LabDefinition> = {
       max: 2.2,
       step: 0.1,
       initial: 0.5,
-      hint: "比较 η=0.1、1、1.5、2.2 的三次更新轨迹。",
+      hint: "从 0.5 调到 1.5。第一次落点不同，Loss 会变吗？再试 1、2 和 2.2。",
     },
-    note: "精确计算一维 full-batch 梯度下降；真实 mini-batch 梯度有噪声，深网络也不是固定二次曲面。",
+    note: "这里用一笔模拟订单精确算梯度。曲线的陡峭程度改变，稳定的学习率范围也会变。别把 2 当作其他模型的上限。",
+    readout: (eta) => {
+      const [, first, , last] = toyGradientDescent(eta);
+      return [
+        { label: "一步后 θ₁", value: gdNumber(first) },
+        { label: "一步后 Loss", value: gdLoss(first) },
+        { label: "三步后 Loss", value: gdLoss(last) },
+        { label: "距离变化", value: gdTrend(eta) },
+      ];
+    },
     render: GradientLab,
   },
   adamw: {
