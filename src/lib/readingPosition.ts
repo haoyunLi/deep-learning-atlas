@@ -3,6 +3,7 @@ const sections = new Set([
   "intuition",
   "animation",
   "sandbox",
+  "coverage",
   "mechanics",
   "usage",
   "tuning",

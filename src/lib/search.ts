@@ -1,6 +1,14 @@
 import { paperLinks } from "../data/paperLinks";
 import { glossaryEntries } from "../data/glossary";
 import { lessons, type Lesson } from "../data/lessons";
+export const coverageTerms = [
+  "Risk–Coverage",
+  "Selective Risk",
+  "拒答阈值",
+  "拒答率",
+  "边界覆盖率",
+  "风险覆盖率",
+];
 export const searchAliases: Record<string, string[]> = {
   "learning-paradigms": [
     "ai",
@@ -140,7 +148,13 @@ export const searchAliases: Record<string, string[]> = {
   "learning-to-rank": ["ltr", "lambdamart", "排序"],
   "survival-analysis": ["kaplan meier", "cox", "deepsurv", "生存分析"],
   "deep-ensembles": ["ensemble uncertainty", "集成不确定性"],
-  "conformal-selective-prediction": ["conformal", "abstention", "ood", "拒答"],
+  "conformal-selective-prediction": [
+    "conformal",
+    "abstention",
+    "ood",
+    "拒答",
+    ...coverageTerms,
+  ],
   "causal-treatment-effects": [
     "dag",
     "propensity",

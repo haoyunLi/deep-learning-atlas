@@ -789,7 +789,11 @@ function Detail({
   const study = useStudyState();
   const completed = study.completed;
   const readingParams = new URLSearchParams(routeQuery);
-  const section = readingSection(readingParams);
+  const selectedSection = readingSection(readingParams);
+  const section =
+    selectedSection === "coverage" && id !== "conformal-selective-prediction"
+      ? ""
+      : selectedSection;
   const fromTransfer = readingParams.has("transfer");
   useLayoutEffect(() => {
     if (lesson && !fromTransfer) rememberReading(id, routeQuery);
@@ -800,7 +804,10 @@ function Detail({
   useLayoutEffect(() => {
     if (section && !resumeExperiment) {
       const target = document.getElementById(section);
-      if (target && !["animation", "sandbox", "exercises"].includes(section)) {
+      if (
+        target &&
+        !["animation", "sandbox", "coverage", "exercises"].includes(section)
+      ) {
         target.tabIndex = -1;
         target.focus({ preventScroll: true });
         return alignLessonAnchor(target);
@@ -897,6 +904,9 @@ function Detail({
     ["animation", "动效 Walkthrough"],
     ...(handCalculationLessonIds.includes(lesson.id)
       ? [["sandbox", "手算 Calculate"]]
+      : []),
+    ...(lesson.id === "conformal-selective-prediction"
+      ? [["coverage", "拒答 Risk–Coverage"]]
       : []),
     ["mechanics", "步骤 Mechanics"],
     ["usage", "选型与上手 Use"],
@@ -1097,7 +1107,7 @@ function Detail({
               resumeExperiment
                 ? undefined
                 : section
-                  ? ["animation", "sandbox"].includes(section)
+                  ? ["animation", "sandbox", "coverage"].includes(section)
                     ? section
                     : undefined
                   : readingParams.get("focus") === "paper"

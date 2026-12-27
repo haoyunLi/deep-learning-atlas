@@ -3,7 +3,9 @@ import { atlasQuery, resultLink, exampleLessonReturn } from "../lib/routing";
 import { rememberReading } from "../lib/readingPosition";
 import { paperLinks, paperHref } from "../data/paperLinks";
 import { alignLessonAnchor } from "../lib/lessonAnchor";
-import { useLayoutEffect } from "react";
+import { useLayoutEffect, useRef } from "react";
+import { mountCoverage } from "./coveragePractice";
+import "./coverage-practice.css";
 import type { Lesson } from "../data/lessons";
 import AnimatedExplainer from "./AnimatedExplainer";
 import HandCalculationSandbox from "./HandCalculationSandbox";
@@ -16,6 +18,23 @@ import {
   biologyChapterUrl,
   biologyLabUrl,
 } from "../data/biologyConnections";
+
+function CoveragePractice({ reading }: { reading: string }) {
+  const host = useRef<HTMLElement>(null);
+  useLayoutEffect(() => mountCoverage(host.current!, "ai"), []);
+  return (
+    <section
+      className="rc-lab"
+      id="coverage"
+      aria-labelledby="rc-title"
+      tabIndex={-1}
+      ref={host}
+      onFocus={() =>
+        rememberReading("conformal-selective-prediction", reading, "coverage")
+      }
+    />
+  );
+}
 
 export default function LessonInteractive({
   lesson,
@@ -44,6 +63,7 @@ export default function LessonInteractive({
       if (!target) return;
       if (
         (part === "quiz" && retry) ||
+        jump === "coverage" ||
         jump === "mix-opener" ||
         jump === "risk-opener" ||
         jump === "paper-opener"
@@ -183,6 +203,9 @@ export default function LessonInteractive({
         <AnimatedExplainer key={lesson.id} lesson={lesson}>
           {back}
         </AnimatedExplainer>
+      )}
+      {lesson.id === "conformal-selective-prediction" && (
+        <CoveragePractice reading={reading} />
       )}
       <FoundationContrasts key={`contrast-${lesson.id}`} lessonId={lesson.id} />
       <HandCalculationSandbox

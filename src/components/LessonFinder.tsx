@@ -1,5 +1,5 @@
 import { paperLinks, paperHref } from "../data/paperLinks";
-import { normalizeSearch } from "../lib/search";
+import { coverageTerms, normalizeSearch } from "../lib/search";
 import { resumeReading } from "../lib/readingPosition";
 import { useMemo, useState } from "react";
 import { handCalculationLessonIds } from "../data/animationCatalog";
@@ -55,6 +55,15 @@ const biologyCases: Record<string, [string, string]> = {
 function quickExperiment(id: string, search: string) {
   const reading = new URLSearchParams({ atlas: search }).toString();
   const example = new URLSearchParams({ from: id, reading });
+  if (
+    id === "conformal-selective-prediction" &&
+    coverageTerms.some(
+      (t) =>
+        normalizeSearch(t) ===
+        normalizeSearch(new URLSearchParams(search).get("q") || ""),
+    )
+  )
+    return ["调阈值", "#/lesson/" + id + "?section=coverage&" + reading];
   if (id === "spatial-assignment" || id === "structured-assignment-inference")
     return ["算归属", "#/assignment-risk?" + example];
   if (id === "domain-shift") return ["做对照", "#/mix?" + example];
