@@ -11,7 +11,27 @@ import { lessonSearchRank, matchesLesson } from "../lib/search";
 function lastExperiment() {
   try {
     const id = window.sessionStorage.getItem("ai:active-paper");
-    return paperLinks.find((p) => p.id === id && !p.pair);
+    const paper = paperLinks.find((p) => p.id === id && !p.pair);
+    if (!paper) return;
+    const topics = new Map([
+      ["donor", "donor MAE"],
+      ["pairing", "RNA 错配"],
+      ["threshold", "边界阈值"],
+      ["compare", "对照"],
+      ["check", "检验题"],
+    ]);
+    let topic;
+    try {
+      const work = JSON.parse(
+        window.sessionStorage.getItem("ai:paper-lab-v1:" + id) || "null",
+      );
+      if (typeof work?.resumeAt === "string")
+        topic = topics.get(work.resumeAt.split(":")[0]);
+    } catch {
+      // A damaged sub-exercise record should not hide the last known paper.
+    }
+    const name = paper.id === "distillation" ? "蒸馏" : paper.name;
+    return { id: paper.id, name, topic };
   } catch {
     return undefined;
   }
@@ -201,11 +221,18 @@ export default function LessonFinder({ lastId }: { lastId?: string }) {
                 : "#/papers"
             }
           >
-            {active
-              ? "接着算 · " +
-                (active.id === "distillation" ? "蒸馏" : active.name)
-              : "论文实验"}{" "}
-            →
+            {active ? (
+              <span>
+                接着算 · {active.name}{" "}
+                {active.topic ? (
+                  <span className="finder-part">{active.topic} →</span>
+                ) : (
+                  " →"
+                )}
+              </span>
+            ) : (
+              "论文实验 →"
+            )}
           </a>
           <a href="#/review">复习错题 →</a>
         </div>

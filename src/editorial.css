@@ -627,6 +627,10 @@ output,
   flex-wrap: wrap;
   margin-top: 6px;
 }
+.finder-routes .finder-part {
+  display: inline-block;
+  white-space: nowrap;
+}
 .finder-routes .finder-resume {
   flex-basis: 100%;
   font-weight: 600;
@@ -886,6 +890,7 @@ output,
     gap:0 10px;
   }
   .finder-routes .finder-resume {grid-column:1/-1}
+  .finder-routes .finder-part {display:block}
 }
 
 .detail-section .compare-related{display:inline-flex;align-items:center;min-height:44px;gap:10px;margin-top:10px;color:var(--blue);font-size:14px;}

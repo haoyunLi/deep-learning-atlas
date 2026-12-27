@@ -34,6 +34,8 @@
 
 同一标签页会记住从课程目录选择的段落、手算沙盘的参数和步骤。首页优先续读当前标签页的课程，已学标记与答题记录在同一浏览器内共享。四步推演保留参数、对照、步骤和各步的横向位置。用「全部重置」恢复默认值。从[错题复习](https://haoyunli.github.io/deep-learning-atlas/#/review)重答时，上一次的答案会先收起，提交后再更新记录。
 
+在同一标签页回到首页，点「接着算」可回到上次操作的练习。即使同时展开几个问题，也会优先定位到最后用过的控件。
+
 [比较两种 MAE](https://haoyunli.github.io/deep-learning-atlas/#/papers?case=omiclip&part=donor)。把 10 个 spot 分给两位 donor，看看按 spot 和按 donor 选出的模型为何不同。再加入训练见过的 donor，判断结论能否成立。
 
 [先试 RNA 错配练习](https://haoyunli.github.io/deep-learning-atlas/#/papers?case=omiclip&similarity=90&part=pairing)。权重固定时，把两行表达值接反，预测会升高、降低还是不变？再试相似度 0.30 和 0.60，看看为什么单个 spot 的误差不能证明配对正确。
@@ -77,6 +79,7 @@ node scripts/test-model-guide.mjs http://localhost:4173/
 node scripts/verify-pairing-browser.mjs http://localhost:4173/
 node scripts/verify-donor-browser.mjs http://localhost:4173/
 node scripts/verify-paper-threshold-browser.mjs http://localhost:4173/
+node scripts/verify-paper-resume-browser.mjs http://localhost:4173/
 node scripts/verify-paper-history-browser.mjs http://localhost:4173/ http://localhost:5176/
 node scripts/verify-research-browser.mjs http://localhost:4173/
 node scripts/verify-protocol-browser.mjs http://localhost:4173/

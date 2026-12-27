@@ -100,6 +100,8 @@ export function mountPaperLab(
         Math.round((v - control.min) / control.step),
     ) < 1e-6;
   const validated = (initial) => ({
+    resumeAt:
+      typeof initial.resumeAt === "string" ? initial.resumeAt : "parameter",
     value: validValue(initial.value) ? initial.value : control.initial,
     reference: validValue(initial.reference) ? initial.reference : null,
     open: initial.open === true,
@@ -551,6 +553,69 @@ export function mountPaperLab(
   }
   const controller = new AbortController();
   const options = { signal: controller.signal };
+  // Stable keys, never viewport offsets or user-supplied selectors. Capturing
+  // here also covers exercises which handle their button clicks locally.
+  const targets = new Map([["parameter", range]]);
+  const keys = new Map();
+  function mark(key, element) {
+    if (!element) return;
+    targets.set(key, element);
+    keys.set(element, key);
+  }
+  mark("donor", one(".pl-donor summary"));
+  mark("pairing", one(".pl-pairing summary"));
+  if (id === "boundary") mark("threshold", one(".pl-bridge summary"));
+  mark("threshold:range", one("#pl-threshold"));
+  mark("compare", one('[data-section="compare"]'));
+  mark("check", one('[data-section="check"]'));
+  for (const [part, selector] of [
+    ["donor", ".pl-donor button"],
+    ["pairing", ".pl-pairing button"],
+    ["threshold", "[data-trial], [data-threshold-test]"],
+    ["compare", "[data-option]"],
+    ["check", "[data-answer]"],
+  ]) {
+    for (const element of all(selector)) {
+      const key = Object.keys(element.dataset)[0];
+      mark(part + ":" + key + ":" + element.dataset[key], element);
+    }
+  }
+  function rememberControl(event) {
+    const element = event.target.closest("button, input, summary");
+    if (!element) return;
+    const action = element.dataset;
+    let key = keys.get(element);
+    if ("openDonor" in action) key = "donor";
+    if ("openPairing" in action) key = "pairing";
+    if ("openThreshold" in action) key = "threshold";
+    if ("again" in action) key = keys.get(one("[data-predict]"));
+    if ("clear" in action) key = "check";
+    if ("reveal" in action)
+      key = keys.get(one('[data-answer][aria-pressed="true"]'));
+    if (action.jump === "source") return;
+    if (action.jump === "compare" || action.jump === "check") key = action.jump;
+    state.resumeAt = key || "parameter";
+  }
+  root.addEventListener("click", rememberControl, {
+    ...options,
+    capture: true,
+  });
+  root.addEventListener("input", rememberControl, {
+    ...options,
+    capture: true,
+  });
+  function resumeWork() {
+    let target = targets.get(state.resumeAt) || range;
+    const panel = target.closest("details");
+    if (panel && !panel.open) target = panel.querySelector("summary");
+    if (target.disabled || !target.getClientRects().length) target = range;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({
+      block: target.matches("summary, section") ? "start" : "center",
+      behavior: "instant",
+    });
+  }
+
   const refreshDonor =
     id === "omiclip" && attachDonor
       ? attachDonor(root, state, save, controller.signal)
@@ -620,7 +685,11 @@ export function mountPaperLab(
       }
       const nudgeTop =
         "nudge" in action ? button.getBoundingClientRect().top : null;
-      if ("jump" in action) return jump(action.jump);
+      if ("jump" in action) {
+        jump(action.jump);
+        if (action.jump !== "source") save();
+        return;
+      }
       if ("option" in action) {
         state.pair = Number(action.option);
         showPair();
@@ -777,6 +846,16 @@ export function mountPaperLab(
     },
     options,
   );
+  const initialPart = startAtDonor
+    ? "donor"
+    : startAtPairing
+      ? "pairing"
+      : startAtThreshold
+        ? "threshold"
+        : compare && !previousEntry
+          ? "compare"
+          : null;
+  if (initialPart) state.resumeAt = initialPart;
   paint();
   const y = history.state?.paperId === id ? history.state?.paperY : undefined;
   if (Number.isFinite(y)) window.scrollTo({ top: y, behavior: "instant" });
@@ -785,15 +864,9 @@ export function mountPaperLab(
   else if (startAtThreshold || startAtPairing)
     one(".pl-bridge")?.scrollIntoView({ block: "start", behavior: "instant" });
   else if (compare) jump("compare");
-  else if (resume) jump("parameter");
+  else if (resume) resumeWork();
   else window.scrollTo({ top: 0, behavior: "instant" });
-  if (
-    (fixed && !previousEntry) ||
-    startAtThreshold ||
-    startAtPairing ||
-    startAtDonor
-  )
-    save();
+  if ((fixed && !previousEntry) || initialPart) save();
   else if (shared) remember();
   return () => {
     clearTimeout(pending);
