@@ -525,95 +525,108 @@ export function toyAdamW(decay: number) {
     const shrink = 0.2 * decay * weight;
     const before = weight;
     weight -= adaptive + shrink;
-    return { g, mhat, vhat, adaptive, shrink, before, after: weight };
+    return { g, m, v, mhat, vhat, adaptive, shrink, before, after: weight };
   });
 }
 function AdamWLab({ step, value }: LabProps) {
   const rows = toyAdamW(value);
   const r = rows[step];
-  const barWidth = (v: number) => Math.abs(v) * 300;
+  const reference = toyAdamW(0)[step];
+  const comparison = [
+    { label: "梯度项", amount: r.adaptive, color: teal },
+    { label: "衰减项", amount: r.shrink, color: "#bf500c" },
+  ];
   return (
-    <LabCanvas label="AdamW 的动量、自适应更新和独立权重衰减">
-      <VizText x={34} y={35} size={15} weight={700}>
-        固定梯度序列 [0.20, −0.05, 0.40, −0.10] · η = 0.20
-      </VizText>
-      {rows.map((row, i) => (
-        <g key={i} opacity={i <= step ? 1 : 0.3}>
-          <rect
-            x={37 + i * 169}
-            y={59}
-            width={152}
-            height={60}
-            rx={10}
-            fill={i === step ? "#e0eee7" : "#f2f5f1"}
-            stroke={i === step ? teal : "#dbe5df"}
-          />
-          <VizText
-            x={52 + i * 169}
-            y={82}
-            size={12}
-          >{`t=${i + 1} · g=${f(row.g)}`}</VizText>
-          <VizText
-            x={52 + i * 169}
-            y={104}
-            size={14}
-            weight={700}
-          >{`θ → ${f(row.after, 3)}`}</VizText>
-        </g>
-      ))}
-      <VizText
-        x={38}
-        y={158}
-        size={13}
-      >{`m̂ = ${f(r.mhat, 3)}   v̂ = ${f(r.vhat, 4)}`}</VizText>
-      <VizText x={38} y={187} size={12}>
-        梯度项 adaptive step
-      </VizText>
-      <rect
-        x={230}
-        y={173}
-        width={barWidth(r.adaptive)}
-        height={20}
-        rx={4}
-        fill={teal}
-      />
-      <VizText x={445} y={188} size={15} fill={teal}>
-        {f(r.adaptive, 4)}
-      </VizText>
-      <VizText x={38} y={229} size={12}>
-        独立项 ηλθ
-      </VizText>
-      <rect
-        x={230}
-        y={215}
-        width={barWidth(r.shrink)}
-        height={20}
-        rx={4}
-        fill={orange}
-        style={transition}
-      />
-      <VizText x={445} y={230} size={15} fill={orange}>
-        {f(r.shrink, 4)}
-      </VizText>
-      <VizNode
-        x={515}
-        y={157}
-        width={167}
-        height={85}
-        label={`θ′ = ${f(r.after, 3)}`}
-        sublabel={`${f(r.before, 3)} − ${f(r.adaptive, 3)} − ${f(r.shrink, 3)}`}
-        active
-      />
-      <VizText x={38} y={289} size={15} weight={700}>
-        θ′ = θ − ηm̂/(√v̂ + ε) − ηλθ
-      </VizText>
-      <VizText x={38} y={320} size={12}>
-        拖动 λ：orange shrink 变化，固定梯度下 m̂ 和 v̂ 不变。
-      </VizText>
-      <VizText x={38} y={341} size={12}>
-        示意学习率放大；实际梯度会随 θ 改变。β₁=0.9，β₂=0.999。
-      </VizText>
-    </LabCanvas>
+    <div
+      className="adam-path"
+      role="region"
+      aria-label="逐步计算 AdamW 的两个更新项"
+    >
+      <div>
+        <ol aria-label="固定梯度下每步更新后的权重">
+          {rows.map((row, i) => (
+            <li key={i} aria-current={i === step ? "step" : undefined}>
+              <span>第 {i + 1} 步</span>
+              <span>g {f(row.g)}</span>
+              <b>θ {f(row.after, 4)}</b>
+            </li>
+          ))}
+        </ol>
+        <svg
+          viewBox="0 0 308 104"
+          role="img"
+          aria-label={`第 ${step + 1} 步，λ = ${value}。梯度项 ${f(r.adaptive, 4)}，衰减项 ${f(r.shrink, 4)}，更新后权重 ${f(r.after, 4)}`}
+        >
+          {[0, 0.2, 0.4].map((n) => (
+            <g key={n}>
+              <path
+                d={`M${72 + 400 * n} 8v68`}
+                stroke="#b4c5d4"
+                strokeDasharray="3 3"
+              />
+              <VizText x={72 + 400 * n} y={94} anchor="middle" size={14}>
+                {n}
+              </VizText>
+            </g>
+          ))}
+          {comparison.map(({ label, amount, color }, i) => (
+            <g key={label} transform={`translate(0,${i * 34})`}>
+              <VizText x={2} y={30} size={16}>
+                {label}
+              </VizText>
+              <rect
+                x={72}
+                y={15}
+                width={amount * 400}
+                height={19}
+                fill={color}
+              />
+              <VizText x={305} y={30} anchor="end" size={16} weight={700}>
+                {f(amount, 4)}
+              </VizText>
+            </g>
+          ))}
+        </svg>
+      </div>
+      <div className="adam-equation">
+        <strong>第 {step + 1} 步 · 原权重减去两项</strong>
+        <p>
+          {f(r.before, 4)} − {f(r.adaptive, 4)} − {f(r.shrink, 4)} ≈{" "}
+          <b>{f(r.after, 4)}</b>
+        </p>
+        <p>
+          从第 1 步就关掉衰减，同一步的权重约为 <b>{f(reference.after, 4)}</b>。
+        </p>
+        <details>
+          <summary>代入这一步的数值</summary>
+          <div>用本步梯度 g = {f(r.g)} 更新两个平均数。</div>
+          <div>
+            m ≈ 0.9 × {f(rows[step - 1]?.m ?? 0, 6)} + 0.1 × ({f(r.g)}) ≈{" "}
+            {f(r.m, 6)}
+          </div>
+          <div>
+            v ≈ 0.999 × {f(rows[step - 1]?.v ?? 0, 8)} + 0.001 × ({f(r.g)})² ≈{" "}
+            {f(r.v, 8)}
+          </div>
+          <div>
+            m̂ = m ÷ (1 − 0.9<sup>{step + 1}</sup>) ≈ {f(r.mhat, 5)}
+          </div>
+          <div>
+            v̂ = v ÷ (1 − 0.999<sup>{step + 1}</sup>) ≈ {f(r.vhat, 6)}
+          </div>
+          <div>
+            梯度项 ≈ 0.2 × {f(r.mhat, 5)} ÷ (√{f(r.vhat, 6)} + ε)
+          </div>
+          <div>
+            衰减项 ≈ 0.2 × {value} × {f(r.before, 4)}
+          </div>
+          <small>
+            β₁ = 0.9，β₂ = 0.999，ε =
+            10⁻⁸。显示值按位取近似，计算使用未舍入的数。
+          </small>
+        </details>
+      </div>
+    </div>
   );
 }
 
@@ -1629,39 +1642,49 @@ export const foundationsClassicalLabs: Record<string, LabDefinition> = {
     render: GradientLab,
   },
   adamw: {
-    title: "自适应步长与独立收缩",
+    title: "权重的变化来自哪两项？",
     englishTitle: "AdamW update decomposition",
     steps: [
       {
-        title: "第一次梯度",
+        title: "第一次更新",
         explanation:
-          "从 θ=2、m=v=0 出发。更新梯度与平方梯度的指数均值，再做 bias correction，得到 m̂ 和 v̂。",
+          "θ 从 2 开始。第一步校正后 m̂ = 0.2，v̂ = 0.04。算梯度项时先给 v̂ 开平方，得到 0.2。拖动 λ，观察哪根条的长度会变。",
       },
       {
-        title: "积累 Momentum",
+        title: "梯度反向",
         explanation:
-          "第二次梯度变负，但 m̂ 仍可能为正：动量保留过去梯度。自适应项用 m̂/(√v̂+ε) 计算。",
+          "当前 g = −0.05。上一步留下的 0.9 × 0.02 仍大于这一次反向的 0.005，所以 m = 0.013 仍为正。即使 λ = 0，权重也会继续减小。",
       },
       {
-        title: "独立 Weight decay",
+        title: "分开算衰减",
         explanation:
-          "绿色条是 adaptive step，橙色条是 ηλθ。AdamW 把权重收缩直接作用于参数，不把 λθ 混入梯度的动量统计。",
+          "衰减项等于 ηλθ，乘的是这一步开始时的权重。固定梯度后，改变 λ 只会改变橙色衰减项和权重轨迹，绿色梯度项保持不变。",
       },
       {
-        title: "继续更新与检查",
+        title: "看累积差距",
         explanation:
-          "四步使用同一公式 θ′=θ−adaptive−decay。调 λ 会改变参数轨迹；调参时仍需联合考察学习率、验证误差与训练预算。",
+          "对照值从第一步就令 λ = 0。最终差距包含之前各步的衰减，不能只看最后一根橙色条。要判断哪条轨迹更好，还得比较验证结果。",
       },
     ],
     parameter: {
-      label: "Weight decay λ",
+      label: "Weight Decay λ",
       min: 0,
       max: 1,
       step: 0.05,
       initial: 0.1,
-      hint: "这里学习率刻意放大为 0.2，方便看清独立收缩项。",
+      hint: "学习率固定为 0.2。先把 λ 从 0.1 拉到 0，再看权重和对照值是否相同。",
     },
-    note: "固定四个梯度隔离 weight decay 的作用；真实梯度取决于参数与 batch。不是建议把示意学习率照搬到模型。",
+    note: "四个梯度是预设的教学数据。真实梯度随权重和样本改变，学习率也应按任务选择。",
+    readoutHeading: "当前这一步 · 两项都从原权重中减去",
+    readout: (decay, step = 0) => {
+      const r = toyAdamW(decay)[step];
+      return [
+        { label: "梯度项", value: f(r.adaptive, 4) },
+        { label: "衰减项", value: f(r.shrink, 4) },
+        { label: "只算衰减的比例", value: Math.round(20 * decay) + "%" },
+        { label: "更新后 θ", value: f(r.after, 4) },
+      ];
+    },
     render: AdamWLab,
   },
   regularization: {

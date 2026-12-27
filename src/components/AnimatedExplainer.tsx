@@ -403,9 +403,12 @@ export default function AnimatedExplainer({
       )}
       {!flow && lab?.readout && (
         <div className="lab-computed-readout">
-          <p>当前参数的完整计算结果 · 图中按步骤展示中间量</p>
+          <p>
+            {lab.readoutHeading ??
+              "当前参数的完整计算结果 · 图中按步骤展示中间量"}
+          </p>
           <dl aria-live={playing ? "off" : "polite"}>
-            {lab.readout(value).map((item) => (
+            {lab.readout(value, current).map((item) => (
               <div key={item.label}>
                 <dt>{item.label}</dt>
                 <dd>{item.value}</dd>
@@ -473,7 +476,18 @@ export default function AnimatedExplainer({
           </button>
         </div>
       )}
-      <div className="animated-explainer-stage" ref={stage}>
+      <div
+        className="animated-explainer-stage"
+        ref={stage}
+        onClick={(event) => {
+          // Keep the selected step still while its arithmetic is being read.
+          if (
+            event.target instanceof Element &&
+            event.target.closest("summary")
+          )
+            setPlaying(false);
+        }}
+      >
         {flow ? (
           <CourseWalkthrough lesson={lesson} step={current} />
         ) : Visualization ? (

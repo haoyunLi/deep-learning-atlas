@@ -1030,3 +1030,39 @@
 @media (prefers-reduced-motion:no-preference) {
   .gd-current { transition: cx .36s, cy .36s; }
 }
+
+.adam-path {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 302px), 1fr));
+  align-items: center;
+  gap: 10px 22px;
+  font-variant-numeric: tabular-nums;
+  color: #183656;
+}
+.adam-path ol {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  padding: 0;
+  margin: 4px 0 10px;
+  list-style: none;
+}
+.adam-path li {
+  display: grid;
+  gap: 2px;
+  font-size: clamp(12px, 2.5vw, 14px);
+  padding: 8px 0;
+  text-align: center;
+  color: #475e76;
+  border-bottom: 2px solid #cad8e5;
+}
+.adam-path li[aria-current] {background: #e0ecef; color:#144f55; border-color:#15695e}
+.adam-path svg {max-width: 420px; margin: auto}
+.adam-equation {font-size: 15px; line-height: 1.7; overflow-wrap: anywhere}
+.adam-equation p {margin: 5px 0}
+.adam-equation b {color: #184998}
+.adam-equation summary {padding: 10px 0; font-weight: 600; cursor: pointer; color:#184998}
+.adam-equation details div {margin-bottom:6px}
+@media (prefers-reduced-motion:no-preference) {
+  .adam-path rect {transition: width .25s}
+}

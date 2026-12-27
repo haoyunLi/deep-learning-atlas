@@ -34,8 +34,8 @@ export const animationCatalog: Record<string, { label: string; hint: string }> =
       hint: "从 0.5 调到 1.5。第一次落点不同，Loss 会变吗？再试 1、2 和 2.2。",
     },
     adamw: {
-      label: "Weight decay λ",
-      hint: "这里学习率刻意放大为 0.2，方便看清独立收缩项。",
+      label: "Weight Decay λ",
+      hint: "学习率固定为 0.2。先把 λ 从 0.1 拉到 0，再看权重和对照值是否相同。",
     },
     regularization: {
       label: "L2 强度 λ",
