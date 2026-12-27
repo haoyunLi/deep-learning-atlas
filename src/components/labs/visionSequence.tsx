@@ -1003,85 +1003,168 @@ function LoRA({ step, value }: LabProps) {
   );
 }
 
+// Keep the same synthetic weights for a given carrier as the class set grows.
+function carrierScores(value: number) {
+  const features = [0.8, -0.3, 0.6];
+  const weights = Array.from({ length: Math.round(value) }, (_, i) =>
+    features.map((_, j) => Math.cos((i + 1) * (j + 1))),
+  );
+  const logits = weights.map((row) =>
+    row.reduce((s, w, j) => s + w * features[j], 0),
+  );
+  const positive = logits.map((z) => Math.exp(z));
+  const total = positive.reduce((a, b) => a + b, 0);
+  return { features, weights, logits, positive, total, ps: softmax(logits) };
+}
+
 function PredictionHead({ step, value }: LabProps) {
-  const count = Math.round(value),
-    features = [0.8, -0.3, 0.6],
-    logits = Array.from({ length: count }, (_, i) =>
-      features.reduce((s, x, j) => s + x * Math.cos((i + 1) * (j + 1)), 0),
-    );
-  const ps = softmax(logits);
+  const { features, weights, logits, positive, total, ps } =
+    carrierScores(value);
+  const count = logits.length;
+  const names = "ABCDE";
+  const percent = (p: number) => (p * 100).toFixed(2) + "%";
+  const baseline = carrierScores(2);
+  const scores = ps.map((p, i) => names[i] + " " + percent(p)).join("，");
   return (
-    <LabCanvas
-      label={`Prediction head projects a 3-dimensional representation to ${count} class logits`}
-    >
-      <VizText x={28} y={34} weight={700}>
-        Prediction head：把表示映射到任务需要的输出
-      </VizText>
-      <VizText x={48} y={76} size={13}>
-        Backbone h ∈ R³
-      </VizText>
-      {features.map((v, i) => (
-        <g key={i}>
-          <circle cx={103} cy={118 + i * 69} r={23} fill={colors[i]} />
-          <VizText
-            x={103}
-            y={123 + i * 69}
-            size={12}
-            anchor="middle"
-            fill="white"
-          >
-            {v}
-          </VizText>
-        </g>
-      ))}
-      {ps.map((p, i) => {
-        const y = 94 + i * 43;
-        return (
-          <g key={i} opacity={opacity(step, 1)}>
-            {features.map((_, j) => (
-              <line
-                key={j}
-                x1={129}
-                y1={118 + j * 69}
-                x2={330}
-                y2={y + 12}
-                stroke={colors[i]}
-                strokeWidth={1}
-                opacity={0.25}
-              />
-            ))}
-            <circle cx={344} cy={y + 12} r={16} fill={colors[i]} />
-            <VizText x={372} y={y + 17} size={12}>
-              {fmt(logits[i])}
-            </VizText>
-            <rect
-              x={448}
-              y={y}
-              width={p * 330}
-              height={24}
-              rx={3}
-              fill={colors[i]}
-              opacity={opacity(step, 2)}
-            />
+    <div className="carrier-scores">
+      <div
+        className="carrier-overview"
+        role="group"
+        aria-label="各家快递的模型概率"
+      >
+        {ps.map((p, i) => (
+          <div key={i}>
+            <b>{names[i]}</b>
+            <span>
+              <i style={{ width: percent(p), backgroundColor: colors[i] }} />
+            </span>
+            <span>{percent(p)}</span>
+          </div>
+        ))}
+      </div>
+      <LabCanvas
+        label={`三项特征映射到 ${count} 个分数。Softmax 概率为 ${scores}`}
+      >
+        <VizText x={28} y={34} weight={700}>
+          从 3 项特征到 {count} 家快递的概率
+        </VizText>
+        <VizText x={48} y={76} size={13}>
+          特征 h
+        </VizText>
+        {features.map((v, i) => (
+          <g key={i}>
+            <circle cx={103} cy={118 + i * 69} r={23} fill={colors[i]} />
             <VizText
-              x={461 + p * 330}
-              y={y + 16}
+              x={103}
+              y={123 + i * 69}
               size={12}
-            >{`${(p * 100).toFixed(0)}%`}</VizText>
+              anchor="middle"
+              fill="white"
+            >
+              {v}
+            </VizText>
           </g>
-        );
-      })}
-      <VizText x={305} y={63} size={13}>{`${count} logits`}</VizText>
-      <VizText x={454} y={63} size={13}>
-        softmax probabilities
-      </VizText>
-      <VizText
-        x={28}
-        y={331}
-        size={13}
-        fill={muted}
-      >{`W ∈ R${count}×³, b ∈ R${count}；示例 b=0。${step === 3 ? "训练时 CE 比较 logits 与标签，梯度回传 head / backbone。" : "滑块改变类别数，head 的输出宽度与概率归一化一起变化。"}`}</VizText>
-    </LabCanvas>
+        ))}
+        {ps.map((p, i) => {
+          const y = 94 + i * 43;
+          return (
+            <g key={i} opacity={opacity(step, 1)}>
+              {features.map((_, j) => (
+                <line
+                  key={j}
+                  x1={129}
+                  y1={118 + j * 69}
+                  x2={246}
+                  y2={y + 12}
+                  stroke={colors[i]}
+                  strokeWidth={1}
+                  opacity={0.25}
+                />
+              ))}
+              <circle cx={262} cy={y + 12} r={16} fill={colors[i]} />
+              <VizText
+                x={262}
+                y={y + 17}
+                anchor="middle"
+                fill="white"
+                weight={700}
+              >
+                {names[i]}
+              </VizText>
+              <VizText x={292} y={y + 17}>
+                {fmt(logits[i])}
+              </VizText>
+              <VizText x={372} y={y + 17}>
+                {positive[i].toFixed(3)}
+              </VizText>
+              <rect
+                x={448}
+                y={y}
+                width={p * 266}
+                height={24}
+                rx={3}
+                fill={colors[i]}
+                opacity={opacity(step, 2)}
+              />
+              <VizText x={457 + p * 266} y={y + 17} size={14}>
+                {percent(p)}
+              </VizText>
+            </g>
+          );
+        })}
+        <VizText x={246} y={76}>
+          公司
+        </VizText>
+        <VizText x={292} y={76}>
+          分数 z
+        </VizText>
+        <VizText x={372} y={76}>
+          exp(z)
+        </VizText>
+        <VizText x={448} y={76}>
+          概率 = exp(z) ÷ {total.toFixed(3)}
+        </VizText>
+        <VizText
+          x={28}
+          y={331}
+          size={13}
+          fill={muted}
+        >{`W 有 ${count} 行、3 列，每家一行。偏置 b = 0。${step === 3 ? "若实际选了 B，损失为 −ln P(B) ≈ " + (-Math.log(ps[1])).toFixed(3) : "固定 h 和原有权重，看加入新选项后分母怎样变化。"}`}</VizText>
+      </LabCanvas>
+      <p className="carrier-interpretation">
+        {step === 3
+          ? `假设实际选了 B，损失 −ln(${ps[1].toFixed(4)}) ≈ ${(-Math.log(ps[1])).toFixed(3)}。`
+          : count === 2
+            ? `只有 A 和 B 时，B 占 ${percent(ps[1])}。再加一家，哪一项会变？`
+            : `从 2 家增至 ${count} 家，分母从 ${baseline.total.toFixed(3)} 增至 ${total.toFixed(3)}。B 的概率从 ${percent(baseline.ps[1])} 降至 ${percent(ps[1])}。`}
+      </p>
+      <details>
+        <summary>跟算 B 的每一步</summary>
+        <p>① 三个特征分别乘上 B 的权重，乘积相加。这里将偏置设为 0。</p>
+        <p className="carrier-math">
+          {features
+            .map((x, j) => `(${x}) × (${weights[1][j].toFixed(4)})`)
+            .join(" + ")}{" "}
+          ≈ {logits[1].toFixed(4)}
+        </p>
+        <p>
+          ② 取指数。exp({logits[1].toFixed(4)}) ≈ {positive[1].toFixed(4)}
+          。每家公司都这样算，再把结果相加。
+        </p>
+        <p className="carrier-math">
+          {positive.map((x) => x.toFixed(4)).join(" + ")} ≈ {total.toFixed(4)}
+        </p>
+        <p>
+          ③ B 占总和的比例为 {positive[1].toFixed(4)} ÷ {total.toFixed(4)} ≈{" "}
+          <strong>{percent(ps[1])}</strong>。只要加入一个正数，分母就变大，B
+          的占比就会下降。
+        </p>
+        <p>
+          这里的权重由 cos(i × j) 生成，行列从 1
+          开始，角度用弧度。真实模型通常从数据学习权重。计算保留原精度，显示值取近似。
+        </p>
+      </details>
+    </div>
   );
 }
 
@@ -1572,37 +1655,46 @@ export const visionSequenceLabs: Record<string, LabDefinition> = {
     render: LoRA,
   },
   "prediction-heads": {
-    title: "为什么换任务要换 head",
+    title: "多一家快递，B 的概率会变吗？",
     englishTitle: "Task prediction head",
     steps: [
       {
         title: "获得表示 · Backbone",
         explanation:
-          "Backbone 给出一个 3 维 feature vector h。它可以来自图像 pooled features 或文本 representation。",
+          "设前面的网络已把订单变成三个数 h = [0.8, −0.3, 0.6]。这些是学到的特征，没有千克或元的单位。图中用模拟值。",
       },
       {
         title: "输出 logits · Linear head",
         explanation:
-          "分类 head 计算 z=Wh+b。C 个互斥类别需要 C 个 logits，本图改变 C 时同步改变 W 的行数。",
+          "加权求和得到分数 z = Wh + b。这里每家用一行权重，三家公司就要三行。B 始终用第二行，所以它的分数没有变。",
       },
       {
         title: "归一化 · Softmax",
         explanation:
-          "Softmax 把 logits 转成总和为 1 的类别概率。增加类别改变分母，所以已有类别的概率也会变化。",
+          "看 B 这一行。每次都用同一个正数（约 1.552） 除以所有公司的指数之和。加入新公司，B 仍然排第一，但要分出去一部分概率。",
       },
       {
         title: "监督与改造 · Task loss",
         explanation:
-          "多类分类常用 CE；多标签可用逐类 sigmoid+BCE，回归 head 则输出连续值。Head 类型由目标与 loss 决定。",
+          "假设实际选了 B。交叉熵（Cross-Entropy）用 B 的概率算损失 −ln P(B)，概率越低，损失越大。若多个标签可同时成立，改用各自独立的 Sigmoid 和 Binary Cross-Entropy。预测金额则回到回归。",
       },
     ],
     parameter: {
-      label: "类别数 C",
+      label: "候选快递公司数",
       min: 2,
       max: 5,
       step: 1,
       initial: 3,
-      hint: "固定 feature 与确定性权重公式，重算当前类别集的 logits 和 softmax。",
+      hint: "从 2 家调到 3 家。只改候选名单，比较 B 的分数和概率。",
+    },
+    readout(value) {
+      const { logits, positive, total, ps } = carrierScores(value);
+      return [
+        { label: "B 的分数", value: logits[1].toFixed(3) },
+        { label: "B 的 exp(z)", value: positive[1].toFixed(3) },
+        { label: "全部 exp(z) 之和", value: total.toFixed(3) },
+        { label: "B 的概率", value: (100 * ps[1]).toFixed(2) + "%" },
+      ];
     },
     note: "Prediction head 负责产生任务输出，与 Transformer 内部的 attention head 是不同概念。",
     render: PredictionHead,

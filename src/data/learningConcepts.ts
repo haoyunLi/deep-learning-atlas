@@ -14,16 +14,43 @@ export const learningConceptLessons: Lesson[] = [
     duration: "10 分钟",
     icon: "◫",
     summary:
-      "Backbone 产生通用特征，prediction head 把它们变成任务需要的 logits、数值或像素标签。",
+      "同一件包裹，问运费要报一个金额，问选了哪家快递要从几家公司里选一家。问题变了，模型最后一步也要变。",
     intuition:
-      "同一本百科可以接不同的答题纸：BERT 读完句子后，分类 head 给整句打标签；token head 给每个词打标签；LM head 给每个位置的词表打分。head 是输出接口，不等于网络的全部能力。",
-    core: "先定义预测单位，再选择聚合方式和输出维度：sequence classification 通常取 pooled/CLS 表示，token classification 保留每个 token，segmentation 保留空间网格，causal LM 在每个位置投影到 vocabulary。Head 常是线性层，也可以是小 MLP 或解码器。输出 logits 通常交给对应 loss；冻结 backbone 并只训练线性 head 才是 linear probe；冻结后训练 MLP 是非线性特征探针，解冻 backbone 则是微调。不要把 prediction head 与 multi-head attention 中的 attention head 混为一谈。",
+      "把模型分成两段。前半段 Backbone 从订单里提取有用的数字，叫特征（features）。最后一段 Prediction head 读取这些数字，给出任务需要的答案。",
+    introduction: {
+      question: "最后一层该输出几个数？",
+      caption: "同一笔模拟订单 · 第 4 课，换一个问题",
+      steps: [
+        ["回归 Regression", "运费多少？沿用上节的单价，2 × 1.2 = 2.4 元。"],
+        [
+          "分类 Classification",
+          "快递选了哪家？设 A、B、C 三选一，每家打一个分。",
+        ],
+        [
+          "原始分数 logits",
+          "模拟打分依次为 −0.04、0.44、−1.63。分数可以为负。",
+        ],
+        [
+          "模型概率 Softmax",
+          "约 36%、57%、7%。B 排第一，但实际选了谁还得看订单。",
+        ],
+      ],
+      explain:
+        "分类例子额外考虑了距离等信息。Softmax 先用指数函数 exp 把每个分数变成正数，再除以这些正数的总和。B 的分数 0.44 因此不能直接读成 44%。",
+      check: [
+        "若要标出照片中每个包裹的位置，整张图只报一个类别够吗？",
+        "不够。整张图的分类只回答“有什么”。若要画出包裹区域，可以让每个像素都回答“属于包裹吗”，这叫语义分割（Semantic segmentation）。",
+      ],
+      experiment:
+        "先只让 A 和 B 竞争，再加入 C。猜一猜，B 的分数不变，概率会怎样？",
+    },
+    core: "先看每份输入要回答几次。用语言模型 BERT 读一句话，整句分类只答一次，常把各位置的信息汇总（pooling）或读取代表整句的 [CLS] 位置。逐词标注要给每个文本单元（token）打分。语言模型的 LM head 则给每个位置的候选词打分。图像分割需要保留空间网格。Head 可以是一层线性映射、小型多层网络（MLP）或解码器。固定 Backbone 后只训练线性层，叫 Linear probe，可以检验现有特征能否直接用。改用 MLP 就是在做非线性探测。一起更新 Backbone 则是微调。Transformer 里的 Attention head 在模型内部混合信息，和末端作答的 Prediction head 分工不同。",
     equation:
       "h = backbone(x);  z = W·pool(h)+b（句级）；zₜ = W·hₜ+b（token/像素级）",
     mechanicsSteps: [
       "写明输入和标签的粒度：一个样本一个标签、每个 token 一个标签、每个像素一个标签，还是下一个 token。",
       "让 backbone 产生隐藏表示 H，并只在需要时做 pooling；token/像素任务若先压成一个向量就丢了位置。",
-      "用 head 把隐藏维度映射到输出维度：K 类得到 K 个 logits，回归得到连续值，LM 得到词表大小的 logits。",
+      "把一个位置的特征映射成答案。每类一个分数时，K 类输出 K 个 logits。二分类也可以只输出一个 logit，配合 Sigmoid。回归输出连续值，LM 给词表中的每个候选打分。",
       "用匹配的 loss 训练 head；若同时训练 backbone，梯度经过 head 回到特征层。验证时检查形状、阈值和每类错误。",
     ],
     whenToUse: [
@@ -73,7 +100,7 @@ export const learningConceptLessons: Lesson[] = [
       "在分类交叉熵前重复 softmax，或在 token 任务错误地只取 CLS，都会让训练与目标错位。",
     ],
     example:
-      "用 BERT 做病历主题分类：取句级表示接 3 类线性 head；做实体抽取时改为对每个 token 输出 BIO logits，并排除 padding 标签。",
+      "用 BERT 给病历分三个主题，每份只选一个，输出 3 个分数。改为标出病历里的药名时，每个 token 都要判断是药名开头、内部还是外部（BIO），补齐长度的空位不计入损失。回到快递订单，哪一列能告诉我们实际选了谁？下一课会看没有这列时还能怎样学习。",
     compareTo: ["attention-heads", "linear-probe", "bert", "loss-functions"],
   },
   {

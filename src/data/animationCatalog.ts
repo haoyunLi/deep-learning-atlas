@@ -114,8 +114,8 @@ export const animationCatalog: Record<string, { label: string; hint: string }> =
       hint: "改变中间维度；α 固定为 1，所以同时包含 α/r 缩放。",
     },
     "prediction-heads": {
-      label: "类别数 C",
-      hint: "固定 feature 与确定性权重公式，重算当前类别集的 logits 和 softmax。",
+      label: "候选快递公司数",
+      hint: "从 2 家调到 3 家。只改候选名单，比较 B 的分数和概率。",
     },
     "attention-heads": {
       label: "Head 指数 e（heads=2ᵉ）",
