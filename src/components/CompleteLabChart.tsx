@@ -120,7 +120,11 @@ export default function CompleteLabChart({
   }
   if (chart.kind === "line") {
     const comparison = baseline.kind === "line" ? baseline : chart;
-    const [lo, hi] = range([...chart.y, ...comparison.y]);
+    const rates = [...chart.y, ...comparison.y];
+    const [lo, hi] =
+      chart.selectedIndex === undefined
+        ? range(rates)
+        : [0, Math.max(...rates, 1e-12)];
     let xmin = Math.min(...chart.x, ...comparison.x),
       xmax = Math.max(...chart.x, ...comparison.x);
     if (xmin === xmax) xmax = xmin + 1;
@@ -136,7 +140,13 @@ export default function CompleteLabChart({
         aria-label={`${label}，曲线可横向滚动`}
       >
         <span className="complete-scroll-hint">
-          蓝色实线＝当前；橙色虚线＝对照。坐标范围同时包含两组。
+          {chart.selectedIndex !== undefined
+            ? "蓝点是当前 t = " +
+              chart.x[chart.selectedIndex] +
+              "，橙圈是对照 t = " +
+              comparison.x[comparison.selectedIndex ?? 0] +
+              "。两者使用同一条学习率曲线。"
+            : "蓝色实线＝当前；橙色虚线＝对照。坐标范围同时包含两组。"}
         </span>
         <svg
           viewBox="0 0 660 340"
@@ -174,7 +184,32 @@ export default function CompleteLabChart({
                 <title>{`${chart.xLabel}=${v}; ${chart.yLabel}=${chart.y[i]}`}</title>
               </circle>
             ))}
-          {[xmin, (xmin + xmax) / 2, xmax].map((v, i) => (
+          {comparison.selectedIndex !== undefined && (
+            <circle
+              data-mark="reference"
+              cx={x(comparison.x[comparison.selectedIndex])}
+              cy={y(comparison.y[comparison.selectedIndex])}
+              r={11}
+              fill="none"
+              stroke={reference}
+              strokeWidth={3}
+            />
+          )}
+          {chart.selectedIndex !== undefined && (
+            <circle
+              data-mark="current"
+              cx={x(chart.x[chart.selectedIndex])}
+              cy={y(chart.y[chart.selectedIndex])}
+              r={7}
+              fill={blue}
+              stroke="white"
+              strokeWidth={2}
+            />
+          )}
+          {(chart.selectedIndex === undefined
+            ? [xmin, (xmin + xmax) / 2, xmax]
+            : chart.x
+          ).map((v, i) => (
             <text key={i} x={x(v)} y={304} textAnchor="middle">
               {displayNumber(v)}
             </text>

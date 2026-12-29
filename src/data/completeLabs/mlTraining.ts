@@ -665,15 +665,15 @@ export const mlTrainingLabs: CompleteLabMap = {
   ),
   "learning-rate-schedules": make(
     "learning-rate-schedules",
-    "Warmup 后，Cosine schedule 怎样缩小一次更新？",
-    "十次optimizer updates，前2步linear warmup到.1，后8步cosine到0；固定θ=3和gradient=6。",
+    "同样的梯度，第 2 次和第 6 次更新会走多远？",
+    "共 10 次更新。前 2 次线性升温（Warmup），峰值为 0.1。后 8 次按余弦曲线下降到 0。四步图每次都从参数 θ = 3 出发，用梯度 6 单独试算一次。",
     control(
-      "Optimizer update index",
+      "更新位置 t（0 为起点）",
       0,
       10,
       1,
       5,
-      "这里计数optimizer.step，不是micro-batch数量。",
+      "先看 2，再看 6，最后比较 0 和 10。两个位置的学习率都是 0，含义一样吗？",
     ),
     (t) => {
       const lr = (k: number) =>
@@ -681,72 +681,90 @@ export const mlTrainingLabs: CompleteLabMap = {
             ? (0.1 * k) / 2
             : 0.05 * (1 + Math.cos((Math.PI * (k - 2)) / 8)),
         rates = range(11).map(lr),
-        eta = lr(t),
-        delta = -eta * 6;
+        eta = rates[t],
+        delta = -eta * 6,
+        fixed = t === 0 ? 3 : 2.4,
+        warm = Math.min(t, 2),
+        decay = t - warm,
+        remaining = 10 - t;
       return {
+        interpretation:
+          t === 0
+            ? "这是起点，还没执行更新。两种方案的 θ 都是 3。第一次更新会用 0.05，固定学习率方案会用 0.1。"
+            : t === 10
+              ? "第 10 次已到衰减终点。学习率为 0，单独试算时 θ 仍为 3。若从头连续走了 10 次，前 9 次的改变量仍然保留。"
+              : `第 ${t} 次${t === 2 ? "达到峰值" : t === 1 ? "正在升温" : "处于衰减段"}。学习率约为 ${fmt(eta)}，这一步让 θ 减少约 ${fmt(-delta)}，从 3 变成约 ${fmt(3 + delta)}。`,
         stages: [
           stage(
-            "数optimizer updates",
-            "Gradient accumulation时，一个update可能包含多个micro-batches。",
-            `t=${t}; warmup=2; total=10`,
-            ["warmup", "decay updates"],
-            [2, 8],
-            "updates",
+            "定位更新次数",
+            "从起点数到所选位置。先数前两次升温，再数已经走过的衰减步。剩下的是还没用的更新次数。三项相加始终是 10。",
+            `t = ${warm} + ${decay} = ${t}，剩余 10 − ${t} = ${remaining}`,
+            ["已升温", "已衰减", "剩余"],
+            [warm, decay, remaining],
+            "次",
           ),
           stage(
-            "计算schedule",
-            "分段公式在t=2连续；这里不含restarts。",
-            `η(t)=${fmt(eta)}`,
-            ["current η"],
+            "读学习率曲线",
+            t === 0
+              ? "横轴为更新位置，纵轴为学习率 η。左端的 0 只是画线起点。改变位置会沿着同一条曲线取值，因此当前与对照曲线重合。"
+              : `横轴为更新位置，纵轴为学习率 η。${t <= 2 ? "升温段每次增加 0.05。" : `在衰减段走了 ${decay}/8，余弦项约为 ${fmt(Math.cos((Math.PI * decay) / 8))}。`}当前和对照在同一条曲线上取值，所以两线重合。`,
+            t <= 2
+              ? `η(${t}) = 0.1 × ${t} / 2 = ${fmt(eta)}`
+              : `η(${t}) = 0.1 × [1 + cos(π × ${decay} / 8)] / 2 ≈ ${fmt(eta)}`,
+            ["所选位置 η"],
             [eta],
-            "learning rate",
-            line(range(11), rates, "optimizer update", "learning rate"),
+            "学习率",
+            line(range(11), rates, "更新位置 t", "学习率 η", t),
           ),
           stage(
-            "结合当前梯度",
-            "Schedule只乘当前gradient，不自动修复错误的gradient。",
-            `Δθ=−η×6=${fmt(delta)}`,
-            ["θ before", "Δθ"],
+            "计算这次改变量",
+            t === 0
+              ? "还没有调用优化器。参数在起点，改变量记为 0。"
+              : "用最简单的 SGD，把梯度乘以学习率，再取相反数。本例梯度为正，因此参数会减小。学习率为 0 时参数不变。显示的数值经过四舍五入，计算时保留完整精度。",
+            t === 0 ? "θ = 3，Δθ = 0" : `Δθ ≈ −${fmt(eta)} × 6 ≈ ${fmt(delta)}`,
+            ["起点 θ", "改变量 Δθ"],
             [3, delta],
-            "parameter",
+            "参数值",
           ),
           stage(
-            "比较固定step size",
-            "同一gradient，.1固定step会改变−.6。",
-            "θnew=3+Δθ",
-            ["Scheduled θ", "Constant η=.1 θ"],
-            [3 + delta, 2.4],
-            "parameter",
+            "对比固定学习率",
+            t === 0
+              ? "两个方案都还没走。移到第 1 次，比较两种学习率产生的差距。"
+              : `两种方案都从 θ = 3 单独试算一步。固定学习率 0.1 时，参数总会减去 0.6。${t === 2 ? "第 2 次两种方案恰好一样。" : "这一次调度方案走得更短。"}图中两项代表两种方案，橙色轮廓对应你保存的更新位置。`,
+            t === 0
+              ? "调度与固定方案的初值均为 3"
+              : `调度后 θ ≈ 3 − ${fmt(-delta)} ≈ ${fmt(3 + delta)}，固定方案 θ = 3 − 0.1 × 6 = 2.4`,
+            ["调度方案", "固定 0.1"],
+            [3 + delta, fixed],
+            "参数值",
           ),
         ],
-        outcomes: [
-          metric("Learning rate", eta),
-          metric("Updated θ", 3 + delta),
-        ],
+        outcomes: [metric("学习率 η", eta), metric("单步后的 θ", 3 + delta)],
       };
     },
     {
       use: [
-        "长训练需要先稳定进入再逐渐收敛时比较warmup+decay。",
-        "实际schedule单位应和optimizer updates保持一致。",
+        "小规模排错时，先用固定学习率确认梯度和参数都在变化。若只在开头几次更新剧烈振荡，再比较加上 Warmup 的效果。",
+        "总更新次数事先确定时，可比较线性衰减和余弦衰减。若停止时间取决于验证结果，可以在每次验证后让 ReduceLROnPlateau 读取指标。",
       ],
       tune: [
-        "先按总updates设置warmup比例，记录实际LR曲线。",
-        "初期loss爆炸先核gradient/初始化，再试更小peak LR或更长warmup。",
+        "先按实际更新次数计算预算。累积 4 个小批次才更新一次时，40 个小批次正好对应 10 次更新，前提是没有跳步。",
+        "固定训练数据量，先把峰值减半试一次。若只在刚开始不稳，再单独延长升温，比较开头的损失和梯度大小。",
       ],
       fail: [
         [
-          "Schedule提前结束",
-          "核batch size/accumulation变化后总updates是否重算。",
-          "以optimizer.step计数并恢复scheduler state。",
+          "学习率提前降到底",
+          "分别数读取的小批次、优化器执行的更新和调度器推进的次数。检查是否每读一批就推进了日程。",
+          "按更新设计的日程只在优化器确实执行后推进。验证时不推进。把首次更新和峰值所在的步数与计划核对。",
         ],
         [
-          "恢复训练后LR跳变",
-          "检查checkpoint是否含scheduler和optimizer state。",
-          "恢复计数并画恢复前后LR。",
+          "恢复训练后学习率突然跳变",
+          "对照中断前后的更新编号与各参数组实际使用的学习率。检查是否只加载了模型权重。",
+          "恢复优化器、调度器和更新计数，用相同输入核对下一次更新与未中断时是否一致。",
         ],
       ],
-      limit: "固定gradient演示单步影响；不预测真实loss曲线或最佳schedule。",
+      limit:
+        "使用无动量、无权重衰减的 SGD。固定梯度用于看清学习率的作用，不能预测真实损失曲线。",
     },
   ),
   "gradient-clipping": make(

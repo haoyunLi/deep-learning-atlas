@@ -247,9 +247,23 @@ export const trainingLanguageExpansionLessons: Lesson[] = [
   {
     id: "learning-rate-schedules",
     source: {
-      label: "PyTorch: CosineAnnealingLR",
+      label: "PyTorch · CosineAnnealingLR",
       url: "https://docs.pytorch.org/docs/stable/generated/torch.optim.lr_scheduler.CosineAnnealingLR.html",
     },
+    supplementarySources: [
+      {
+        label: "PyTorch · How to adjust learning rate",
+        url: "https://docs.pytorch.org/docs/stable/optim.html#how-to-adjust-learning-rate",
+      },
+      {
+        label: "PyTorch · Gradient accumulation",
+        url: "https://docs.pytorch.org/docs/stable/notes/amp_examples.html#gradient-accumulation",
+      },
+      {
+        label: "PyTorch · ReduceLROnPlateau",
+        url: "https://docs.pytorch.org/docs/stable/generated/torch.optim.lr_scheduler.ReduceLROnPlateau.html",
+      },
+    ],
     title: "学习率日程：什么时候迈大步",
     englishTitle: "Learning Rate Schedules & Warmup",
     category: "training",
@@ -257,70 +271,101 @@ export const trainingLanguageExpansionLessons: Lesson[] = [
     duration: "10 分钟",
     icon: "↘",
     summary:
-      "把学习率变成随优化器更新次数变化的函数：先平稳进入训练，再逐步减小步幅。",
+      "同一个参数、同一个梯度，为什么训练到一半时更新的幅度变小了？先手算两次，再看一条完整的学习率曲线。",
     intuition:
-      "同一条山路开始时需要摸清方向，中途可以走快，接近谷底时要缩小步子。Scheduler 规定每一步的尺度，optimizer 决定怎样组合梯度；两者共同决定真实更新。",
-    core: "Warmup 从小学习率升到峰值，随后可用 constant、linear 或 cosine decay。计数单位必须明确是 optimizer update 还是 epoch，梯度累积会改变两者关系。CosineAnnealingLR 本身不包含 warmup，也不自动执行 warm restarts；ReduceLROnPlateau 则由验证指标驱动。",
+      "上一课改变了模型内部的数值。现在看训练时怎样改参数。梯度（Gradient）告诉我们损失沿哪个方向增大。最简单的随机梯度下降（SGD）沿反方向更新，学习率（Learning Rate，η）决定把梯度乘多大。学习率调度器（Scheduler）负责在训练的不同阶段给出不同的 η。",
+    introduction: {
+      question: "梯度都是 6，为什么一次减去 0.6，另一次只减去 0.3？",
+      caption:
+        "每次都从参数 θ = 3 单独试算一步。用没有动量和权重衰减的 SGD，更新后的参数等于原值减去学习率乘梯度。",
+      steps: [
+        [
+          "前两次升温",
+          "先设一个峰值 0.1。起点 t = 0 还没有执行更新。第 1 次用 0.05，第 2 次用 0.1。这段从小到大的过程叫 Warmup。",
+        ],
+        [
+          "第 2 次达到峰值",
+          "学习率为 0.1，改变量是 −0.1 × 6 = −0.6。从 3 出发，更新后是 2.4。",
+        ],
+        [
+          "第 6 次走到衰减中点",
+          "从第 2 次到第 10 次，学习率沿半个余弦波下降到 0。第 6 次恰好在这段的中间，学习率为 0.05。从 3 出发，更新后是 3 − 0.05 × 6 = 2.7。",
+        ],
+      ],
+      explain:
+        "学习率减半，这一步的改变量也减半。比较单步时起点都取 3。真正连续训练时，每一步会接着上一步的结果往下算。",
+      check: [
+        "若从 3 开始连续走前两次，梯度一直是 6。第 2 次结束时，参数会是 2.4 吗？",
+        "第 1 次先得到 3 − 0.05 × 6 = 2.7。第 2 次从 2.7 继续减去 0.6，结果是 2.1。只有把第 2 次单独拿出来从 3 试算，才会得到 2.4。",
+      ],
+      experiment:
+        "把 t 调到 2，核对单步与连续更新的差别。再试 6 和 10，看学习率降到 0 时，以前走过的步子会不会被撤销。",
+    },
+    core: "先确定总更新次数 T 和升温次数 W。前 W 次线性升到峰值，后面可以保持不变、匀速下降，或沿余弦曲线下降。余弦衰减（Cosine Decay）在峰值附近下降较慢，中段较快，接近终点时再次放缓。横轴的单位取决于你何时推进调度器，本例每执行一次优化器更新就推进一次。",
     equation:
-      "warmup: ηt=ηpeak·t/W;  decay: ηt=ηmin+(ηpeak−ηmin)[1+cos(π(t−W)/(T−W))]/2",
+      "当 1 ≤ t ≤ W，η(t) = η峰 × t / W。之后取 u = (t − W) / (T − W)，η(t) = η低 + (η峰 − η低) × [1 + cos(πu)] / 2。本例 T = 10，W = 2，η峰 = 0.1，η低 = 0。",
     mechanicsSteps: [
-      "先确定训练预算 T 是有效 optimizer 更新数。例：每 epoch 400 个 micro-batch，累积 4 次更新一次，10 epochs 共 T=1000 次更新。",
-      "选 warmup W=100、峰值 0.001、最低值 0.00001。约定 t=0 为日程起点，则第 50 个 warmup 位置学习率 0.0005，第 100 个到峰值。",
-      "余下 900 次按余弦下降；t=550 为衰减段中点，学习率是 (0.001+0.00001)/2=0.000505，t=1000 到最低值。",
-      "一次更新中先 forward/backward，再 optimizer.step()；通常随后 scheduler.step() 为下一次更新设置学习率。记录实际 lr，核对框架初始索引与自己的 t 定义。",
-      "如果累积 4 个 micro-batch，只在 optimizer 实际更新后推进一次日程；AMP 跳过非有限梯度更新时，也应避免无条件消耗计划中的有效更新。",
-      "验证不做梯度更新，也不推进按 step 的日程。断点恢复需一起恢复模型、optimizer、scheduler 和更新计数，否则 lr 会突然跳回起点。",
+      "先数数据。遍历一次训练集叫一个 Epoch。一次送进模型的小批次叫 Micro-batch。若每轮有 400 个等大小的小批次，把每 4 批的梯度平均后才更新一次，就叫梯度累积（Gradient Accumulation）。",
+      "再数更新。假设没有跳过或剩余的小批次，每轮执行 400 ÷ 4 = 100 次更新。训练 10 轮，总预算 T = 1000。若每读一批就推进这份日程，才做完 250 次更新就走完了原定的 1000 步。",
+      "把升温次数设为 W = 100，峰值取 0.001，最低值取 0.00001。第 50 次的学习率是 0.001 × 50 / 100 = 0.0005，第 100 次到达峰值。",
+      "衰减段长 900 次。第 550 次时进度 u = (550 − 100) / 900 = 0.5。因为 cos(π/2) = 0，学习率刚好是上下限的平均值 0.000505。第 1000 次到达最低值。",
+      "在 PyTorch 里，先为第 1 次设好学习率。完成前向和反向计算后，读取 optimizer.param_groups 中各组的 lr，调用 optimizer.step()。随后调用按更新设计的 scheduler.step()，准备下一次的值。若先调调度器，可能跳过第一个学习率。",
+      "只数优化器确实执行的步骤。自动混合精度（AMP）检测到非有限梯度时可能跳过更新，这时暂停按更新计数的日程。按验证指标调整的 ReduceLROnPlateau 则在验证后接收指标。",
     ],
     whenToUse: [
-      "大模型训练或预训练微调中，开头易发散、后期 loss 震荡，需要控制不同阶段的更新尺度。",
-      "比较不同 batch、累积次数或训练时长，确保实际学习率曲线仍表达同一个实验。",
+      "刚开始训练容易发散，降低固定学习率后又太慢时，可以先小步升温。若一直训练到后段仍来回振荡，比较加入衰减前后的验证损失。",
+      "训练总量已知时，线性和余弦衰减都容易预先检查。若只是做小样本排错，先用固定学习率，减少需要同时判断的因素。",
     ],
     howToUse: [
-      "先用固定小学习率验证数据、loss 和梯度，再引入 schedule，避免把程序错误当日程问题。",
-      "在训练前画完整 lr 对 optimizer step 曲线，标出 warmup 终点和计划停止点。",
-      "把峰值 lr 与 optimizer、有效 batch、初始化方式一起调；保留每个参数组的实际 lr 日志。",
-      "从 warmup 加 cosine 或 linear decay 的简单基线开始，保持总训练 token 数一致再比较策略。",
-      "恢复训练后检查前几步 lr 与中断前连续；改变总预算时重新定义剩余曲线并记录变更。",
+      "记录每轮小批次数、累积批数和轮数。无法整除时先确定最后不足一组的部分是否也更新，再算总步数。",
+      "画出计划曲线，标记第 1 次、峰值和终点。在日志里同时保存已读小批次数、实际更新编号、各参数组本次使用的 lr、训练损失和梯度大小。",
+      "PyTorch 的 CosineAnnealingLR 本身不含升温。若单独实现前段升温，T_max 要按剩余的衰减跨度设置。本例从峰值到终点有 8 个间隔。核对交界处有没有多用或少用一次峰值。",
+      "在相同数据量下比较固定学习率、升温后线性衰减和升温后余弦衰减。固定优化器、有效批量和初始化，比较多次运行的验证指标。",
+      "保存模型、优化器、调度器和已执行的更新次数。使用 AMP 时也保存梯度缩放器的状态。恢复后核对下一步实际学习率和原计划是否一致。",
     ],
     tuning: [
-      "起步 loss 急升时，先查峰值 lr 与 warmup 长度；延长 warmup 不能拯救始终过大的峰值。",
-      "训练后期仍明显下降可延长预算或提高终点 lr；验证开始恶化时检查过拟合，不能只延长训练。",
-      "有效 batch 变化时不要盲用线性 lr 缩放规则；用短试验比较 loss、梯度范数与验证性能。",
+      "若只在开头几次更新损失急升，比较更长的 Warmup。若每次一到峰值就发散，优先降低峰值并检查输入和梯度是否有限。",
+      "快到终点时训练和验证损失都还在下降，可试延长预算或提高终点学习率。若训练变好而验证持续变差，先排查过拟合。",
+      "改变有效批量后，用短试验重新比较峰值。保留相同的样本或 Token 预算，区分学习率改变和更新次数改变的影响。",
     ],
     settings: [
       {
-        name: "peak learning rate",
-        start: "以所用模型训练配方为中心，做小规模对数扫描。",
+        name: "峰值学习率 Peak LR",
+        start:
+          "从同模型、同优化器已验证的设置出发，可先比较它的 0.5 倍、1 倍和 2 倍。教学例的 0.1 只为方便手算。",
         adjust:
-          "出现连续震荡或发散时降低峰值；稳定但停滞时结合梯度和预算判断是否提高。",
+          "若损失振荡且梯度较大，先降低峰值。若梯度正常但每步改变量极小，再试略高的峰值。",
       },
       {
-        name: "warmup updates W",
-        start: "教学实验可先取总更新的 5%–10%，作为待验证假设。",
-        adjust: "只在起步阶段不稳时延长；预算短而升温占比太大时缩短。",
+        name: "升温次数 W",
+        start:
+          "先比较不升温与用总步数的 5% 或 10% 升温。总预算很短时直接指定次数，保证留出衰减区间。",
+        adjust:
+          "若几乎整个训练都在升温，缩短 W。取 W = 0 时跳过升温公式，避免除以 0。",
       },
       {
-        name: "T / 最低学习率",
-        start: "T 用实际更新数，ηmin 明确为 0 或峰值的小比例。",
+        name: "总更新次数 T 与最低学习率",
+        start:
+          "先算 T。最低学习率可比较 0 和峰值的 1%。最低值为 0 时，最后一次普通 SGD 的参数改变量为 0。",
         adjust:
-          "改累积或总 token 预算后重算 T；计划提前结束时检查是否真正到达衰减区。",
+          "修改累积次数或训练时长后重算 T。若想在终点后继续训练，先定义后续日程并检查衔接，两次调用之间的编号也要对得上。",
       },
     ],
     modifications: [
-      "验证指标停滞时可用 ReduceLROnPlateau；需设定指标方向、patience 与验证频率。",
-      "需要反复探索时比较 cosine warm restarts；重启的是学习率，不默认重置模型参数或 optimizer 状态。",
+      "验证指标停滞时可试 ReduceLROnPlateau。监控验证损失用 mode='min'，监控准确率用 mode='max'。patience 按传入指标的次数计，改变验证频率也会改变等待时长。",
+      "若要周期性升高学习率，可比较 CosineAnnealingWarmRestarts。它重启学习率周期，默认保留模型参数和优化器状态。",
     ],
     limits: [
-      "调度只改变步幅，不能修复错误标签、泄漏、不可学习目标或错误梯度。",
-      "相同日程在不同总 token 数、有效 batch 和 optimizer 下不代表相同训练过程。",
+      "这套手算只适用于简单 SGD。AdamW 还会根据梯度历史和权重衰减调整参数，单看学习率无法确定实际改变量。",
+      "调度器控制步幅，无法修复标签错误、数据泄漏或错误梯度。不同总数据量、有效批量和优化器下，相同曲线也可能产生不同结果。",
     ],
     pitfalls: [
-      "每个 micro-batch 调 scheduler，导致累积 4 次时学习率衰减快 4 倍。",
-      "只恢复权重而不恢复日程和 Adam 状态，随后把性能变化归因于模型本身。",
-      "把 cosine decay 等同于带周期重启的 SGDR，造成训练后段出现意外曲线。",
+      "把 scheduler.step() 后读到的学习率记到刚结束的更新上，日志中的峰值就可能提前一格。",
+      "只加载权重，丢失 Adam 的历史估计和调度位置，恢复后出现性能跳变。",
+      "把 CosineAnnealingLR 当成自动循环重启的日程，或者超过计划终点继续调用并假定学习率始终停在最低值。",
     ],
     example:
-      "训练 1000 次更新，前 100 次 warmup，剩余做余弦衰减。把累积从 4 改为 8 后，若数据遍数不变只剩 500 次更新，应重新决定日程与比较预算。",
+      "每轮 400 个小批次，训练 10 轮。将累积次数从 4 改到 8，总更新次数从 1000 降到 500。若仍想用前 10% 升温，W 要从 100 改到 50。若步数没错，偶尔仍有一次巨大更新，下一课会看怎样限制梯度的长度。",
     compareTo: ["gradient-descent", "adamw", "gradient-clipping"],
   },
   {

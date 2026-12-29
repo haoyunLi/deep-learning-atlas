@@ -68,8 +68,8 @@ export const completeLabCatalog: Record<string, { group: CompleteLabGroup; label
   },
   "learning-rate-schedules": {
     "group": "ml",
-    "label": "Optimizer update index",
-    "hint": "Warmup 后，Cosine schedule 怎样缩小一次更新？"
+    "label": "更新位置 t（0 为起点）",
+    "hint": "同样的梯度，第 2 次和第 6 次更新会走多远？"
   },
   "gradient-clipping": {
     "group": "ml",

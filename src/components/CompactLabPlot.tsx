@@ -120,14 +120,41 @@ export default function CompactLabPlot({
         )
         .join(" ");
     const same = points(current) === points(reference);
+    const marked =
+      current.selectedIndex !== undefined &&
+      reference.selectedIndex !== undefined;
+    const focus = (line: typeof current, isRef: boolean) => {
+      const index = line.selectedIndex;
+      if (index === undefined) return null;
+      return (
+        <circle
+          data-mark={isRef ? "reference" : "current"}
+          cx={4 + (292 * (line.x[index] - left)) / (right - left || 1)}
+          cy={120 - (114 * (line.y[index] - lo)) / (hi - lo || 1)}
+          r={isRef ? 9 : 5.5}
+          stroke={isRef ? "#ab531b" : "white"}
+          strokeWidth={2}
+          fill={isRef ? "none" : "#245fbd"}
+        />
+      );
+    };
     return (
       <div className="compact-chart">
         <div className="compact-caption">
           {current.yLabel} · {fmt(lo)} 至 {fmt(hi)}
-          <span>{same ? "两线重合" : "实线当前 / 虚线对照"}</span>
+          <span>
+            {marked
+              ? "蓝点 t = " +
+                current.selectedIndex +
+                " / 橙圈 t = " +
+                reference.selectedIndex
+              : same
+                ? "两线重合"
+                : "实线当前 / 虚线对照"}
+          </span>
         </div>
         <svg
-          viewBox="0 0 300 124"
+          viewBox={marked ? "-8 -7 316 140" : "0 0 300 124"}
           role="img"
           aria-label={
             current.yLabel +
@@ -152,6 +179,8 @@ export default function CompactLabPlot({
             stroke="#245fbd"
             strokeWidth={2.5}
           />
+          {focus(reference, true)}
+          {focus(current, false)}
         </svg>
         <div className="compact-caption">
           {fmt(left)}

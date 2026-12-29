@@ -10,7 +10,14 @@ export type LabControl = {
 export type LabMetric = { label: string; value: number; unit?: string };
 export type LabChart =
   | { kind: "bars"; labels: string[]; values: number[]; unit: string }
-  | { kind: "line"; x: number[]; y: number[]; xLabel: string; yLabel: string }
+  | {
+      kind: "line";
+      selectedIndex?: number;
+      x: number[];
+      y: number[];
+      xLabel: string;
+      yLabel: string;
+    }
   | {
       kind: "matrix";
       rows: string[];
@@ -70,7 +77,15 @@ export const line = (
   y: number[],
   xLabel: string,
   yLabel: string,
-): LabChart => ({ kind: "line", x, y, xLabel, yLabel });
+  selectedIndex?: number,
+): LabChart => ({
+  kind: "line",
+  x,
+  y,
+  xLabel,
+  yLabel,
+  ...(selectedIndex === undefined ? {} : { selectedIndex }),
+});
 export const matrix = (
   rows: string[],
   columns: string[],

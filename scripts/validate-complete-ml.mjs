@@ -223,6 +223,26 @@ for (const [id, lab] of Object.entries(labs)) {
       );
       assert.ok(outcome(id, parameter, 1) <= 1);
     }
+    if (id === "learning-rate-schedules") {
+      const t = parameter,
+        curve = result.stages[1].chart;
+      const eta =
+        t <= 2 ? t / 20 : Math.cos((Math.PI * (t - 2)) / 16) ** 2 / 10;
+      assert.equal(curve.selectedIndex, t);
+      close(curve.y[t], eta, "rate at selected position");
+      close(result.outcomes[1].value, 3 - 6 * eta, "isolated SGD");
+      close(
+        total(result.stages[0].chart.values),
+        10,
+        "warmup + decay + remaining",
+      );
+      close(
+        result.stages[3].chart.values[1],
+        t === 0 ? 3 : 2.4,
+        "fixed rate anchor",
+      );
+      close(total(curve.y), 0.5, "area under ten discrete updates");
+    }
     if (id === "layer-normalization") {
       const z = result.stages[2].chart.values;
       const avg = (4 + parameter) / 3;

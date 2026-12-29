@@ -1,3 +1,7 @@
+import UpdateTimeline, {
+  readAccumulation,
+  scheduleReading,
+} from "./UpdateTimeline";
 import LayerShift, { compareShift, readShift } from "./LayerShift";
 import BatchUpdate, { previewUpdate, readMomentum } from "./BatchUpdate";
 import CompactLabPlot, { LabOutcome } from "./CompactLabPlot";
@@ -254,6 +258,13 @@ export function CompleteLabPlayer({
   const [updateOpen, setUpdateOpen] = useState(
     saved.batchPreview?.open ?? false,
   );
+  const isSchedule = lessonId === "learning-rate-schedules";
+  const [accumulation, setAccumulation] = useState(() =>
+    readAccumulation(saved.schedulePreview?.accumulation),
+  );
+  const [timelineOpen, setTimelineOpen] = useState(
+    saved.schedulePreview?.open ?? false,
+  );
   const isLN = lessonId === "layer-normalization";
   const [shift, setShift] = useState(() =>
     readShift(saved.layerPreview?.shift),
@@ -274,6 +285,9 @@ export function CompleteLabPlayer({
           step,
           speed,
           offsets: offsets.current,
+          ...(isSchedule
+            ? { schedulePreview: { open: timelineOpen, accumulation } }
+            : {}),
           ...(isLN ? { layerPreview: { open: shiftOpen, shift } } : {}),
           ...(isBN ? { batchPreview: { open: updateOpen, momentum } } : {}),
         }),
@@ -287,6 +301,9 @@ export function CompleteLabPlayer({
       isBN,
       updateOpen,
       momentum,
+      isSchedule,
+      timelineOpen,
+      accumulation,
       isLN,
       shiftOpen,
       shift,
@@ -312,6 +329,11 @@ export function CompleteLabPlayer({
   const baseline = useMemo(() => lab.calculate(reference), [lab, reference]);
   const stage = result.stages[step],
     compare = baseline.stages[step];
+  const curve = result.stages[1].chart;
+  const trajectory =
+    isSchedule && curve.kind === "line"
+      ? scheduleReading(curve.y, values.p, accumulation)
+      : undefined;
   function selectStep(next: number) {
     setPlaying(false);
     setStep(next);
@@ -366,6 +388,8 @@ export function CompleteLabPlayer({
     setUpdateOpen(false);
     setShift(1);
     setShiftOpen(false);
+    setTimelineOpen(false);
+    setAccumulation(4);
     setValues({ ...defaults });
     setReference({ ...defaults });
     selectStep(0);
@@ -380,6 +404,7 @@ export function CompleteLabPlayer({
       referenceParameters: reference,
       current: result,
       reference: baseline,
+      ...(trajectory ? { trajectory } : {}),
       ...(shiftComparison ? { shiftComparison } : {}),
       ...(preview ? { oneBatchPreview: preview } : {}),
     };
@@ -438,6 +463,26 @@ export function CompleteLabPlayer({
           </label>
         ))}
       </div>
+      {trajectory && (
+        <UpdateTimeline
+          reading={trajectory}
+          reference={reference.p}
+          open={timelineOpen}
+          onOpen={(open) => {
+            setTimelineOpen(open);
+            if (open) setPlaying(false);
+          }}
+          onPick={(p) => {
+            setValues({ p });
+            setPlaying(false);
+            setNotice("");
+          }}
+          onCount={(n) => {
+            setAccumulation(n);
+            setPlaying(false);
+          }}
+        />
+      )}
       {result.alerts && <AlertCounts {...result.alerts} />}
       {result.errorGroups && (
         <table className="decision-grid shift-counts">
