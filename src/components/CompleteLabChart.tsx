@@ -40,10 +40,12 @@ const range = (values: number[]) => {
 export default function CompleteLabChart({
   chart,
   baseline,
+  exactBarRange = false,
   label,
 }: {
   chart: LabChart;
   baseline: LabChart;
+  exactBarRange?: boolean;
   label: string;
 }) {
   if (chart.kind === "matrix") {
@@ -224,7 +226,11 @@ export default function CompleteLabChart({
   const comparison = baseline.kind === "bars" ? baseline : chart;
   // Preserve labels added/removed by a parameter; absence is never silently turned into zero.
   const labels = [...new Set([...chart.labels, ...comparison.labels])];
-  const [lo, hi] = range([...chart.values, ...comparison.values]);
+  const values = [...chart.values, ...comparison.values];
+  const [lo, hi] =
+    exactBarRange && values.some((v) => v !== 0)
+      ? [Math.min(0, ...values), Math.max(0, ...values)]
+      : range(values);
   const x = (v: number) => 178 + ((v - lo) / (hi - lo)) * 416;
   const height = 85 + labels.length * 66;
   return (

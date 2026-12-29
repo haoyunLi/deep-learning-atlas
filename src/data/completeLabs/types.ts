@@ -36,6 +36,17 @@ export type LabCalculation = {
   stages: LabStage[];
   outcomes: LabMetric[];
   interpretation?: string;
+  rounding?: {
+    k: number;
+    scale: number;
+    quantum: number;
+    largeScaled: number;
+    overflow: boolean;
+    units: number;
+    rounded: number;
+    restored: number;
+    relativeError: number;
+  };
   alerts?: { tp: number; fp: number; fn: number; tn: number };
   errorGroups?: {
     label: string;

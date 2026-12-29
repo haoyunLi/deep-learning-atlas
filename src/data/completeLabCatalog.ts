@@ -79,7 +79,7 @@ export const completeLabCatalog: Record<string, { group: CompleteLabGroup; label
   "mixed-precision": {
     "group": "ml",
     "label": "Loss scale exponent k",
-    "hint": "Loss scaling 怎样保住很小的 gradient？"
+    "hint": "放大多少倍，才能让这个梯度避开 0？"
   },
   "language-model-evaluation": {
     "group": "ml",

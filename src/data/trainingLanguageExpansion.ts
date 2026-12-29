@@ -505,26 +505,71 @@ export const trainingLanguageExpansionLessons: Lesson[] = [
       label: "PyTorch: Automatic Mixed Precision examples",
       url: "https://docs.pytorch.org/docs/stable/notes/amp_examples.html",
     },
-    title: "混合精度：把位数花在需要的地方",
+    supplementarySources: [
+      {
+        label: "NVIDIA · Train With Mixed Precision",
+        url: "https://docs.nvidia.com/deeplearning/performance/mixed-precision-training/index.html",
+      },
+      {
+        label: "PyTorch · Gradient Scaling",
+        url: "https://docs.pytorch.org/docs/stable/amp.html#gradient-scaling",
+      },
+      {
+        label: "PyTorch · Floating-point data types",
+        url: "https://docs.pytorch.org/docs/stable/tensor_attributes.html",
+      },
+    ],
+    title: "混合精度：小梯度怎样避开舍入到零？",
     englishTitle: "Automatic Mixed Precision (AMP)",
     category: "training",
     level: "进阶",
     duration: "11 分钟",
     icon: "½",
     summary:
-      "让适合的运算使用 FP16/BF16，关键统计保留足够精度；FP16 训练用 loss scaling 保护小梯度。",
+      "同一个梯度，直接存成 FP16 会变成 0，先放大再还原却能保留下来。算一次舍入误差，再决定何时用 FP16、BF16 或 FP32。",
     intuition:
-      "草图可用较粗刻度快速计算，关键合计再用细刻度。混合精度给不同算子分配不同数值格式，而不是把整个训练流程一律压成 16 位。",
-    core: "Autocast 按设备与算子策略选择计算 dtype。典型 AMP 保留 FP32 模型参数与优化器状态，矩阵乘法等适用运算使用 FP16/BF16，敏感归约选择更稳定精度。FP16 指数范围较窄，GradScaler 将 loss 放大后反传，再在更新前还原梯度；BF16 的指数范围更宽，通常不需要 loss scaling，但有效尾数更少。",
+      "上一课限制了过大的梯度。现在看另一个极端。计算机只能用有限的二进制位记录一个数，两处刻度之间的值要舍入到某个刻度。反向传播时，某个本来很小的非零梯度可能落到 0 上，这里就丢掉了它对更新的贡献。",
+    introduction: {
+      question: "先乘 256 再除以 256，为什么结果会变？",
+      caption:
+        "假设反向传播中有一个梯度 g = 0.00000001，写成 1e−8，也就是 1 × 10⁻⁸。让它经过一次 16 位浮点数（FP16）的舍入，再用更高精度还原。",
+      steps: [
+        [
+          "直接存",
+          "FP16 在 0 附近最小的正刻度是 q = 2⁻²⁴，也就是 1 ÷ 2²⁴，约为 5.96e−8。原值只有 g ÷ q ≈ 0.168 格，离 0 更近，存下来就是 0。",
+        ],
+        [
+          "放大损失",
+          "在反向传播前把损失乘 2⁸ = 256。损失的变化率也会放大 256 倍。于是这个梯度在舍入前变成 2.56e−6，相当于 42.94967296 格。",
+        ],
+        [
+          "舍入再还原",
+          "离它最近的是第 43 格。用 43 × q 表示这个值，再除以 256，得到约 1.00117e−8。中间那次舍入让乘除没有完全抵消。",
+        ],
+        [
+          "核对误差",
+          "把偏差的绝对值除以原值，得到相对误差。直接存的误差是 1，也就是 100%。放大再还原后约为 0.001172，写成百分数约为 0.117%。",
+        ],
+      ],
+      explain:
+        "这种做法叫损失缩放（Loss Scaling）。如果先把梯度存成 0，再把 0 乘 256，丢掉的信息就找不回来了。",
+      check: [
+        "只把倍数从 256 改为 512，误差一定变小吗？",
+        "这次不会。85.89934592 格舍入到 86 格，而 86 ÷ 512 和 43 ÷ 256 相等。两个设置还原出的梯度完全相同。",
+      ],
+      experiment:
+        "先把 k 设为 0，代表不放大。逐步调到 2，找出第一次能保住非零值的位置。再对照 8 和 9，看还原后的读数。",
+    },
+    core: "自动混合精度（Automatic Mixed Precision，AMP）让不同运算选用不同的数值格式。Autocast 可以让矩阵乘法用较省空间的 16 位格式，让部分对误差敏感的计算保留 32 位浮点数（FP32）。GradScaler 另外负责动态调整损失缩放倍数。两者可以分别使用。",
     equation:
-      "Lscaled = s·L;  gscaled = s·∇θL;  g = gscaled/s;  finite(g) 才执行更新",
+      "设损失为 L，缩放倍数为 s。理想情况下 ∇(sL) = s × g。这里模拟一次 FP16 舍入，得到 g′ = round(s × g ÷ q) × q ÷ s。round 取最近整数，q 是零附近相邻两格的间距。",
     mechanicsSteps: [
-      "从 FP32 基线开始，记录固定输入的 loss 与验证指标。例：X[16,128,512] 进入 Linear 权重 [2048,512]，输出 [16,128,2048]；AMP 不改变这些形状。",
-      "在 torch.autocast(device_type=..., dtype=...) 中执行 forward 与 loss。支持的矩阵乘法以低精度运行，其他算子依据 autocast 规则选精度；不需先对整个模型调用 half()。",
-      "FP16 训练构建 torch.amp.GradScaler。若真实梯度约 1e−8，放大 1024 后约 1e−5，更容易在 FP16 中保留下来；这不能修复 forward 已经溢出的数。",
-      "调用 scaler.scale(loss).backward()，通常把 backward 放在 autocast 区域外。梯度累积期间保持同一个 scale，并按有效 batch 的 loss 归约方式处理。",
-      "更新前若要检查或裁剪梯度，先 scaler.unscale_(optimizer)；随后 scaler.step(optimizer) 检查非有限梯度，正常则更新，有问题则跳过，再 scaler.update() 调节 scale。",
-      "验证和推理可在 inference_mode 与 autocast 下运行，不需要 GradScaler，因为没有反向梯度。比较任务指标和实际吞吐，确认数值格式与硬件支持匹配。",
+      "先用 FP32 跑通相同的输入，记录损失和验证指标。例如 16 条序列各有 128 个位置，每个位置有 512 个特征。输入 [16,128,512] 经过权重形状为 [2048,512] 的 Linear 层，输出 [16,128,2048]。AMP 不改变这些形状。",
+      "以支持 FP16 的 CUDA 设备为例。训练开始时创建一次 scaler = torch.amp.GradScaler('cuda')，跨批次复用。每次新一轮更新开始时用 optimizer.zero_grad() 清空旧梯度。",
+      "在 with torch.autocast(device_type='cuda', dtype=torch.float16) 的作用域内做前向计算并求损失。由框架按算子选择精度，模型参数仍保留 FP32，无需先把整个模型转为 half()。",
+      "离开 Autocast 作用域再调用 scaler.scale(loss).backward()。若把 4 个等大小批次的平均损失合并为一次更新，每批用 loss / 4 反传，期间保持同一个缩放倍数。",
+      "累积完成后，若需裁剪，先用 scaler.unscale_(optimizer) 还原一次，再按上一课的方法裁剪。调用 scaler.step(optimizer) 时，若先前没有手动还原，它会先还原。还原时如检测到 Inf 或 NaN，优化器跳过这次更新。最后用 scaler.update() 调整下一轮的倍数。",
+      "验证和推理时调用 model.eval()，可结合 torch.inference_mode() 和 Autocast。没有反向传播，就不用 GradScaler。用相同输入比较任务质量、显存和运行速度。",
     ],
     whenToUse: [
       "GPU 支持低精度矩阵运算，训练受显存、算力或内存带宽限制。",
@@ -538,8 +583,8 @@ export const trainingLanguageExpansionLessons: Lesson[] = [
       "报告 peak memory、每秒有效 token 数和验证质量；AMP 不保证所有模型、设备都更快或显存减半。",
     ],
     tuning: [
-      "BF16 支持良好时可先试 BF16，特别是数值范围较大的预训练模型；仍需观察精度损失。",
-      "频繁跳步时定位 forward 激活和梯度中第一个异常点，必要时把局部运算移到 FP32。",
+      "FP16 和 BF16 都用 16 位。决定数值范围的指数分别占 5 位和 8 位，决定相邻刻度疏密的小数部分分别占 10 位和 7 位。BF16 能覆盖更大的范围，在 1 附近的刻度却更粗。设备支持时，数值范围较大的预训练模型可以先试 BF16。",
+      "遇到非有限梯度时，动态缩放通常会调低倍数。连续多次正常后才尝试提高。若持续跳步，定位第一个异常值。前向计算已经溢出时，调整反向缩放倍数无法修复它。",
       "吞吐提升后再调整 batch 或序列长度，每次保持总 token 预算与验证条件可比较。",
     ],
     settings: [
@@ -576,7 +621,7 @@ export const trainingLanguageExpansionLessons: Lesson[] = [
       "无条件 scheduler.step()，忽略 scaler 可能跳过 optimizer 更新，导致日程和权重更新不同步。",
     ],
     example:
-      "同一 [16,128,512] 输入用 FP32 与 BF16 跑 100 次有效更新，对比 loss 走势与验证准确率。若显存下降但吞吐不升，检查是否数据加载或小算子开销占主导。",
+      "同一 [16,128,512] 输入用 FP32 与 BF16 跑 100 次有效更新，对比 loss 走势与验证准确率。若显存下降但吞吐不升，检查是否数据加载或小算子开销占主导。下一课换到语言模型。训练跑得快，怎样判断它预测下一个词元（Token）的能力有没有变好？",
     compareTo: ["gradient-clipping", "adamw", "kv-cache"],
   },
   {

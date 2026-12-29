@@ -861,15 +861,15 @@ export const mlTrainingLabs: CompleteLabMap = {
   ),
   "mixed-precision": make(
     "mixed-precision",
-    "Loss scaling 怎样保住很小的 gradient？",
-    "固定真实gradient=1e−8，按FP16 subnormal间距2⁻²⁴量化；模拟scale→round→unscale，假设硬件保留subnormal。",
+    "放大多少倍，才能让这个梯度避开 0？",
+    "固定梯度 g = 1e−8。在 FP16 靠近 0 的这段刻度上，每格 q = 2⁻²⁴。只在放大后舍入一次，再用更高精度除回去。",
     control(
       "Loss scale exponent k",
       0,
       12,
       1,
       8,
-      "scale=2^k；这里不模拟overflow或dynamic scaler。",
+      "放大倍数 s = 2ᵏ。k 从 0 开始时 s = 1，每向右移一格，倍数翻一番。",
     ),
     (k) => {
       const g = 1e-8,
@@ -877,72 +877,97 @@ export const mlTrainingLabs: CompleteLabMap = {
         quantum = 2 ** -24,
         raw = Math.round(g / quantum) * quantum,
         scaled = g * s,
-        stored = Math.round(scaled / quantum) * quantum,
-        restored = stored / s;
+        ticks = scaled / quantum,
+        nearest = Math.round(ticks),
+        stored = nearest * quantum,
+        restored = stored / s,
+        error = Math.abs(restored / g - 1),
+        percent = Number(fmt(error * 100, 4)),
+        show = (v: number) => (v === 0 ? "0" : v.toExponential(5));
       return {
+        rounding: {
+          k,
+          scale: s,
+          quantum,
+          // Separate demonstration. These powers of two either fit exactly
+          // or round to infinity, well beyond the FP16 rounding boundary.
+          largeScaled: 128 * s,
+          overflow: 128 * s > 65504,
+          units: ticks,
+          rounded: nearest,
+          restored,
+          relativeError: error,
+        },
+        interpretation:
+          nearest === 0
+            ? `放大到 ${s} 倍后仍只有 ${fmt(ticks, 3)} 格。离 0 最近，梯度完全丢失。试着把 k 调到 2。`
+            : k === 2
+              ? "放大到 4 倍，第一次跨过半格。保住了非零值，但还原后比原值大约 49%，还不够准。"
+              : `放大到 ${s} 倍，舍入到第 ${nearest} 格。还原后比原值${restored > g ? "大" : "小"}约 ${percent}%。` +
+                (k >= 8 && k <= 11 ? "在 k = 8 到 11 之间，格数和倍数同步翻倍，误差保持不变。" : ""),
         stages: [
           stage(
-            "直接存很小的gradient",
-            "g小于半个FP16 subnormal量化间距时可能round为0。",
-            `quantum=2^−24=${quantum.toExponential(3)}`,
-            ["true g", "direct FP16"],
+            "直接存",
+            "先看不放大的情况。真实梯度不到半格，舍入到 0。这是下溢（Underflow）造成信息丢失的一个例子。改变 k 不影响这一步。",
+            "g ÷ q = 1e−8 ÷ 2⁻²⁴ = 0.16777216 格，取最近整数得 0",
+            ["原值", "直接存入"],
             [g, raw],
-            "gradient",
+            "梯度",
           ),
           stage(
-            "先放大loss与gradient",
-            "链式法则让gradient乘相同scale。",
-            `gscaled=1e−8×2^${k}=${scaled.toExponential(3)}`,
-            ["scaled gradient"],
+            "放大损失",
+            "反向传播前先乘一个常数。按链式法则，损失对参数的变化率也会乘上这个常数。此处画的是舍入前的值。",
+            `s = 2^${k} = ${s}，s × g = ${s} × 1e−8 = ${show(scaled)}`,
+            ["放大后"],
             [scaled],
-            "scaled gradient",
+            "梯度",
           ),
           stage(
-            "量化后再unscale",
-            "此简化模拟只覆盖subnormal rounding，不覆盖所有FP16 binade。",
-            `grestored=round(gscaled/quantum)×quantum/${s}`,
-            ["restored", "true"],
+            "舍入再还原",
+            `用放大后的值除以每格间距，得到 ${ticks.toFixed(8)} 格。取最近整数 ${nearest}，乘回间距得到 FP16 保存的值，再除以 ${s} 还原尺度。`,
+            `g′ = ${nearest} × 2⁻²⁴ ÷ ${s} ≈ ${show(restored)}`,
+            ["还原后", "原值"],
             [restored, g],
-            "gradient",
+            "梯度",
           ),
           stage(
-            "核对相对误差",
-            "Scale不改变理想数学gradient，但可改变有限精度保存结果。",
-            `relative error=|grestored/g−1|=${fmt(Math.abs(restored / g - 1))}`,
-            ["without scale", "with scale"],
-            [1, Math.abs(restored / g - 1)],
-            "relative error",
+            "核对误差",
+            "图和表用比例表示相对误差。1 表示 100%，0 表示完全一致。误差很小时柱子可能看不见，请读旁边的数值。百分数由未舍入的误差计算。",
+            `|g′ ÷ g − 1| ≈ ${Number(fmt(error, 8))} ≈ ${percent}%`,
+            ["不放大", "当前倍数"],
+            [1, error],
+            "误差比例",
           ),
         ],
         outcomes: [
-          metric("Restored gradient", restored),
-          metric("Relative error", Math.abs(restored / g - 1)),
+          metric("还原后的梯度", restored),
+          metric("相对误差（比例）", error),
         ],
       };
     },
     {
       use: [
-        "FP16 backward有underflow风险时使用实现提供的GradScaler。",
-        "BF16指数范围更大，是否使用scaler应按框架和硬件配置判断。",
+        "FP16 反向传播中的微小梯度可能下溢。先对照 FP32，再用框架的 GradScaler 保护梯度。",
+        "BF16 的指数范围更大，通常无需损失缩放。先确认设备支持，再比较验证结果和实际速度。",
       ],
       tune: [
-        "先沿用框架dynamic scaling；记录scale、skipped steps和nonfinite gradients。",
-        "频繁overflow时先核loss scale、危险算子和input magnitude，不只换更大scale。",
+        "先沿用动态缩放，记录每次的倍数、跳过的更新和非有限梯度。此处的 256 是教学例子。",
+        "真实模型同时有很小和很大的梯度。过度放大会让大值溢出。若跳步频繁，先查输入范围和最早出现异常的运算。",
       ],
       fail: [
         [
-          "梯度大量为0",
-          "比较FP32基线，检查underflow与激活饱和。",
-          "尝试AMP标准流程或保留关键算子FP32。",
+          "很多梯度变成 0",
+          "用同一批输入复跑 FP32。若仍为 0，检查激活函数是否进入斜率接近 0 的饱和区。",
+          "若仅在 FP16 出现，检查损失是否在反传前放大，再尝试将敏感的局部运算保留为 FP32。",
         ],
         [
           "裁剪后更新过小",
-          "检查clip是否发生在unscale之前。",
-          "先scaler.unscale，再clip和step。",
+          "若先把放大 256 倍的梯度裁到长度 2，再除以 256，实际长度上限只有 0.0078125。",
+          "累积结束后用 scaler.unscale_(optimizer) 还原，再裁剪，然后调用 scaler.step(optimizer) 和 scaler.update()。",
         ],
       ],
       limit:
-        "只模拟已声明的subnormal round-to-nearest；flush-to-zero硬件和普通FP16间距变化未模拟。",
+        "四步只追踪一个小梯度，假设 FP16 保留次正规数（Subnormal）并按最近刻度舍入。展开算例可另看一个大梯度的溢出风险。真实训练会经过多次运算，动态缩放也会改变倍数。",
     },
   ),
   "language-model-evaluation": make(

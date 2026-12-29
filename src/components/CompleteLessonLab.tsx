@@ -1,3 +1,4 @@
+import PrecisionRuler from "./PrecisionRuler";
 import GradientVectors, { compareGradients } from "./GradientVectors";
 import UpdateTimeline, {
   readAccumulation,
@@ -259,6 +260,7 @@ export function CompleteLabPlayer({
   const [updateOpen, setUpdateOpen] = useState(
     saved.batchPreview?.open ?? false,
   );
+  const [rulerOpen, setRulerOpen] = useState(saved.rulerOpen ?? false);
   const isClip = lessonId === "gradient-clipping";
   const [displacement, setDisplacement] = useState(saved.displacement ?? false);
   const gradientComparison = isClip
@@ -291,6 +293,7 @@ export function CompleteLabPlayer({
           step,
           speed,
           offsets: offsets.current,
+          ...(rulerOpen ? { rulerOpen } : {}),
           ...(isClip ? { displacement } : {}),
           ...(isSchedule
             ? { schedulePreview: { open: timelineOpen, accumulation } }
@@ -308,6 +311,7 @@ export function CompleteLabPlayer({
       isBN,
       updateOpen,
       momentum,
+      rulerOpen,
       isClip,
       displacement,
       isSchedule,
@@ -397,6 +401,7 @@ export function CompleteLabPlayer({
     setUpdateOpen(false);
     setShift(1);
     setShiftOpen(false);
+    setRulerOpen(false);
     setDisplacement(false);
     setTimelineOpen(false);
     setAccumulation(4);
@@ -414,6 +419,7 @@ export function CompleteLabPlayer({
       referenceParameters: reference,
       current: result,
       reference: baseline,
+      ...(result.rounding ? { rounding: result.rounding } : {}),
       ...(gradientComparison ? { gradientComparison } : {}),
       ...(trajectory ? { trajectory } : {}),
       ...(shiftComparison ? { shiftComparison } : {}),
@@ -474,6 +480,21 @@ export function CompleteLabPlayer({
           </label>
         ))}
       </div>
+      {result.rounding && (
+        <PrecisionRuler
+          reading={result.rounding}
+          open={rulerOpen}
+          onOpen={(open) => {
+            setRulerOpen(open);
+            if (open) setPlaying(false);
+          }}
+          onPick={(p) => {
+            setValues({ p });
+            setPlaying(false);
+            setNotice("");
+          }}
+        />
+      )}
       {gradientComparison && (
         <GradientVectors
           reading={gradientComparison}
@@ -769,6 +790,7 @@ export function CompleteLabPlayer({
         <CompleteLabChart
           chart={stage.chart}
           baseline={compare.chart}
+          exactBarRange={!!result.rounding}
           label={`Step ${step + 1} · ${stage.title}`}
         />
       </div>
