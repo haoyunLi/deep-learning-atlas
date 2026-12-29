@@ -10,6 +10,7 @@ export type LabSession = {
   displacement?: boolean;
   rulerOpen?: boolean;
   scorePreview?: { selected: number; padding: number; open: boolean };
+  ensemblePreview?: { selected: number; truth: number; open: boolean };
   schedulePreview?: { open: boolean; accumulation: number };
   layerPreview?: { open: boolean; shift: number };
   batchPreview?: { open: boolean; momentum: number };
@@ -61,6 +62,11 @@ export function decodeLabSession(
       step: saved.step,
       speed: saved.speed,
       ...(saved.rulerOpen === true ? { rulerOpen: true } : {}),
+      ...(typeof saved.ensemblePreview?.open === "boolean" &&
+      [0, 1, 2].includes(saved.ensemblePreview.selected) &&
+      [0, 1].includes(saved.ensemblePreview.truth)
+        ? { ensemblePreview: saved.ensemblePreview }
+        : {}),
       ...(typeof saved.scorePreview?.open === "boolean" &&
       [0, 1, 2].includes(saved.scorePreview.selected) &&
       [0, 1, 3].includes(saved.scorePreview.padding)

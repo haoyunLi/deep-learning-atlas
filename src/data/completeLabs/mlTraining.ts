@@ -1064,15 +1064,15 @@ export const mlTrainingLabs: CompleteLabMap = {
   ),
   "deep-ensembles": make(
     "deep-ensembles",
-    "平均预测相同，成员分歧为什么不同？",
-    "三个binary members的positive probabilities=[.5−d,.5,.5+d]，平均始终.5。",
+    "迟到概率平均都是 0.5，三个模型的意见有多接近？",
+    "同一个包裹，模型 1、2、3 的迟到概率依次为 0.5 − d、0.5、0.5 + d。准时概率是 1 减去各自的迟到概率。",
     control(
-      "Member spread d",
+      "两侧成员偏离 0.5 的幅度 d",
       0,
       0.45,
       0.05,
       0.3,
-      "只改变成员分歧，保持ensemble平均概率不变。",
+      "每向右一格，模型 1 的迟到概率降低 0.05，模型 3 升高 0.05。d 只用于构造示例，真实成员的概率需要训练后读出。",
     ),
     (d) => {
       const ps = [0.5 - d, 0.5, 0.5 + d],
@@ -1080,36 +1080,47 @@ export const mlTrainingLabs: CompleteLabMap = {
         h = binaryEntropy(0.5),
         mi = h - mean(hs);
       return {
+        ensemble: {
+          probabilities: ps,
+          entropies: hs,
+          predictive: h,
+          within: mean(hs),
+          disagreement: mi,
+        },
+        interpretation:
+          d === 0
+            ? "三个成员都给迟到和准时各一半概率。每个成员都拿不准，但它们看法完全一致，所以分歧为 0。"
+            : `第一个和第三个成员的迟到概率相差 ${fmt(2 * d, 2)}。平均概率仍为 0.5，知道是哪位成员在预测，平均可减少 ${fmt(mi)} nat 的不确定性。`,
         stages: [
           stage(
             "成员概率",
-            "本例所有members等权。",
-            "p=[.5−d,.5,.5+d]",
-            ["member1", "member2", "member3"],
+            "每根柱对应一个模型。只读迟到这一类，三个模型的概率不用加到 1。每个模型自己的迟到和准时概率加起来才是 1。",
+            `p = [0.5 − ${fmt(d, 2)}, 0.5, 0.5 + ${fmt(d, 2)}] = [${fmt(ps[0], 2)}, 0.50, ${fmt(ps[2], 2)}]`,
+            ["模型 1", "模型 2", "模型 3"],
             ps,
             "probability",
           ),
           stage(
             "平均概率",
-            "先平均probabilities，不是先平均logits。",
-            "pbar=mean(p)=.5",
-            ["mean positive", "mean negative"],
+            "给三个成员同样的权重。先取各自的概率，再按类别平均。第一根柱是迟到概率，第二根柱是准时概率。两侧成员的变化刚好抵消。",
+            `迟到概率 = (${fmt(ps[0], 2)} + 0.50 + ${fmt(ps[2], 2)}) ÷ 3 = 0.5`,
+            ["迟到", "准时"],
             [0.5, 0.5],
             "probability",
           ),
           stage(
             "计算成员熵",
-            "每个member内部的犹豫和成员之间的分歧不同。",
-            "H(p)=−p ln p−(1−p)ln(1−p)",
-            ["H1", "H2", "H3"],
+            "每个成员把迟到和准时两种结果的对数损失按自己的概率加权。这个平均值叫熵（Entropy）。越接近五五开，熵越大。两侧成员的概率恰好对调，熵始终相同。",
+            `H₁ = −${fmt(ps[0], 2)} × ln(${fmt(ps[0], 2)}) − ${fmt(ps[2], 2)} × ln(${fmt(ps[2], 2)}) ≈ ${fmt(hs[0])}`,
+            ["H₁", "H₂", "H₃"],
             hs,
             "nats",
           ),
           stage(
-            "分解finite mixture",
-            "H(mean p)−mean H是label/member-index MI。",
-            `disagreement=${fmt(h)}−${fmt(mean(hs))}=${fmt(mi)}`,
-            ["Within-member entropy", "Disagreement"],
+            "算出成员分歧",
+            "先等概率选一个成员，再按它的概率抽一个结果，这就定义了一个有限混合分布（Finite Mixture）。平均分布的熵减去成员内平均熵，得到成员编号与结果的互信息（MI）。这部分衡量成员之间的分歧。",
+            `分歧 = H(0.5) − (H₁ + H₂ + H₃) ÷ 3 ≈ ${fmt(h, 6)} − ${fmt(mean(hs), 6)} ≈ ${fmt(mi, 6)}`,
+            ["平均熵", "分歧 MI"],
             [mean(hs), mi],
             "nats",
           ),
@@ -1122,27 +1133,27 @@ export const mlTrainingLabs: CompleteLabMap = {
     },
     {
       use: [
-        "需要检验不同训练解在同样输入上是否一致时比较ensemble。",
-        "结合NLL/calibration与shift tests，不只观察disagreement。",
+        "想知道平均预测是来自一致判断，还是不同预测互相抵消时，保留每个成员的概率。",
+        "若准备把分歧大的订单送去复核，先在有真实结果的留出数据上比较错误率、NLL 和校准，再在新线路上重复检查。",
       ],
       tune: [
-        "从3个独立seed作为预算起点，逐步增加并画真实收益/成本曲线。",
-        "成员高度一致却一起出错时，检查共同数据偏差和OOD覆盖。",
+        "真实训练先固定切分与预处理，从 3 个独立随机种子开始。与单模型比较 NLL、推理时间和显存，再考虑增加到 5 个。",
+        "分歧增大时，先检查每个成员的验证损失，排除训练失败或标签顺序颠倒。若分歧总是 0，核对有无重复加载同一份权重。",
       ],
       fail: [
         [
-          "把低分歧当低风险",
-          "检查模型是否共享错误假设。",
-          "增加外部验证与拒答策略，不依赖分歧单一信号。",
+          "分歧很低，新线路却经常预测错",
+          "按线路检查三个成员同时猜错的订单，确认训练数据是否覆盖这些情况。",
+          "补做外部验证。把低分歧样本也纳入抽查，在验证集上重选复核规则。",
         ],
         [
-          "平均logits和平均概率结果不同",
-          "核聚合契约。",
-          "按概率mixture定义聚合并重新检查calibration。",
+          "换了一组不对称的概率，手算和程序不一致",
+          "检查是否先平均了原始分数（Logits）。本图的对称设置可能掩盖这个错误。",
+          "先将各成员输出转成概率，再沿成员维度平均。换用 0.5 和 0.9 做检查，应得到 0.7。最后重新检查校准。",
         ],
       ],
       limit:
-        "Finite ensemble成员不自动是posterior draws；MI不是校准后的所有epistemic uncertainty。",
+        "这个算例只描述三个模型的预测分布，没有给出真实签收结果。分歧小也可能一起猜错，不能用 MI 直接估计错误率。",
     },
   ),
   "conformal-selective-prediction": make(

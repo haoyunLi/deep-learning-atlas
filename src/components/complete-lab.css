@@ -675,3 +675,35 @@
 @media(prefers-reduced-motion:no-preference){
   .ppl-tokens i i {transition:width .18s ease-out}
 }
+
+.ensemble-demo {max-width:610px;font-size:15px;line-height:1.7;font-variant-numeric:tabular-nums}
+.ensemble-demo button {min-height:44px;padding:6px 3px;font-size:14px}
+.ensemble-demo button[aria-pressed=true]:enabled {background:#eff6ff;border-color:#174e8b;box-shadow:inset 0 0 0 1px #174e8b;color:#123d70}
+.ensemble-presets,.ensemble-truth {display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.ensemble-truth {grid-template-columns:repeat(2,1fr);margin-bottom:12px}
+.ensemble-axis {display:flex;justify-content:space-between;margin:12px 61px 4px 76px;font-size:13px;color:#455b78}
+.ensemble-members {display:grid;gap:5px}
+.ensemble-members button {display:grid;grid-template-columns:64px 1fr 49px;gap:8px;align-items:center}
+.ensemble-scale {position:relative;height:3px;background:#bdcee0}
+.ensemble-scale:before {content:"";position:absolute;left:50%;top:-12px;height:27px;border-left:1px dashed #596f89}
+.ensemble-scale i {position:absolute;width:13px;height:13px;top:-5px;margin-left:-6.5px;background:#1759a2;border-radius:50%}
+.ensemble-member {margin:14px 0;padding-bottom:12px;border-bottom:1px solid #ced9e7;font-size:14px}
+.ensemble-member strong {display:block;margin-bottom:4px}
+.ensemble-member b,.ensemble-sum b {color:#174e8b}
+.ensemble-equation {margin-top:4px;color:#455b78}
+.ensemble-strip {height:16px;background:repeating-linear-gradient(-45deg,#9f440a 0 3px,#ffdec1 3px 6px);margin:6px 0}
+.ensemble-strip i {display:block;height:100%;background:#1b5896}
+.ensemble-key {display:flex;gap:4px 12px;justify-content:space-between;font-size:14px;flex-wrap:wrap}
+.ensemble-key span:last-child,.ensemble-key span:last-child b {color:#963b0f}
+.ensemble-demo p {line-height:1.65;margin:8px 0}
+.ensemble-demo summary {padding:10px 0;cursor:pointer;font-weight:600;color:#174e8b}
+@media(max-width:390px){
+  .ensemble-demo button,.ensemble-key,.ensemble-member {font-size:13px}
+  .ensemble-key span {display:grid}
+  .ensemble-key span:last-child {text-align:right}
+  .ensemble-equation {font-size:12px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .ensemble-scale i {transition:left .2s ease-out}
+  .ensemble-strip i {transition:width .2s ease-out}
+}

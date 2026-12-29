@@ -294,7 +294,7 @@ const specs: Record<string, QuizSpec> = {
         "平均输入特征",
       ],
       1,
-      "成员的 predictive probabilities 可直接平均形成 mixture；平均 logits 通常得到不同结果，不能混用。",
+      "把三个模型的迟到概率 0.2、0.5、0.8 相加再除以 3，得到 0.5。准时概率也要单独平均。若先平均原始分数（Logits），一般会得到另一种分布。",
     ],
     decision: [
       "五个 ensemble 成员在域外样本上都以 0.99 给出同一错误类别，这说明什么？",
@@ -305,7 +305,7 @@ const specs: Record<string, QuizSpec> = {
         "应删除所有成员",
       ],
       1,
-      "ensemble 只能暴露成员间分歧，无法识别所有共同盲点。仍需真实 shift/OOD 压力测试和 guardrails。",
+      "五个成员给的概率相同，分歧就是 0。可是实际类别分到的概率最多只有 0.01。遇到新线路时，抽查一批低分歧样本的真实签收结果，才能发现这种共同错误。",
     ],
   },
   "conformal-selective-prediction": {

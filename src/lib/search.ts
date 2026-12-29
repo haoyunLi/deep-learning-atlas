@@ -192,7 +192,10 @@ export const searchAliases: Record<string, string[]> = {
   "two-tower-retrieval": ["two tower", "dual encoder", "双塔", "召回"],
   "learning-to-rank": ["ltr", "lambdamart", "排序"],
   "survival-analysis": ["kaplan meier", "cox", "deepsurv", "生存分析"],
-  "deep-ensembles": ["ensemble uncertainty", "集成不确定性"],
+  "deep-ensembles": [
+    "deep ensemble", "ensemble uncertainty", "集成不确定性", "深度集成",
+    "模型分歧", "成员分歧", "预测熵", "predictive entropy", "mutual information", "互信息",
+  ],
   "conformal-selective-prediction": [
     "conformal",
     "abstention",

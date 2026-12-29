@@ -1,4 +1,8 @@
 import PrecisionRuler from "./PrecisionRuler";
+import MemberDisagreement, {
+  defaultEnsemble,
+  readEnsemble,
+} from "./MemberDisagreement";
 import TokenLikelihood, { defaultScore, summarizeScore } from "./TokenLikelihood";
 import GradientVectors, { compareGradients } from "./GradientVectors";
 import UpdateTimeline, {
@@ -264,6 +268,10 @@ export function CompleteLabPlayer({
   const [rulerOpen, setRulerOpen] = useState(saved.rulerOpen ?? false);
   const isScoring = lessonId === "language-model-evaluation";
   const [scorePreview, setScorePreview] = useState(saved.scorePreview ?? defaultScore);
+  const isEnsemble = lessonId === "deep-ensembles";
+  const [ensemblePreview, setEnsemblePreview] = useState(
+    saved.ensemblePreview ?? defaultEnsemble,
+  );
   const isClip = lessonId === "gradient-clipping";
   const [displacement, setDisplacement] = useState(saved.displacement ?? false);
   const gradientComparison = isClip
@@ -298,6 +306,7 @@ export function CompleteLabPlayer({
           offsets: offsets.current,
           ...(rulerOpen ? { rulerOpen } : {}),
           ...(isScoring ? { scorePreview } : {}),
+          ...(isEnsemble ? { ensemblePreview } : {}),
           ...(isClip ? { displacement } : {}),
           ...(isSchedule
             ? { schedulePreview: { open: timelineOpen, accumulation } }
@@ -318,6 +327,8 @@ export function CompleteLabPlayer({
       rulerOpen,
       isScoring,
       scorePreview,
+      isEnsemble,
+      ensemblePreview,
       isClip,
       displacement,
       isSchedule,
@@ -346,6 +357,7 @@ export function CompleteLabPlayer({
     uid = useId();
   const result = useMemo(() => lab.calculate(values), [lab, values]);
   const scoring = result.scoring && summarizeScore(result.scoring, scorePreview);
+  const ensemble = result.ensemble && readEnsemble(result.ensemble, ensemblePreview);
   const baseline = useMemo(() => lab.calculate(reference), [lab, reference]);
   const stage = result.stages[step],
     compare = baseline.stages[step];
@@ -410,6 +422,7 @@ export function CompleteLabPlayer({
     setShiftOpen(false);
     setRulerOpen(false);
     setScorePreview(defaultScore);
+    setEnsemblePreview(defaultEnsemble);
     setDisplacement(false);
     setTimelineOpen(false);
     setAccumulation(4);
@@ -429,6 +442,7 @@ export function CompleteLabPlayer({
       reference: baseline,
       ...(result.rounding ? { rounding: result.rounding } : {}),
       ...(scoring ? { scoring } : {}),
+      ...(ensemble ? { ensemble } : {}),
       ...(gradientComparison ? { gradientComparison } : {}),
       ...(trajectory ? { trajectory } : {}),
       ...(shiftComparison ? { shiftComparison } : {}),
@@ -489,6 +503,18 @@ export function CompleteLabPlayer({
           </label>
         ))}
       </div>
+      {ensemble && (
+        <MemberDisagreement
+          reading={ensemble}
+          spread={values.p}
+          onChange={(patch, p) => {
+            if (p !== undefined) setValues({ p });
+            setEnsemblePreview((previous) => ({ ...previous, ...patch }));
+            setPlaying(false);
+            setNotice("");
+          }}
+        />
+      )}
       {scoring && (
         <TokenLikelihood
           reading={scoring}
@@ -809,7 +835,7 @@ export function CompleteLabPlayer({
         <CompleteLabChart
           chart={stage.chart}
           baseline={compare.chart}
-          exactBarRange={!!result.rounding || !!result.scoring}
+          exactBarRange={!!result.rounding || !!result.scoring || !!ensemble}
           label={`Step ${step + 1} · ${stage.title}`}
         />
       </div>

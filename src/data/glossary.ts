@@ -154,9 +154,9 @@ export const glossaryEntries: GlossaryEntry[] = [
     "熵",
     "Entropy",
     "math",
-    ["信息熵", "策略熵"],
-    "描述概率分布的不确定性，离散情形为 −Σp log p。强化学习中的熵奖励鼓励策略保留多种动作的可能性。",
-    ["sac"],
+    ["信息熵", "策略熵", "预测熵", "Predictive Entropy"],
+    "按每种结果的概率，给它的意外程度 −ln(p) 加权求和。两个结果各有一半机会时，熵约为 0.693 nat。若结果已确定，熵为 0。强化学习中的熵奖励鼓励策略保留多种动作的可能性。",
+    ["deep-ensembles", "sac"],
   ),
   term(
     "learning-rate",

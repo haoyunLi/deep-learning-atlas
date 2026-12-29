@@ -36,6 +36,13 @@ export type LabCalculation = {
   stages: LabStage[];
   outcomes: LabMetric[];
   interpretation?: string;
+  ensemble?: {
+    probabilities: number[];
+    entropies: number[];
+    predictive: number;
+    within: number;
+    disagreement: number;
+  };
   scoring?: {
     probabilities: number[];
     losses: number[];

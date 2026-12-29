@@ -88,8 +88,8 @@ export const completeLabCatalog: Record<string, { group: CompleteLabGroup; label
   },
   "deep-ensembles": {
     "group": "ml",
-    "label": "Member spread d",
-    "hint": "平均预测相同，成员分歧为什么不同？"
+    "label": "两侧成员偏离 0.5 的幅度 d",
+    "hint": "迟到概率平均都是 0.5，三个模型的意见有多接近？"
   },
   "conformal-selective-prediction": {
     "group": "ml",
