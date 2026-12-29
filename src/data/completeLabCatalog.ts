@@ -93,8 +93,8 @@ export const completeLabCatalog: Record<string, { group: CompleteLabGroup; label
   },
   "conformal-selective-prediction": {
     "group": "ml",
-    "label": "Miscoverage α",
-    "hint": "减小 α，预测集怎样变宽？"
+    "label": "容许漏掉的比例 α",
+    "hint": "概率不变，哪几天会进入预测集？"
   },
   "quantization": {
     "group": "ml",

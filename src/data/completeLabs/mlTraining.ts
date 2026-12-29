@@ -1158,86 +1158,96 @@ export const mlTrainingLabs: CompleteLabMap = {
   ),
   "conformal-selective-prediction": make(
     "conformal-selective-prediction",
-    "减小 α，预测集怎样变宽？",
-    "固定9个独立calibration scores=[.05,.1,.15,.2,.25,.3,.4,.6,.8]；新样本probabilities=[.6,.3,.1]。",
+    "概率不变，哪几天会进入预测集？",
+    "九笔已签收的订单用来定上限 q。新订单今天、明天、更晚到的概率分别为 0.60、0.30、0.10。先算预测集，再揭晓实际日期。",
     control(
-      "Miscoverage α",
+      "容许漏掉的比例 α",
       0.1,
       0.5,
       0.05,
       0.2,
-      "k=ceil((n+1)(1−α))；此范围保证k≤n。",
+      "每格 0.05。往左提高覆盖目标，往右降低目标。分数上限 q 只在名次改变时更新。",
     ),
     (a) => {
-      const cal = [0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.6, 0.8],
-        k = Math.ceil(10 * (1 - a) - 1e-10),
-        q = cal[k - 1],
-        scores = [0.4, 0.7, 0.9],
-        keep = scores.map((s) => +(s <= q + 1e-12));
+      const cal = [0.05, 0.1, 0.15, 0.2, 0.25, 0.3, 0.4, 0.6, 0.8];
+      const rank = (cal.length + 1) * (1 - a);
+      // The slider stays within ranks 5–9. Preserve exact rank and score ties.
+      const k = Math.ceil(rank - 1e-10);
+      const q = cal[k - 1];
+      const probabilities = [0.6, 0.3, 0.1];
+      const scores = probabilities.map((p) => Number((1 - p).toFixed(2)));
+      const keep = scores.map((s) => Number(s <= q));
+      const labels = ["A", "B", "C"];
+      const size = sum(keep);
       return {
+        conformal: { cal, k, q, probabilities, scores, keep },
+        interpretation: size === 0
+          ? "上限低于最小分数 0.40，预测集为空。没有候选通过时，把订单转交复核。"
+          : size === 2
+            ? "放宽到 0.80，明天的 0.70 也过线。提高覆盖目标的代价是多报了一天。"
+            : q === 0.4
+              ? "今天的分数正好等于 0.40。等号也算通过，只留下今天。"
+              : "只有今天的分数不超过 0.60。若只接受一个答案，这单会自动通过，仍有答错的可能。",
         stages: [
           stage(
-            "排序calibration scores",
-            "模型训练与调参已结束，这9个样本没有参与训练。",
-            "n=9",
-            ["s1", "s2", "s3", "s4", "s5", "s6", "s7", "s8", "s9"],
+            "排旧订单",
+            "每单只读模型给实际签收日期的概率，用 1 减去它。分数越大，真实日期越出乎意料。按分数升序重排，图上是名次，不是订单编号。",
+            "例如第 8 名的真实类别概率是 0.40，分数 = 1 − 0.40 = 0.60",
+            cal.map((_, i) => `第 ${i + 1} 名`),
             cal,
-            "nonconformity",
+            "分数",
           ),
           stage(
-            "选择有限样本quantile",
-            "这里index从1开始；一般k>n时应返回全集，不可悄悄clip。",
-            `k=ceil(10×(1−${fmt(a, 2)}))=${k}; q=${fmt(q)}`,
-            ["q"],
+            "选分数上限",
+            "九笔旧订单加一笔新订单，共十个可能名次。用覆盖目标乘 10，再向上取整。去旧订单中找这个名次的分数。",
+            `10 × (1 − ${a.toFixed(2)}) = ${fmt(rank)}，取第 ${k} 名，q = ${q.toFixed(2)}`,
+            ["上限 q"],
             [q],
-            "nonconformity",
+            "分数",
           ),
           stage(
-            "逐标签计算分数",
-            "Classification score为1−p_y。",
-            "new scores=[.4,.7,.9]",
-            ["A", "B", "C"],
+            "算新订单",
+            "真实日期还没有揭晓，分别试三种可能。换 α 时，预测概率和这三项分数都不动。",
+            "A = 1 − 0.60 = 0.40，B = 1 − 0.30 = 0.70，C = 1 − 0.10 = 0.90",
+            labels,
             scores,
-            "nonconformity",
+            "分数",
           ),
           stage(
-            "阈值产生集合",
-            "保留score≤q的labels；集合大小不等于错误概率。",
-            `set size=${sum(keep)}; rule:s_y≤${fmt(q)}`,
-            ["keep A", "keep B", "keep C"],
+            "留下候选",
+            "分数小于或等于 q 就记 1，超过就记 0。三个数相加得到候选数量。若全是 0，空白的条表示没有任何一天入选。",
+            `分数 ≤ ${q.toFixed(2)}，预测集 ${size ? "{" + labels.filter((_, i) => keep[i]).join(", ") + "}" : "∅"}，共 ${size} 项`,
+            labels,
             keep,
-            "included",
+            "入选",
           ),
         ],
-        outcomes: [
-          metric("Prediction set size", sum(keep), "labels"),
-          metric("Quantile threshold", q),
-        ],
+        outcomes: [metric("候选数量", size, "项"), metric("分数上限 q", q)],
       };
     },
     {
       use: [
-        "在exchangeability等条件成立时，为冻结模型提供marginal coverage集合。",
-        "需要单点回答时，额外设计reject/review规则及成本。",
+        "冻结模型，预留有真实结果的校准数据。在可交换条件下，为分类输出候选集合或为回归给出区间。",
+        "若必须给单个答案，就单独定义拒答规则。例如只接受一个候选，其他送复核。",
       ],
       tune: [
-        "先选可接受miscoverage α，再观察set size、empty/full比例和workload。",
-        "集合过宽时改善基础模型或数据，而非只把α提高后宣称同等保证。",
+        "先根据漏答代价选 α，同时记录平均集合大小、空集和全集比例、每日复核量。",
+        "若总是输出太多候选，先检查基础模型与评分函数。提高 α 会降低原来的覆盖目标。",
       ],
       fail: [
         [
-          "目标域coverage下降",
-          "检查时间漂移、calibration复用和nonconformity实现。",
-          "重新隔离代表性calibration并单独验证shift。",
+          "换地区后覆盖率变低",
+          "用同一组已知真值检查评分、等号和排名，再查时间变化及校准样本是否被重复使用。",
+          "在代表新地区且未用来选模型的订单上重算阈值，另留独立样本评估。",
         ],
         [
-          "90%coverage却accepted错误率高",
-          "检查是否只接受singleton，导致条件人群改变。",
-          "单独报告selective risk与acceptance rate。",
+          "集合覆盖率很高，自动回答却常错",
+          "核对分母。真实标签落在集合里的订单，可能大多需要复核。",
+          "单列自动回答的数量、比例和错误率。若没有自动回答，错误率记为未定义。",
         ],
       ],
       limit:
-        "给定calibration toy只展示算法；不通过9个数证明真实coverage，更不保证各subgroup或singleton risk。",
+        "九笔合成订单只演示算法。单笔订单可以检查是否覆盖，不能据此验证长期覆盖率或各群体表现。",
     },
   ),
   quantization: make(

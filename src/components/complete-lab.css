@@ -707,3 +707,38 @@
   .ensemble-scale i {transition:left .2s ease-out}
   .ensemble-strip i {transition:width .2s ease-out}
 }
+
+.conformal-demo {max-width:584px;font-variant-numeric:tabular-nums}
+.conformal-demo p {margin:11px 0;line-height:1.55}
+.conformal-demo p b {white-space:nowrap}
+.conformal-demo button {min-height:44px;padding:6px 2px;font-size:14px}
+.conformal-demo button[aria-pressed=true]:enabled {background:#174e8b;border-color:#174e8b;color:white}
+.conformal-presets,.conformal-truth {display:grid;gap:5px;grid-template-columns:repeat(4,1fr)}
+.conformal-truth {grid-template-columns:repeat(3,1fr)}
+.conformal-order,.conformal-labels {margin:0;padding:0;list-style:none}
+.conformal-order {display:grid;grid-template-columns:repeat(9,1fr);gap:3px}
+.conformal-order li {display:flex;flex-direction:column;justify-content:flex-end;min-width:0;font-size:14px;line-height:1.6;text-align:center;color:#435a79}
+.conformal-order li span {align-self:center;white-space:nowrap}
+.conformal-order i {display:block;background:#9fb8d2;margin-inline:10%}
+.conformal-order b {border-top:1px solid #6d86a5;font-weight:500}
+.conformal-order [aria-current=true] {color:#174e8b;font-weight:700}
+.conformal-order [aria-current=true] b,.conformal-order [aria-current=true] i {background:#174e8b;color:white;font-weight:700}
+.conformal-key {font-size:13px;color:#455b78;border-top:1px solid #c2d1e0;padding:10px 0 6px}
+.conformal-labels li {display:grid;grid-template-columns:1fr auto 1fr;gap:0 6px;align-items:center;font-size:14px;line-height:1.65}
+.conformal-labels li span:nth-child(3) {text-align:right;color:#954206}
+.conformal-labels [data-keep=true] span:nth-child(3) {color:#174e8b;font-weight:700}
+.conformal-meter {grid-column:1/-1;position:relative;margin:4px 0 9px;height:8px;background:#e5eaf1}
+.conformal-meter i {display:block;height:100%;background:#bcdbf8}
+.conformal-meter i:after {content:"";float:right;border-right:2px solid #18293d;height:18px;margin-top:-5px}
+.conformal-meter b {position:absolute;top:-2px;width:12px;height:12px;border-radius:50%;margin-left:-6px;background:#134f94;box-shadow:0 0 0 1px white}
+.conformal-feedback {min-height:3.2em;color:#174e8b}
+@media(max-width:390px) {
+  .conformal-order li {font-size:12px}
+  .conformal-order {gap:1px}
+  .conformal-order li span {letter-spacing:-.035em}
+  .conformal-labels li,.conformal-demo button,.conformal-key {font-size:13px}
+  .conformal-demo p {font-size:14px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .conformal-meter i {transition:width .18s ease-out}
+}

@@ -34,6 +34,7 @@ function mountCoverage(root, site) {
   const q = (s) => root.querySelector(s);
   root.innerHTML = `
     <h2 id="rc-title">准确率 100%，边界点呢？</h2>
+    ${site === "ai" ? "<p>换到 Spatial 分类。现在每个点只预测一个标签，分数越高越愿意自动回答。这里的 Coverage 数的是回答了多少点。上一个实验数的是预测集覆盖了多少真实答案。</p>" : ""}
     <p>10 个合成验证点，预测和真值固定。只接受分数 ≥ <b>τ</b> 的点。调高 τ，谁被排除了？</p>
     <div class="rc-grid">
       <div>

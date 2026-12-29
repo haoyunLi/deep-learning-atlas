@@ -197,7 +197,9 @@ export const searchAliases: Record<string, string[]> = {
     "模型分歧", "成员分歧", "预测熵", "predictive entropy", "mutual information", "互信息",
   ],
   "conformal-selective-prediction": [
-    "conformal",
+    "conformal", "split conformal", "conformal prediction", "保形预测", "共形预测",
+    "预测集", "预测集合", "非一致性分数", "不符合度", "nonconformity", "miscoverage",
+    "可交换性", "exchangeability", "边际覆盖率", "marginal coverage",
     "abstention",
     "ood",
     "拒答",

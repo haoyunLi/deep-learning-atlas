@@ -1,3 +1,4 @@
+import ConformalSet from "./ConformalSet";
 import PrecisionRuler from "./PrecisionRuler";
 import MemberDisagreement, {
   defaultEnsemble,
@@ -268,6 +269,8 @@ export function CompleteLabPlayer({
   const [rulerOpen, setRulerOpen] = useState(saved.rulerOpen ?? false);
   const isScoring = lessonId === "language-model-evaluation";
   const [scorePreview, setScorePreview] = useState(saved.scorePreview ?? defaultScore);
+  const isConformal = lessonId === "conformal-selective-prediction";
+  const [conformalTruth, setConformalTruth] = useState(saved.conformalTruth ?? -1);
   const isEnsemble = lessonId === "deep-ensembles";
   const [ensemblePreview, setEnsemblePreview] = useState(
     saved.ensemblePreview ?? defaultEnsemble,
@@ -306,6 +309,7 @@ export function CompleteLabPlayer({
           offsets: offsets.current,
           ...(rulerOpen ? { rulerOpen } : {}),
           ...(isScoring ? { scorePreview } : {}),
+          ...(isConformal ? { conformalTruth } : {}),
           ...(isEnsemble ? { ensemblePreview } : {}),
           ...(isClip ? { displacement } : {}),
           ...(isSchedule
@@ -327,6 +331,8 @@ export function CompleteLabPlayer({
       rulerOpen,
       isScoring,
       scorePreview,
+      isConformal,
+      conformalTruth,
       isEnsemble,
       ensemblePreview,
       isClip,
@@ -422,6 +428,7 @@ export function CompleteLabPlayer({
     setShiftOpen(false);
     setRulerOpen(false);
     setScorePreview(defaultScore);
+    setConformalTruth(-1);
     setEnsemblePreview(defaultEnsemble);
     setDisplacement(false);
     setTimelineOpen(false);
@@ -442,6 +449,7 @@ export function CompleteLabPlayer({
       reference: baseline,
       ...(result.rounding ? { rounding: result.rounding } : {}),
       ...(scoring ? { scoring } : {}),
+      ...(isConformal ? { conformalTruth } : {}),
       ...(ensemble ? { ensemble } : {}),
       ...(gradientComparison ? { gradientComparison } : {}),
       ...(trajectory ? { trajectory } : {}),
@@ -503,6 +511,19 @@ export function CompleteLabPlayer({
           </label>
         ))}
       </div>
+      {result.conformal && (
+        <ConformalSet
+          data={result.conformal}
+          alpha={values.p}
+          truth={conformalTruth}
+          onChange={(p, actual) => {
+            setValues({ p });
+            setConformalTruth(actual);
+            setPlaying(false);
+            setNotice("");
+          }}
+        />
+      )}
       {ensemble && (
         <MemberDisagreement
           reading={ensemble}
@@ -835,7 +856,7 @@ export function CompleteLabPlayer({
         <CompleteLabChart
           chart={stage.chart}
           baseline={compare.chart}
-          exactBarRange={!!result.rounding || !!result.scoring || !!ensemble}
+          exactBarRange={!!result.rounding || !!result.scoring || !!ensemble || !!result.conformal}
           label={`Step ${step + 1} · ${stage.title}`}
         />
       </div>

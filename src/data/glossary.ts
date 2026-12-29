@@ -886,8 +886,8 @@ export const glossaryEntries: GlossaryEntry[] = [
     "保形预测",
     "Conformal prediction",
     "data",
-    ["conformal", "coverage", "预测集合"],
-    "用独立校准集的 nonconformity 分数构造预测集合或区间；在可交换性条件下提供边际有限样本覆盖保证。",
+    ["conformal", "coverage", "预测集合", "共形预测", "不符合度", "Nonconformity", "边际覆盖率"],
+    "在独立校准集上看真实答案的分数，再按阈值给新样本一组候选答案或一个区间。在可交换条件下，边际覆盖率衡量真值落入集合的概率。它和系统自动回答的比例是两件事。",
     ["conformal-selective-prediction"],
   ),
   term(

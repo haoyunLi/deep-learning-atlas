@@ -1026,76 +1026,102 @@ export const frontierSystemsExpansionLessons: Lesson[] = [
         "Angelopoulos & Bates: A Gentle Introduction to Conformal Prediction (2021)",
       url: "https://arxiv.org/abs/2107.07511",
     },
-    title: "Conformal、拒答与 OOD：知道何时不确定",
+    supplementarySources: [
+      {
+        label: "Geifman & El-Yaniv · Selective Classification for Deep Neural Networks",
+        url: "https://arxiv.org/abs/1705.08500",
+      },
+      {
+        label: "Tibshirani et al. · Conformal Prediction Under Covariate Shift",
+        url: "https://arxiv.org/abs/1904.06019",
+      },
+    ],
+    title: "Conformal Prediction：该保留几个答案？",
     englishTitle: "Conformal and Selective Prediction",
     category: "training",
     level: "高级",
     duration: "14 分钟",
     icon: "⊘",
     summary:
-      "用独立 calibration set 的 nonconformity 分数构造有限样本预测集，并用 coverage、set size 与 selective risk 管理拒答。",
+      "包裹可能今天、明天或更晚送达。用九笔已签收订单定一条筛选线，看看何时保留多个答案，何时交给人工复核。",
     intuition:
-      "不强迫模型每次给一个答案；先看正确答案在校准样本中通常有多‘不像’，再给新样本足够大的候选集合覆盖真实标签。",
-    core: "split conformal 在可交换性下选择有限样本校正阈值 q̂。本章分类评分 s(x,y)=1−p(y|x)，因此保留低 nonconformity 的标签，即 p(y|x)≥1−q̂。其他 score 有不同集合规则。回归可构造区间；保证是边际 coverage，不自动覆盖每个 subgroup、每个样本或 shift 后的分布。OOD detection 是不同目标。",
+      "上一课把几个模型的预测取了平均。现在只看最后的概率，哪怕只有一个模型也能做。假如只报概率最高的那天，答错就完全错过了实际日期。允许多报一天，可能减少遗漏，也会让收件人更难安排时间。",
+    introduction: {
+      question: "保留今天和明天，怎样才算答对？",
+      caption:
+        "把新订单分成互斥的三类。A 是今天，B 是明天，C 是更晚。模型给出 0.60、0.30、0.10。",
+      steps: [
+        ["看旧订单", "一笔旧订单在预测的次日签收。模型当时给 B 的概率是 0.40。用 1 减去真实类别的概率，得到不符合度（Nonconformity Score）1 − 0.40 = 0.60。分数越大，实际结果越出乎模型的意料。"],
+        ["定筛选线", "给九笔旧订单各算一个分数，从小到大排好。先取第八个分数 0.60 当上限 q。下面会算为什么取第八个。"],
+        ["试新订单", "还不知道哪天到，就分别假设 A、B、C 为真。对应分数是 0.40、0.70、0.90。只有 A 不超过 0.60，所以先报今天。"],
+      ],
+      explain:
+        "把上限放宽到 0.80，就会保留 A 和 B。保留下来的答案合称预测集（Prediction Set）。若明天签收，第二个集合包含真实答案，叫做覆盖。若后天签收，两个集合都漏掉了。接下来用 α 表示容许漏掉真实答案的比例。目标覆盖率就是 1 − α。",
+      check: [
+        "筛选线上限刚好是 0.40，还能留下今天吗？",
+        "能。规则是小于或等于上限，今天的分数正好是 0.40。若把上限降到 0.30，三个分数都太大，得到空集，系统可以转人工复核。",
+      ],
+      experiment:
+        "先选「实际明天到」，把 α 从 0.20 降到 0.10。找出换了哪笔旧订单做上限，为什么新订单的概率没变，明天却被保留了。",
+    },
+    core: "先留出一批有真实结果的订单做校准集（Calibration Set），把训练和调参都放在别的数据上。模型固定后，用这些订单确定筛选线。这种做法叫 Split Conformal Prediction。它调整答案集合的大小，无需把模型报出的概率改写成真实频率。",
     equation:
-      "k=ceil((n+1)(1−α)); q̂=s_(k)（升序；k>n 时用 +∞）；C(x)={y:s(x,y)≤q̂}; P(Y∈C(X))≥1−α",
+      "x 是输入，y 是候选类别，n 是校准样本数。分数 s(x,y) = 1 − p(y|x)。取名次 k = ⌈(n+1)(1−α)⌉，上限 q 为第 k 小的分数，k > n 时用 +∞。预测集 C(x) = {y : s(x,y) ≤ q}。可交换时，P(Y ∈ C(X)) ≥ 1−α。",
     mechanicsSteps: [
-      "训练模型后保留从未用于拟合/调参的 calibration set。",
-      "为每个校准样本计算 nonconformity，例如分类 s=1−ptrue。",
-      "将校准分数升序排列，取第 k=ceil((n+1)(1−α)) 个。若 k>n，用 +∞ 返回全集，不能截断索引后仍声称同样保证。新样本保留 s(x,y)≤q̂ 的标签。",
-      "报告 coverage、平均集合大小、空/全标签比例，并按 subgroup 与 shift 压力测试。",
-      "若只接受 singleton sets，另算 acceptance rate 与 selective risk=P(预测错误|被接受)。Marginal set coverage 不是这个 conditional risk 的保证，不能由 90% set coverage 直接推出 accepted predictions 的错误率≤10%。",
+      "先定目标。α 是允许漏掉真实类别的概率上限（Miscoverage），例如 α = 0.20 对应至少 80% 的边际覆盖率（Marginal Coverage）。先固定评分规则。校准订单只读真实类别的概率，不要取三类中的最大值。",
+      "为什么是 n + 1？把九笔校准订单和一笔新订单放在一起，想象它也签收了。如果十笔数据的联合分布在重新排序后不变，就称为可交换（Exchangeable）。没有并列时，新订单的真实分数落在十个名次上的机会相同。",
+      "要覆盖至少八成，就要容下前八名。新分数只要不超过九笔旧订单的第八小，就能排进前八。若有并列，保留相等的分数可能多覆盖一些。实际预测时不需要新订单的真值。",
+      "名次从 1 开始向上取整。α = 0.15 时，10 × 0.85 = 8.5，取第 9 名。若要求 α = 0.05，就要取第 10 名，九笔校准数据不够。此时设 q 为正无穷，保留全部类别。直接改取最大分数会丢掉所需保证。",
+      "新订单逐类算 1 − p。分数不超过 q 等价于概率至少为 1 − q。把某个标签留下，并不等于模型给它的概率增加了。回归问题也能这样做。若校准分数是预测与真实时长之差的绝对值，q 为 2 小时，预测 6 小时就报区间 [4, 8] 小时。",
+      "在独立测试集上数真实标签落入集合的次数，再除以测试总数。也报告平均集合大小、空集和全集比例。边际保证对校准集与新样本一起取平均。一次固定切分、某个地区或某个订单都可能偏离目标。",
     ],
     whenToUse: [
-      "需要可解释的预测集合或回归区间。",
-      "系统允许拒答/人工复核。",
-      "黑盒模型已训练好，希望加分布自由校准层。",
+      "允许给出候选类别或时长区间，且有能代表未来的已标注样本。即使用的是只能读取预测结果的黑盒模型，也能做校准。",
+      "需要单一结果时，再定何时拒答（Abstention）。例如只自动接受单元素集合（Singleton），其余交给人工。先看每天能复核多少单。",
     ],
     limits: [
-      "exchangeability 被时间或域偏移破坏时 coverage 可能失效。",
-      "边际 90% 不等于每个类别和每个人群都 90%。",
-      "按 set size 筛选 accepted predictions 会改变条件人群；marginal coverage 不直接约束 singleton selective risk，review cost/capacity 需单独设计。",
+      "时间或域变化可能破坏可交换性。分布外检测（Out-of-Distribution Detection，OOD）关心输入是否陌生。陌生输入也可能得到一个高分答案，空集或最大概率都不能可靠地单独判断 OOD。",
+      "90% 的边际覆盖率不能保证每个类别、每个群体都达到 90%。若模型没学会区分类别，满足覆盖目标的集合可能宽到无法使用。",
+      "只接受单元素集合会改变统计对象。被接受的订单中答错的比例叫 Selective Risk，必须在这些订单里重新计数。若全部拒答，该比例无定义。",
     ],
     howToUse: [
-      "在训练/调参后再隔离 calibration。",
-      "预先选择 α 与业务风险，不用 test 调。",
-      "同时报告效率与 coverage，集合全大虽覆盖但无用。",
-      "将 OOD score、conformal set 和 abstention 分开评估。",
+      "先按部署时的独立单位分训练、调参、校准和最终测试数据。做 Spatial 预测且目标是新 Donor 时，同一 Donor 的相邻 Bin 不能当成独立新 Donor。按 Donor 隔离后，还需按目标单位定义分数和覆盖事件。",
+      "冻结预处理、模型和评分函数，只用校准集定 q。保留模型版本、校准日期、样本数和分位数名次。模型更新后重算分数。",
+      "上线前用已知答案的小例子检查三个边界。分数刚好等于 q 要保留，所有分数都超线时要显示空集，所有分数都通过时要显示全集。",
+      "按时间、站点、类别拆分独立测试结果。记录集合覆盖率、集合大小、自动接单比例、接单后的错误率与人工工作量。另用新域样本评估 OOD 检测。",
     ],
     tuning: [
-      "α 直接控制覆盖目标与集合大小。",
-      "nonconformity score 可利用校准概率或 class-conditional 设计。",
-      "calibration size 决定分位数分辨率与稳定性。",
+      "固定分数时，减小 α 会让预测集保持或扩大。九个校准分数的名次很粗，0.10 和 0.15 都取第九名，滑块动了也可能没有标签进出。",
+      "若集合普遍过大，先在开发数据上对比基础模型或评分规则，检查各类真实标签的分数分布，再用未参与选择的校准样本确定新阈值。",
+      "若测试覆盖率突然下降，先核对真值、类别列顺序、取整和等号，再看测试样本量与域变化。用近期有标签的数据重新校准，并用之后独立的数据验证。",
     ],
     settings: [
       {
-        name: "target α",
-        start: "按允许错误率预注册，如 0.1。",
-        adjust: "只用业务成本调整，不按测试表现追逐。",
+        name: "Miscoverage α · 容许漏掉的比例",
+        start: "根据漏掉真实答案的代价预先定目标。90% 的目标对应 α = 0.10。",
+        adjust: "用开发数据估计复核成本。避免根据最终测试表现来回改 α。",
       },
       {
-        name: "calibration split",
-        start: "与部署分布一致且独立。",
-        adjust: "时间变化明显时用 rolling/recalibration 并承认假设变化。",
+        name: "Calibration Split · 校准样本",
+        start: "确认来源与部署对象相符。若 α = 0.05，至少要有 19 个校准分数才有可能得到有限阈值。",
+        adjust: "这只是名次下限。增加独立样本并检查不同切分下的波动。用滚动窗口更新时要重查时间漂移和可交换性。",
       },
       {
-        name: "abstention rule",
-        start:
-          "先明确只接受 singleton、empty set 的处理和 review capacity；分别记录 acceptance rate 与 conditional selective risk。",
-        adjust:
-          "在独立验证集画 acceptance–risk–workload 曲线，结合 review 成本；不能从 marginal coverage 直接读取 accepted risk。",
+        name: "Abstention Rule · 拒答规则",
+        start: "先用单元素集合自动接单，空集和多元素集合都交给复核。统计一天有多少单需要人工。",
+        adjust: "在独立验证集比较不同策略的接单比例、接单错误率和复核量。优先查错集中在哪些群体。",
       },
     ],
     modifications: [
-      "Mondrian conformal 可按类别/预定义组校准。",
-      "covariate shift 下可做加权 conformal，但依赖可靠 density ratio。",
+      "若目标是每个预先定义的组分别达到覆盖率，可尝试 Mondrian Conformal，按组计算各自的阈值。小组样本太少时可能只能返回全集。",
+      "若只有输入分布变化而给定输入的标签分布稳定，可研究 Weighted Conformal。需要有重叠的输入范围和可靠的目标域与原域密度比，估计权重会引入额外误差。",
     ],
     pitfalls: [
-      "用 calibration set 反复选模型后仍声称严格保证。",
-      "把 softmax 最大值当成经证明的 OOD detector。",
+      "反复用校准集挑模型会让阈值带上选模偏差。选完模型后另留一份独立校准集。",
+      "同叫 Coverage，问的可能是两件事。预测集覆盖率问真值在不在集合中。拒答实验里的 Coverage 问有多少样本获得自动回答，分子不同。",
     ],
     example:
-      "教学例：新样本 p=[0.6,0.3,0.1]，独立校准若给出 q̂=0.8，就保留 scores=[0.4,0.7,0.9] 中前两项，返回 {A,B}。另一个逻辑反例：synthetic population 中90%返回包含真值的多标签 set，10%返回 singleton 且其中一半错误，总 set coverage=.95，但 accepted singleton risk=.5。高 marginal coverage 不等于低 accepted risk。",
+      "假设 100 单中，90 单给出多个日期且全包含真值。其余 10 单只给一个日期，其中 5 单答对。集合覆盖率为 (90 + 5) ÷ 100 = 95%。若只自动接受后 10 单，接单比例是 10 ÷ 100 = 10%，复核量是 90 单，而接单错误率是 5 ÷ 10 = 50%。同一批订单，三个问题要用不同的分子和分母。",
     compareTo: [
       "calibration-uncertainty",
       "deep-ensembles",
