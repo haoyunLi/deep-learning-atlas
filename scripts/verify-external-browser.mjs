@@ -31,6 +31,10 @@ try {
     const next = home + " nav a";
     await p.goto(new URL("#/lesson/domain-shift", root).href);
     await go(next);
+    // Both neighboring labs have a slider. Wait for this lesson's own table
+    // before opening its example, including during a cold asynchronous load.
+    await p.waitForURL("**/lesson/external-validation");
+    await one(".alert-counts").waitFor();
     await slider.waitFor();
     await go(home + " summary");
     assert.match(await one(home + " details p").innerText(), /135 条提醒/);
