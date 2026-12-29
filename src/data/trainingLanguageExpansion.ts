@@ -7,53 +7,88 @@ export const trainingLanguageExpansionLessons: Lesson[] = [
       label: "Ioffe & Szegedy, Batch Normalization (2015)",
       url: "https://arxiv.org/abs/1502.03167",
     },
-    title: "BatchNorm：用同批样本校准通道",
+    supplementarySources: [
+      {
+        label: "PyTorch · BatchNorm2d",
+        url: "https://docs.pytorch.org/docs/stable/generated/torch.nn.modules.batchnorm.BatchNorm2d.html",
+      },
+      {
+        label: "PyTorch · Evaluation Mode and Gradient Modes",
+        url: "https://docs.pytorch.org/docs/stable/notes/autograd#evaluation-mode-nn-module-eval",
+      },
+    ],
+    title: "BatchNorm：同一个值，为什么换一批样本就变了？",
     englishTitle: "Batch Normalization",
     category: "training",
     level: "进阶",
     duration: "11 分钟",
     icon: "≋",
     summary:
-      "训练时按通道汇总 batch 统计量，推理时通常换成移动统计量；选对归一化轴和模式才能得到一致结果。",
+      "第一张图保持不变，只换第四张图。训练时第一张图的输出也跟着变，评估时通常不变。用四个数算清原因。",
     intuition:
-      "同一个通道像一支测量仪。BatchNorm 用这一批观测估计仪器的中心和尺度，再用可学习的增益 γ、偏移 β 调到下一层需要的范围。每个样本会受同批其他样本影响，所以换 batch 和切换 train/eval 都可能改变输出。",
-    core: "Batch normalization 对选定轴求均值、方差，再标准化和仿射变换。对 CNN 的 [B,C,H,W]，每个通道跨 B、H、W 统计，γ、β 各为 [C]。默认推理使用训练累积的 running mean/variance。它可改善优化，但不能把所有收益简单归结为消除 internal covariate shift，也不保证每层输出总是零均值单位方差。",
+      "上一课改的是样本在损失里占多大分量。现在回到算损失之前。网络中间层输出的数叫激活值（Activation）。一张图可以有多张特征图，每张特征图占一个通道（Channel）。把几张图一起送进网络，便得到一批样本（Batch）。BatchNorm 在训练时把同一通道的值放在一起，算每个值离平均水平有多远。",
+    introduction: {
+      question: "输入是 1，输出为什么会是负数？",
+      caption:
+        "只看一个通道。假设每张图在这个通道只有一个数，四张图依次给出 1、2、3、4。先不做额外的缩放和平移。",
+      steps: [
+        [
+          "找中心",
+          "平均值 μ = (1 + 2 + 3 + 4) / 4 = 2.5。第一张图比平均值低 1.5。",
+        ],
+        ["减去中心", "四个差值分别是 −1.5、−0.5、0.5、1.5。它们相加等于 0。"],
+        [
+          "量分散程度",
+          "先把差值平方，再取平均。方差 v = (2.25 + 0.25 + 0.25 + 2.25) / 4 = 1.25。开平方得到标准差，约 1.118。",
+        ],
+      ],
+      explain:
+        "标准化时，把差值除以标准差。第一张图低于平均值，得到负数。绝对值告诉你相差约几个标准差。",
+      check: [
+        "把第一张图的差值 −1.5 除以标准差，得到多少？",
+        "约 −1.3416。实际计算用 −1.5 / √(1.25 + 0.00001)。根号里的小数 ε 让四个值完全相同时也不会除以零。",
+      ],
+      experiment:
+        "保持第一张图的值为 1。先把第四个值从 4 调到 10，再调到 0。比较训练（Train）和评估（Eval）两行，找出哪一行始终不变。",
+    },
+    core: "Batch Normalization（BN）先按通道标准化，再让网络学会怎样缩放和平移结果。训练时，每批数据都有自己的均值和方差。评估时，默认改用训练期间积累的统计量（Running Statistics）。BN 常能让优化更容易，原因不能简单归结为消除层内输入分布的变化（Internal Covariate Shift）。",
     equation:
-      "μc = meanB,H,W(xc);  σ²c = mean((xc−μc)²);  yc = γc(xc−μc)/√(σ²c+ε)+βc",
+      "训练时 μ = mean(x)，v = mean((x − μ)²)。每个通道分别算 y = γ (x − μ) / √(v + ε) + β",
     mechanicsSteps: [
-      "输入 [8,32,16,16] 表示 8 张图、32 个通道。对每个通道收集 8×16×16=2048 个值，得到 [32] 的 μ 与 σ²；不把 32 个通道混成一个统计量。",
-      "训练 forward 用当前 batch 均值中心化、方差加 ε 后开平方做缩放。简化到单通道四个值 [1,3,5,7]：μ=4、σ²=5，忽略 ε 时输出约 [−1.342,−0.447,0.447,1.342]。",
-      "对标准化结果逐通道乘 γ、加 β。初始化 γ=1、β=0；若学到 γ=2、β=1，上例首值变为约 −1.684，因此 BN 的最终输出不必均值为 0。",
-      "backward 同时求输入和 γ、β 的梯度；均值与方差依赖当前 batch，因此同通道样本的梯度相互关联。running statistics 是状态缓冲，不是由 optimizer 学习的参数。",
-      "更新移动统计量。例如 PyTorch momentum m=0.1 使用 running←0.9×running+0.1×batch；其训练标准化使用有偏方差，而 running variance 更新使用无偏估计，手写复现要区分。",
-      "验证和部署切到 eval，默认以 running statistics 替代当前 batch 统计量，γ、β 保持不变。若显式关闭 track_running_stats，eval 也会使用 batch 统计量，必须单独记录这种配置。",
+      "从四个数换到卷积网络（CNN）。输入形状 [N,C,H,W] 分别指样本数、通道数、高和宽。若形状是 [8,32,16,16]，取第一个通道，合并 8 张图上各 16 × 16 个位置的数值。共 2,048 个数，算出一对均值和方差。重复 32 次，得到 32 对统计量。",
+      "对每个通道，先减均值，再除以 √(v + ε)。试把原例换成 [1,3,5,7]。均值变为 4，方差变为 5。四个偏差的绝对值和标准差都变成原来的两倍，所以忽略 ε 时，标准化结果仍约为 [−1.342,−0.447,0.447,1.342]。",
+      "每个通道都有一个缩放系数 γ 和一个偏移量 β，通常从 1 和 0 开始。若学到 γ = 2、β = 1，第一项约为 2 × (−1.342) + 1 = −1.684。加了偏移后，整批结果的平均值也会从 0 变成 1。",
+      "训练时有两种更新。反向传播算出输入和 γ、β 的梯度，优化器用梯度更新可学习参数。同通道的样本共用均值和方差，梯度也相互影响。另一边，BN 自己维护 running_mean 与 running_var 两个缓冲区（Buffer），不靠梯度更新。",
+      "为什么有时除以 4，有时除以 3？回到 [1,2,3,4]，四个偏差的平方和是 5。PyTorch 在本次训练前向计算中用 5 / 4 = 1.25（有偏方差）。要从样本估计总体方差时，还得考虑均值也是用这四个数算出来的。四个偏差之和固定为 0，知道前三个就能推算第四个，只有 3 个自由度。PyTorch 更新 running_var 时用 5 / (4 − 1) ≈ 1.6667（独立同分布假设下的无偏估计）。若旧值是 1，momentum = 0.1，更新后约为 0.9 × 1 + 0.1 × 1.6667 = 1.0667。",
+      "验证和部署时调用 model.eval()，默认读取已保存的均值与方差，沿用学到的 γ、β。若创建时设 track_running_stats=False，评估时也会按当前批次重新计算。下一课看 LayerNorm 怎样让单个样本内部的特征互相比。",
     ],
     whenToUse: [
-      "CNN 分类或检测中有效统计样本充足，且采用的预训练骨干本身使用 BN。",
+      "训练图像分类或检测模型时，若每个通道有足够多且有代表性的观测，BN 是常见选择。用预训练的 CNN 做微调，可先沿用原模型的 BN。",
       "需要理解为什么同一图像在不同 batch、训练模式与评估模式下预测不同。",
     ],
     howToUse: [
-      "先标注输入轴；NCHW 卷积输出常用 BatchNorm2d(C)，MLP 的 [B,D] 可用 BatchNorm1d(D)。",
+      "先标注维度。卷积输出 [N,C,H,W] 用 BatchNorm2d(C)，全连接网络的 [N,D] 用 BatchNorm1d(D)。两者都把第二维当通道数。",
       "从已有架构的 Conv→BN→activation 顺序开始；BN 的 β 已能提供偏移，紧邻 BN 的卷积通常可关闭 bias。",
-      "训练使用 train()，验证使用 eval() 并关闭梯度；保存 checkpoint 时同时保存 running mean、running variance 与计数状态。",
+      "训练调用 model.train()。验证调用 model.eval() 并用 torch.no_grad() 关闭梯度记录。两步各有用途。保存 model.state_dict() 时一起保留均值、方差和批次数。",
       "在固定图像上比较单独预测与加入其他图像后的 eval 输出，确认其没有意外依赖同批样本。",
       "小数据微调先比较冻结 BN 统计量与重新估计的验证结果；冻结参数梯度不会自动停止 running statistics 更新。",
     ],
     tuning: [
-      "统计可靠性取决于 B×H×W 以及样本相关性；同一视频的相邻帧很多也不等于独立样本很多。",
-      "先检查 train/eval 状态再改 momentum；统计噪声大时降低新 batch 的权重，明显域变化时评估重新校准。",
+      "统计可靠性取决于 N × H × W 以及样本相关性。同一患者切出的许多相邻图块仍然可能很相似。",
+      "先检查 Train 和 Eval 模式再改 momentum。若历史统计量波动大，可降低新一批的权重。这会减慢更新，也不会直接降低训练前向计算的波动。数据分布明显变化时，可在独立的训练或适配数据上重估统计量。",
       "ε 太小在近常量通道上放大数值误差；沿用预训练配置，再用激活范围和验证表现判断调整。",
     ],
     settings: [
       {
         name: "statistics axes / 统计轴",
-        start: "NCHW 按 B、H、W 归一化，每通道独立。",
+        start: "NCHW 按 N、H、W 归一化，每通道独立。",
         adjust:
           "若换 NHWC 或输入序列，先转换布局或使用匹配的层，避免把长度当通道。",
       },
       {
         name: "momentum / 移动平均",
-        start: "PyTorch 可从默认 0.1 开始；明确它是新统计量的权重。",
+        start:
+          "PyTorch 可从默认 0.1 开始，每批保留 90% 旧统计量，加 10% 新估计。它和优化器的动量参数用途不同。",
         adjust:
           "小 batch 波动大时试更低权重；更换框架时核对 momentum 定义是否相反。",
       },

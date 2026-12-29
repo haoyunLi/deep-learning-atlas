@@ -58,8 +58,8 @@ export const completeLabCatalog: Record<string, { group: CompleteLabGroup; label
   },
   "batch-normalization": {
     "group": "ml",
-    "label": "Fourth batch value b",
-    "hint": "同一个 x=1，为什么换 batch 同伴就变了？"
+    "label": "第四个值 b",
+    "hint": "只换第四张图，第一张图的输出也会变吗？"
   },
   "layer-normalization": {
     "group": "ml",

@@ -7,6 +7,7 @@ export type LabSession = {
   step: number;
   speed: number;
   offsets: number[];
+  batchPreview?: { open: boolean; momentum: number };
 };
 
 export function decodeLabSession(
@@ -54,6 +55,10 @@ export function decodeLabSession(
       reference: copy(saved.reference),
       step: saved.step,
       speed: saved.speed,
+      ...(typeof saved.batchPreview?.open === "boolean" &&
+      Number.isFinite(saved.batchPreview.momentum)
+        ? { batchPreview: saved.batchPreview }
+        : {}),
       offsets: fresh.offsets.map((_, i) => {
         const offset = saved.offsets?.[i];
         return Number.isFinite(offset) && offset >= 0 ? offset : 0;

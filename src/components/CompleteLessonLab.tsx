@@ -1,3 +1,4 @@
+import BatchUpdate, { previewUpdate, readMomentum } from "./BatchUpdate";
 import CompactLabPlot, { LabOutcome } from "./CompactLabPlot";
 import { readLabSession, saveLabSession } from "../lib/labSession";
 import {
@@ -245,6 +246,14 @@ export function CompleteLabPlayer({
     [playing, setPlaying] = useState(false),
     [speed, setSpeed] = useState(saved.speed);
   const [unavailable, setUnavailable] = useState(false);
+  const isBN = lessonId === "batch-normalization";
+  const [momentum, setMomentum] = useState(() =>
+    readMomentum(saved.batchPreview?.momentum),
+  );
+  const [updateOpen, setUpdateOpen] = useState(
+    saved.batchPreview?.open ?? false,
+  );
+  const preview = isBN ? previewUpdate(values.p, momentum) : undefined;
   const offsets = useRef(saved.offsets);
   const controls = useRef<HTMLDivElement>(null);
   const plot = useRef<HTMLDivElement>(null);
@@ -258,9 +267,10 @@ export function CompleteLabPlayer({
           step,
           speed,
           offsets: offsets.current,
+          ...(isBN ? { batchPreview: { open: updateOpen, momentum } } : {}),
         }),
       ),
-    [values, reference, step, speed, storageKey],
+    [values, reference, step, speed, storageKey, isBN, updateOpen, momentum],
   );
   useLayoutEffect(() => {
     const el = plot.current?.querySelector(".complete-chart-scroll");
@@ -332,6 +342,8 @@ export function CompleteLabPlayer({
     const el = plot.current?.querySelector(".complete-chart-scroll");
     if (el) el.scrollLeft = 0;
     setSpeed(1);
+    setMomentum(0.1);
+    setUpdateOpen(false);
     setValues({ ...defaults });
     setReference({ ...defaults });
     selectStep(0);
@@ -346,6 +358,7 @@ export function CompleteLabPlayer({
       referenceParameters: reference,
       current: result,
       reference: baseline,
+      ...(preview ? { oneBatchPreview: preview } : {}),
     };
     const url = URL.createObjectURL(
       new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
@@ -474,6 +487,20 @@ export function CompleteLabPlayer({
         </p>
       )}
       <LabOutcome current={result.outcomes} reference={baseline.outcomes} />
+      {preview && (
+        <BatchUpdate
+          preview={preview}
+          open={updateOpen}
+          onOpen={(open) => {
+            setUpdateOpen(open);
+            if (open) setPlaying(false);
+          }}
+          onChange={(m) => {
+            setPlaying(false);
+            setMomentum(m);
+          }}
+        />
+      )}
       <div className="complete-snapshot">
         <button type="button" onClick={() => jump(plot.current)}>
           看第 {step + 1} 步图 ↓
