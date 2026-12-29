@@ -52,8 +52,10 @@ export function LabOutcome({
 export default function CompactLabPlot({
   current,
   reference,
+  tokenMatrix = false,
   decisionMatrix = false,
 }: {
+  tokenMatrix?: boolean;
   decisionMatrix?: boolean;
   current: LabChart;
   reference: LabChart;
@@ -165,6 +167,49 @@ export default function CompactLabPlot({
       ...current.values.flat().map(Math.abs),
       ...reference.values.flat().map(Math.abs),
     );
+    if (tokenMatrix) {
+      return (
+        <div className="compact-chart" data-token-matrix="true">
+          <div className="compact-caption">
+            {current.unit} · 蓝正，橙负，白色为 0。两表共用色阶。
+          </div>
+          {[current, reference].map((m, k) => (
+            <table key={k}>
+              <thead>
+                <tr>
+                  <th scope="col">{k ? "对照" : "当前"}</th>
+                  {m.columns.map((label) => (
+                    <th scope="col" key={label}>
+                      {label}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {m.values.map((row, i) => (
+                  <tr key={i}>
+                    <th scope="row">{m.rows[i]}</th>
+                    {row.map((v, j) => (
+                      <td
+                        key={j}
+                        style={{
+                          backgroundColor:
+                            v < 0
+                              ? "rgba(169,79,30," + (-v / max) * 0.45 + ")"
+                              : "rgba(36,95,189," + (v / max) * 0.45 + ")",
+                        }}
+                      >
+                        {fmt(v)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          ))}
+        </div>
+      );
+    }
     return (
       <div className="compact-chart">
         <div className="compact-caption">

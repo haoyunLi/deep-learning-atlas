@@ -63,8 +63,8 @@ export const completeLabCatalog: Record<string, { group: CompleteLabGroup; label
   },
   "layer-normalization": {
     "group": "ml",
-    "label": "First-token third feature",
-    "hint": "换第一个 token 的 feature，会改变第二个 token 的统计吗？"
+    "label": "第一个 Token 的第三个特征 b",
+    "hint": "只改 A 行的最后一项，B 行的输出会变吗？"
   },
   "learning-rate-schedules": {
     "group": "ml",

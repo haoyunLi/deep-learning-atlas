@@ -123,6 +123,25 @@ export const trainingLanguageExpansionLessons: Lesson[] = [
       label: "Ba, Kiros & Hinton, Layer Normalization (2016)",
       url: "https://arxiv.org/abs/1607.06450",
     },
+    supplementarySources: [
+      {
+        label: "PyTorch · LayerNorm",
+        url: "https://docs.pytorch.org/docs/stable/generated/torch.nn.LayerNorm.html",
+      },
+      {
+        label: "PyTorch · RMSNorm",
+        url: "https://docs.pytorch.org/docs/stable/generated/torch.nn.RMSNorm.html",
+      },
+      {
+        label: "Zhang & Sennrich, Root Mean Square Layer Normalization (2019)",
+        url: "https://arxiv.org/abs/1910.07467",
+      },
+      {
+        label:
+          "Xiong et al., On Layer Normalization in the Transformer Architecture (2020)",
+        url: "https://proceedings.mlr.press/v119/xiong20b.html",
+      },
+    ],
     title: "LayerNorm：每个 token 自己定标尺",
     englishTitle: "Layer Normalization & RMSNorm",
     category: "training",
@@ -130,69 +149,99 @@ export const trainingLanguageExpansionLessons: Lesson[] = [
     duration: "10 分钟",
     icon: "⊜",
     summary:
-      "沿每个位置的特征维归一化，不依赖其他样本；理解归一化轴、残差顺序和 RMSNorm 的差别。",
+      "两行不同的输入，为什么能得到完全相同的输出？先算清每行的均值和方差，再试试省略减均值这一步。",
     intuition:
-      "把每个 token 的特征向量看作一份独立仪器读数。LayerNorm 只比较这份读数里的各维，让表示尺度可控；隔壁句子增加或离开 batch，不会改变它使用的统计量。",
-    core: "对 Transformer 的 X∈R[B,T,D]，LayerNorm(D) 在每个 (b,t) 的 D 个特征上求均值方差，再使用长度 D 的 γ、β。统计量在每次 forward 现算，训练与推理规则相同，没有 BN 的 running statistics。Pre-LN 与 Post-LN 决定归一化位于残差分支前还是相加后；RMSNorm 只按均方根缩放，不减均值。",
+      "上一课的 BatchNorm 在训练时把同一通道的多个样本放在一起算。这次把一段文字切成小块，每块叫一个 Token。模型用一行数表示它，每个数是一个特征（Feature）。常见的 Transformer 用 LayerNorm 在一行之内做比较。第一行变了，第二行仍然用自己的均值和方差。",
+    introduction: {
+      question: "第二行每个数都大 1，为什么输出一样？",
+      caption:
+        "两个 Token 各有三个特征。A 是 [1, 3, 5]，B 是 [2, 4, 6]。这里先固定缩放系数 γ = 1、偏移量 β = 0。",
+      steps: [
+        [
+          "逐行求均值",
+          "A 的均值是 (1 + 3 + 5) / 3 = 3。B 的均值是 (2 + 4 + 6) / 3 = 4。",
+        ],
+        [
+          "各减各的均值",
+          "A 得到 [1 − 3, 3 − 3, 5 − 3]，B 得到 [2 − 4, 4 − 4, 6 − 4]。两行都变成 [−2, 0, 2]。",
+        ],
+        [
+          "除以同样大小的分母",
+          "两行的方差都是 (4 + 0 + 4) / 3 = 8/3。把差值逐个除以 √(8/3 + 0.00001)，两行的结果都是 [−1.2247, 0, 1.2247]（近似值）。",
+        ],
+      ],
+      explain:
+        "一整行加上同一个数，均值也加上这个数。相减时两者抵消，方差和输出都不变。只改其中一项就不同了。",
+      check: [
+        "把 A 的最后一项从 5 改为 2。A 的中间一项还是 3，它的输出会继续等于 0 吗？",
+        "不会。它变成了正数。新均值是 2，差值为 [−1, 1, 0]，方差为 2/3。中间一项变成 1 / √(2/3 + 0.00001) ≈ 1.2247。B 的三个输出都没变。",
+      ],
+      experiment:
+        "把 b 调到 2，走到第 3 步核对 A 行的第二格。再回到 5，看看第 4 步换成 RMSNorm 后，中间一项为什么不再是 0。",
+    },
+    core: "Layer Normalization（LN）先选定哪些数共用一次统计，再减均值、除以带保护项 ε 的标准差，最后逐个特征缩放和平移。Root Mean Square Layer Normalization（RMSNorm）直接用原值计算均方根，只做缩放。两者都能逐个 Token 计算，无需保存 BatchNorm 那样的历史统计量。",
     equation:
-      "LN(x)=γ⊙(x−meanD(x))/√(varD(x)+ε)+β;  RMSNorm(x)=γ⊙x/√(meanD(x²)+ε)",
+      "同一行内，μ = mean(x)，v = mean((x − μ)²)。LN 第 i 项 = γᵢ(xᵢ − μ) / √(v + ε) + βᵢ。RMSNorm 第 i 项 = γᵢxᵢ / √(mean(x²) + ε)",
     mechanicsSteps: [
-      "取输入 [2,3,4]：2 个句子、每句 3 个 token、每 token 4 个特征。LayerNorm(4) 产生 [2,3,1] 的均值与方差，再广播回原形状。",
-      "某 token 为 [1,1,3,3]，均值 2、方差 1；忽略 ε 后归一化为 [−1,−1,1,1]。相邻 token 的值不参加这次计算。",
-      "γ、β 各有 4 个元素并在 batch 与时间位置共享；它们可以恢复任务需要的特征尺度和偏移，由反向传播学习。",
-      "Pre-LN 子层写成 x+F(LN(x))，残差保留一条直接路径；Post-LN 写成 LN(x+F(x))。选择会影响深层优化，不能只移动代码而期待旧 checkpoint 等价。",
-      "若改为 RMSNorm，同一 [1,1,3,3] 的均方根是 √5，输出约 [0.447,0.447,1.342,1.342]；它仍有正均值，不能描述成自动中心化。",
-      "训练、验证和逐 token 解码都按相同特征维计算；推理时只处理新增 token 也能得到与完整 causal forward 对应位置一致的归一化结果。",
+      "把一批句子写成 [B,T,D]。B 是句子数，T 是每句的 Token 数，D 是每个 Token 的特征数。形状 [2,3,4] 有 2 × 3 = 6 行。LayerNorm(4) 对每行的 4 个数算一对均值和方差，保留维度时两张统计表的形状都是 [2,3,1]。",
+      "取其中一行 [1,1,3,3]。均值为 2，方差为 (1 + 1 + 1 + 1) / 4 = 1。这里用特征数 4 作分母。标准化后约为 [−1,−1,1,1]。同一个均值和分母用于该行全部特征，这种自动扩展叫广播（Broadcasting）。",
+      "每个特征都有自己的 γ 和 β，靠反向传播学习。六行共用 4 个 γ 和 4 个 β。若第一项学到 γ₁ = 2、β₁ = 0.5，它的输出约为 2 × (−1) + 0.5 = −1.5。此时整行均值未必为 0。",
+      "把同一行交给 RMSNorm。先把原数平方，均方是 (1 + 1 + 9 + 9) / 4 = 5。γ 全为 1 时，输出约为 [0.447,0.447,1.342,1.342]。没减均值，所以小于均值的正数也仍为正。",
+      "再看放置位置。把子层记作 F，残差连接（Residual Connection）把输入 x 加回子层结果。Pre-LN 先把标准化后的值送进 F，再得到 x + F(LN(x))。Post-LN 先加起来，再算 LN(x + F(x))。前者让 x 有一条直接传到下一层的路径，后者连相加的结果一起标准化。",
+      "训练和推理都用这一行当下的数值。只要传入这一层的向量和参数相同，逐个 Token 解码或整段计算，LN 对该位置的结果就一致。前面的 Attention 可以让不同 Token 互相影响，所以这一条独立性只针对归一化本身。",
     ],
     whenToUse: [
-      "Transformer、RNN 或小 batch 任务，需要归一化结果独立于同批其他样本。",
-      "排查序列模型归一化维度错误、深层残差训练不稳，或理解现代语言模型的 RMSNorm。",
+      "序列长度不一、同批样本经常变化，或一次只处理一个 Token 时，可用逐行 LN。它不依赖大批量样本来估计均值和方差。",
+      "新建 Transformer 时，若希望保留对整行平移的响应，可对比 RMSNorm。若沿用预训练模型，先保留原有层类型、参数和位置。",
     ],
     howToUse: [
-      "标出 [B,T,D] 并使用 LayerNorm(D)，先在 [2,3,4] 玩具输入手算一个 token。",
-      "沿用骨干模型的 Pre-LN/Post-LN、ε 与 bias 配置，加载权重时检查参数形状。",
-      "保持 padding attention mask 和 loss mask；逐 token LN 不会让 padding 自动消失。",
-      "训练和 eval 均复用该层，不需要估计移动均值；单独检查 dropout 等仍随模式变化的层。",
-      "替换为 RMSNorm 前比较小规模重新训练结果和输出尺度，不把两种层视为 checkpoint 可无损互换。",
+      "在 PyTorch 中，输入 [B,T,D] 时用 nn.LayerNorm(D, eps=1e-5)。要复现上面的两行，输入形状取 [1,2,3]，D 取 3。",
+      "验证实现时，先把每行的均值减掉，再除以 √(v + ε)。手写方差用 x.var(dim=-1, correction=0, keepdim=True)，确保分母是 D。",
+      "保持有效 Token 的输入向量不变，只改另一行，检查有效行的输出。用 Mask 屏蔽补齐长度的占位符（Padding），避免它们参与注意力和损失计算。",
+      "训练和评估复用这层，无需更新移动平均。整网验证时仍要用 model.eval()，例如 Dropout 会随模式改变。",
+      "换成 nn.RMSNorm(D, eps=1e-5) 做对照时，先固定数据、优化器和残差位置，再比较重新训练后的验证损失、速度和显存占用。",
     ],
     tuning: [
-      "先确认 normalized_shape；LayerNorm([T,D]) 会把多个时间位置一起归一化，语义与 LayerNorm(D) 不同。",
-      "深层网络训练不稳时检查 residual stream 的范数和残差布局，再联合调整学习率、初始化。",
-      "混合精度下近常量输入容易放大误差，可对统计量保留 FP32 并沿用稳定 ε。",
+      "先核对 normalized_shape。若错写成 LayerNorm([2,3])，开头两行的 6 个数共用均值 3.5。把 b 从 5 改成 2，均值降到 3，B 也被影响。自回归模型这样混合前后位置还会泄漏未来信息。",
+      "深层网络训练不稳时，记录每次残差相加前后的向量长度和梯度大小。找到首次突增的位置，再比较学习率、初始化和残差布局。",
+      "各项非常接近时，减均值容易损失有效数字。先用 FP32 重算这层作对照，再考虑增大 ε。若 ε 远大于方差，输出差异会被压小。",
     ],
     settings: [
       {
         name: "normalized_shape",
-        start: "序列输入 [B,T,D] 使用 D；参数 γβ 也为 [D]。",
-        adjust: "换图像布局时检查归一化是否只跨通道，或跨全部空间与通道。",
+        start: "输入 [B,T,D]，逐个 Token 归一化就填 D，γ 与 β 各有 D 项。",
+        adjust:
+          "图像若是 [N,C,H,W]，最后一维是宽度。想逐像素比较通道，可先转成 [N,H,W,C]，再用 LayerNorm(C)。",
       },
       {
         name: "ε / 精度",
-        start: "从骨干配置开始，常见示例值 1e−5；统计归约优先保持数值稳定。",
+        start:
+          "本例为两种层显式设置 ε = 0.00001。PyTorch 的 RMSNorm 未指定 ε 时会根据计算精度确定它。",
         adjust:
-          "若方差很小且出现非有限值，定位具体算子再比较更大 ε 或 FP32 统计。",
+          "若出现 NaN，先查输入和方差是否已经异常，再用 FP32 复算。更大的 ε 无法修复已经溢出的输入。",
       },
       {
-        name: "残差位置 / norm 类型",
-        start: "复现已有模型时完整保留 Pre-LN、Post-LN 或 RMSNorm。",
+        name: "残差位置 / 归一化类型",
+        start:
+          "分别记录使用 LN 还是 RMSNorm，以及在残差相加前还是相加后归一化。",
         adjust:
-          "训练新模型可比较布局，但同时重调学习率和最终输出 normalization。",
+          "新模型可对照 Pre-LN 与 Post-LN。若梯度差异大，分别调学习率和 Warmup，记录网络末端是否还有归一化层。",
       },
     ],
     modifications: [
-      "RMSNorm 去掉减均值和常见实现中的 β，减少统计工作，但改变表达形式。",
-      "视觉小 batch 可比较 GroupNorm；其分组通道与空间统计并不等于逐 token LayerNorm。",
+      "用 RMSNorm 可以少算一次均值。若输入全为 2，LN 在初始参数下输出全为 0，RMSNorm 的输出则都接近 1。原来这一行整体偏高的信息可能影响预测。",
+      "处理图像时，每批图片很少也可以试试 GroupNorm。它把通道分组，在每张图的一组通道及空间位置内统计，和逐个 Token 统计的范围不同。",
     ],
     limits: [
-      "归一化轴选错会混合时间或空间信息；LayerNorm 这个名字本身不能说明具体归约维度。",
+      "归一化轴选错会混合时间或空间信息。核对模型时要看 normalized_shape 才知道哪些数放在一起算。",
       "独立于 batch 不代表能消除分布偏移、解决全部梯度问题或保证任意深度稳定训练。",
     ],
     pitfalls: [
       "在 [B,T,D] 上对 B 求均值，以为实现了 LN，实际引入了跨样本依赖。",
-      "把 LN 输出的整体均值检查为 0 来断言实现正确；可学习 γβ 会改变最终统计量。",
+      "只看整批输出均值接近 0 就判定实现正确。应在应用 γ 和 β 之前逐行核对均值。两个行均值分别是 1 和 −1 时，合起来也会是 0。",
     ],
     example:
-      "聊天请求长度分别为 3 和 100 个 token，动态 batching 会不断变化。逐 token LN 的标尺由各自 D 维特征决定，不需要因 batch 大小变化重新估计运行统计量。",
+      "聊天请求长度分别为 3 和 100 个 Token。服务器把它们放在一起，短句需要补齐 97 个位置。固定短句前三个位置的输入，逐行 LN 的输出应与单独计算一致。若只有整网结果不同，就去查 Attention 的 Mask 和位置编码。下一课回到训练过程，看看怎样控制每次参数更新的幅度。",
     compareTo: ["batch-normalization", "transformer", "mixed-precision"],
   },
   {

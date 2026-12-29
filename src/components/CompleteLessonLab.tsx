@@ -1,3 +1,4 @@
+import LayerShift, { compareShift, readShift } from "./LayerShift";
 import BatchUpdate, { previewUpdate, readMomentum } from "./BatchUpdate";
 import CompactLabPlot, { LabOutcome } from "./CompactLabPlot";
 import { readLabSession, saveLabSession } from "../lib/labSession";
@@ -253,6 +254,12 @@ export function CompleteLabPlayer({
   const [updateOpen, setUpdateOpen] = useState(
     saved.batchPreview?.open ?? false,
   );
+  const isLN = lessonId === "layer-normalization";
+  const [shift, setShift] = useState(() =>
+    readShift(saved.layerPreview?.shift),
+  );
+  const [shiftOpen, setShiftOpen] = useState(saved.layerPreview?.open ?? false);
+  const shiftComparison = isLN ? compareShift(values.p, shift) : undefined;
   const preview = isBN ? previewUpdate(values.p, momentum) : undefined;
   const offsets = useRef(saved.offsets);
   const controls = useRef<HTMLDivElement>(null);
@@ -267,10 +274,23 @@ export function CompleteLabPlayer({
           step,
           speed,
           offsets: offsets.current,
+          ...(isLN ? { layerPreview: { open: shiftOpen, shift } } : {}),
           ...(isBN ? { batchPreview: { open: updateOpen, momentum } } : {}),
         }),
       ),
-    [values, reference, step, speed, storageKey, isBN, updateOpen, momentum],
+    [
+      values,
+      reference,
+      step,
+      speed,
+      storageKey,
+      isBN,
+      updateOpen,
+      momentum,
+      isLN,
+      shiftOpen,
+      shift,
+    ],
   );
   useLayoutEffect(() => {
     const el = plot.current?.querySelector(".complete-chart-scroll");
@@ -344,6 +364,8 @@ export function CompleteLabPlayer({
     setSpeed(1);
     setMomentum(0.1);
     setUpdateOpen(false);
+    setShift(1);
+    setShiftOpen(false);
     setValues({ ...defaults });
     setReference({ ...defaults });
     selectStep(0);
@@ -358,6 +380,7 @@ export function CompleteLabPlayer({
       referenceParameters: reference,
       current: result,
       reference: baseline,
+      ...(shiftComparison ? { shiftComparison } : {}),
       ...(preview ? { oneBatchPreview: preview } : {}),
     };
     const url = URL.createObjectURL(
@@ -487,6 +510,20 @@ export function CompleteLabPlayer({
         </p>
       )}
       <LabOutcome current={result.outcomes} reference={baseline.outcomes} />
+      {shiftComparison && (
+        <LayerShift
+          comparison={shiftComparison}
+          open={shiftOpen}
+          onOpen={(open) => {
+            setShiftOpen(open);
+            if (open) setPlaying(false);
+          }}
+          onChange={(n) => {
+            setPlaying(false);
+            setShift(n);
+          }}
+        />
+      )}
       {preview && (
         <BatchUpdate
           preview={preview}
@@ -661,6 +698,7 @@ export function CompleteLabPlayer({
           current={stage.chart}
           reference={compare.chart}
           decisionMatrix={!!result.decisions}
+          tokenMatrix={isLN}
         />
         <CompleteLabChart
           chart={stage.chart}

@@ -16,7 +16,7 @@ const fixtures = {
   ],
   "layer-normalization": [
     5,
-    [-2 / Math.sqrt(8 / 3 + 0.00001), -2 / Math.sqrt(8 / 3 + 0.00001)],
+    [-2 / Math.sqrt(8 / 3 + 0.00001), -2 / Math.sqrt(8 / 3 + 0.00001), 0],
   ],
   "learning-rate-schedules": [5, [0.0691341716182545, 2.585194970290473]],
   "gradient-clipping": [2, [2, 0.2]],
@@ -225,6 +225,18 @@ for (const [id, lab] of Object.entries(labs)) {
     }
     if (id === "layer-normalization") {
       const z = result.stages[2].chart.values;
+      const avg = (4 + parameter) / 3;
+      const meanSq = (10 + parameter ** 2) / 3;
+      close(
+        result.outcomes[2].value,
+        (3 - avg) / Math.sqrt(meanSq - avg ** 2 + 1e-5),
+        "LN second feature",
+      );
+      const [ln, rms] = result.stages[3].chart.values;
+      [1, 3, parameter].forEach((v, i) => {
+        close(ln[i], z[0][i], "LN comparison row");
+        close(rms[i], v / Math.sqrt(meanSq + 1e-5), "RMS comparison row");
+      });
       z.forEach((row) =>
         close(total(row), 0, `${id}: each token zero mean`, 1e-5),
       );

@@ -523,25 +523,42 @@
   .alert-proportion span {transition:width .18s}
 }
 
-.bn-update {
+:is(.bn-update,.ln-shift) {
   margin-block: 10px;
   font-size: 15px;
   font-variant-numeric: tabular-nums;
   border-bottom: 1px solid #cdd9e9;
 }
-.bn-update summary {
+:is(.bn-update,.ln-shift) summary {
   color: #174e8b;
   font-weight: 600;
   cursor: pointer;
   line-height: 1.6;
   padding-block: 12px;
 }
-.bn-update p {margin:0 0 12px; max-width:66ch;}
-.bn-update [role="group"] {display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0 16px}
-.bn-update button[aria-pressed=true]:enabled {background:#153f76;color:white;border-color:#153f76}
-.bn-update [role="status"],.bn-update [role="group"] {max-width:520px}
+:is(.bn-update,.ln-shift) p {margin:0 0 12px; max-width:66ch;}
+:is(.bn-update,.ln-shift) [role="group"] {display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:10px 0 16px}
+:is(.bn-update,.ln-shift) button[aria-pressed=true]:enabled {background:#153f76;color:white;border-color:#153f76}
+:is(.bn-update,.ln-shift) [role="status"],:is(.bn-update,.ln-shift) [role="group"] {max-width:520px}
 .bn-split {display:flex;justify-content:space-between;color:#455b78;font-size:14px}
-.bn-split b,.bn-update [role="status"] strong {color:#174fa5}
+.bn-split b,:is(.bn-update,.ln-shift) [role="status"] strong {color:#174fa5}
 .bn-track {background:#d6e2f0;height:12px;display:flex;justify-content:flex-end;margin:8px 0 12px}
 .bn-track i {background:#245fbd}
 @media(prefers-reduced-motion:no-preference){.bn-track i {transition:width .2s}}
+
+.ln-shift table {width:100%;table-layout:fixed;font-size:14px;line-height:1.5;border-collapse:collapse;margin:4px 0 12px}
+.ln-shift caption {text-align:left;color:#455b78;padding-bottom:5px}
+.ln-shift :is(th,td) {text-align:center;padding:4px 1px;white-space:nowrap}
+.ln-shift th:first-child {text-align:left}
+.ln-shift thead th:first-child {width:19%}
+.ln-shift th[scope=rowgroup] {border-top:1px solid #cdd9e9;color:#183a66;padding-top:9px}
+.ln-shift tbody tr:last-child td {color:#174fa5}
+.ln-shift .ln-ruler {position:relative;display:block;height:8px;margin:3px 3px 4px;background:#edf2f9}
+.ln-ruler::after {content:"";position:absolute;left:50%;inset-block:-2px;width:1px;background:#526680}
+.ln-shift .ln-ruler i {position:absolute;inset-block:0;background:#687c95}
+.ln-shift tbody tr:last-child i {background:#245fbd}
+@media (prefers-reduced-motion:no-preference){.ln-ruler i {transition:left .18s,width .18s}}
+[data-token-matrix] table {table-layout:fixed;width:100%;margin:6px 0;border-spacing:2px;background:white;color:#0a203b;text-align:center;font-size:clamp(12px,4cqw,14px)}
+[data-token-matrix] :is(td,th) {padding:5px 0;white-space:nowrap}
+[data-token-matrix] th:first-child {width:28%;text-align:left}
+[data-token-matrix] tbody th {font-weight:500}
