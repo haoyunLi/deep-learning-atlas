@@ -457,6 +457,13 @@ export const dataConceptLessons: Lesson[] = [
         "Guo et al.: On Calibration of Modern Neural Networks (ICML, 2017)",
       url: "https://proceedings.mlr.press/v70/guo17a.html",
     },
+    supplementarySources: [
+      {
+        label:
+          "Gupta & Ramdas · Top-label calibration and multiclass-to-binary reductions (ICLR 2022)",
+        url: "https://arxiv.org/abs/2107.08353",
+      },
+    ],
     title: "模型的 90% 真的有九成把握吗",
     englishTitle: "Probability Calibration & Uncertainty",
     category: "training",
@@ -464,17 +471,32 @@ export const dataConceptLessons: Lesson[] = [
     duration: "12 分钟",
     icon: "◔",
     summary:
-      "Calibration 检查预测概率和实际频率是否匹配；它与分类正确率、排序能力和对未知输入的认识不同。",
+      "100 单都报了 90% 的信心，恰好猜对 90 单。夜间的订单也有九成猜对吗？",
     intuition:
-      "天气预报若每次说“九成会下雨”，长期看这批日子也应约九成下雨。模型的 confidence 数字同样需要被核验；能把样本排对顺序，不代表概率可信。",
-    core: "二分类正类概率的校准关注 P(Y=1 | p̂≈p)≈p；top-label 校准则比较最大预测概率与预测类别的正确率。可用 reliability diagram、Brier score、log loss 和 ECE 作互补诊断；ECE 依赖分箱方式，不能独立作为真理。温度缩放在固定模型的验证集上拟合 T>0，再对 logits/T 做 softmax，能调整置信度而不改变每个样本的 argmax 类别；多类场景中跨样本按某一类别概率的排序未必保持。校准不等于 epistemic uncertainty 或 OOD 检测，分布变化后需重新验证。",
+      "上一课数的是收到提醒的订单。这次把所有信心相同的预测放在一起，无论模型猜迟到还是准时，都对照事后的真实结果。Calibration 问的是这一批预测的信心和实际正确率能否对上。",
+    introduction: {
+      question: "总体正好九成，分开看呢？",
+      caption:
+        "模拟 100 单 · 每单预测中最高的概率都是 90%。上面九行是白天，最后一行是夜间。切换时段，数亮起的订单。",
+      steps: "calibration-groups",
+      explain:
+        "这里先检查 Confidence Calibration。夜间只有 10 单，差距值得调查，还需要更多独立订单复验。即使这一档完全吻合，也要检查信心为 60%、70% 等其他档的表现。",
+      check: [
+        "为什么不能把两个时段的正确率直接取平均？",
+        "两个时段的订单数相差九倍。按单数加权才得到 (84 + 6) / (90 + 10) = 90%。把 93.3% 和 60% 等权平均，回答的是两个时段各占一半时会怎样。",
+      ],
+      experiment:
+        "下面换成一条三分类预测。把温度 T 从 1 调到 0.5，再调到 2。观察最高概率如何变化，以及排第一的类别有没有换。",
+    },
+    core: "如果关心的是迟到概率本身，就把所有给出相近迟到概率的订单放在一组，比较平均预测概率与真实迟到比例。若关心模型选出的类别是否正确，像上例一样按最大概率分组，比较平均信心与正确率。这叫 Confidence Calibration。再按预测出来的类别拆开，例如把猜迟到和猜准时的订单分开，各自按信心检查，就是更严格的 Top-label Calibration。",
     equation:
-      "p̂_T=softmax(z/T), T>0;  二分类 Brier=(1/n)Σ(p̂ᵢ−yᵢ)²；多类形式再对各类误差求和",
+      "P(Y=1 | p̂≈p) ≈ p   ·   p̂_T = softmax(z/T), T > 0   ·   二分类 Brier = (1/n)Σ(p̂ᵢ−yᵢ)²",
     mechanicsSteps: [
-      "训练并冻结分类器，用独立验证集取得 logits 和真实标签，先检查准确率与置信度分布。",
-      "先确定校准对象：二分类正类概率分箱后比较平均概率与阳性率；top-label 则按最大概率分箱后比较与预测正确率。Brier/log loss 衡量整体概率质量，不能单独分离校准误差。",
-      "如需改善概率，用验证 logits 拟合正温度 T 以最小化 NLL，再固定 T 应用到独立测试或部署数据。",
-      "在时间、地点和关键子群上复查校准；若目标域改变，区分模型重训、再校准与阈值改变各自的作用。",
+      "先冻结模型。为每个样本保存原始分数 Logits 和真实标签。另留一份 Calibration Set 来选温度，保留最终 Test Set 检查效果。",
+      "把相近信心的预测归为一档（Bin），每档记录样本数。画 Reliability Diagram，横轴是平均信心，纵轴是实际正确率。夜间组在 (0.90, 0.60)，低于对角线，说明这批预测过于自信。",
+      "对每档取平均信心与正确率之差的绝对值，再按样本占比加权，得到 Expected Calibration Error（ECE）。上例若只按信心分箱，所有订单在同一档，ECE 为 0。再按时段拆开看才发现误差抵消。分箱太细会放大小样本波动。",
+      "Temperature Scaling 用同一个正数 T 去除每条预测的各类 Logits，再用 Softmax 转为概率。T 大于 1 会缩小分数间距，T 小于 1 会拉开间距。同一样本内最大值所在的类别 Argmax 保持不变。",
+      "在 Calibration Set 上选使负对数似然 NLL 最小的 T。给真实类别的概率越小，惩罚 −log(p) 越大。固定 T 后，在 Test Set 上比较校准前后的可靠性图、NLL 和 Brier Score。多分类的 Brier 对各类平方误差求和后再按样本平均。概率损失还受区分能力影响，不能单独证明校准改善。",
     ],
     whenToUse: [
       "输出概率会进入风险分层、资源分配、阈值决策或模型融合时。",
@@ -482,7 +504,7 @@ export const dataConceptLessons: Lesson[] = [
     ],
     limits: [
       "整体校准可以很好却在某些子群很差；因此需要分组检查并报告样本量。",
-      "温度缩放在原验证分布有效不保证在未知域有效，也不能识别未见类别或解释不确定性来源。",
+      "Temperature Scaling 不保证多分类中不同样本按某一类别概率的排序不变。它也不能测出模型因缺少知识产生的不确定性（Epistemic Uncertainty），或单独用于检测分布外输入（OOD）。换到新环境后需要重新验证。",
     ],
     howToUse: [
       "保留验证 logits，不要先只保存 argmax 类别；多类任务按任务需求检查 top-label 或 classwise 校准。",

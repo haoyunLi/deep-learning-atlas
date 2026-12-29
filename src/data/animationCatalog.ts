@@ -195,7 +195,7 @@ export const animationCatalog: Record<string, { label: string; hint: string }> =
     },
     "calibration-uncertainty": {
       label: "温度 T",
-      hint: "T>1 通常降低最大 softmax 概率；正温度不会改变类别排序。",
+      hint: "T 越大，三类概率越接近。同一个样本内，类别 A 始终排第一。",
     },
     "episodic-meta-learning": {
       label: "每类 Support Set 样本数 K",

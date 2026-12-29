@@ -22,6 +22,7 @@ import AnimationDirectory from "./components/AnimationDirectory";
 import LessonFinder from "./components/LessonFinder";
 import AIScopeDiagram from "./components/AIScopeDiagram";
 import OrderFeedback from "./components/OrderFeedback";
+import CalibrationGroups from "./components/CalibrationGroups";
 import "./components/ai-landscape.css";
 import {
   animationCatalog,
@@ -1112,6 +1113,8 @@ function Detail({
               <figcaption>{lesson.introduction.caption}</figcaption>
               {lesson.introduction.steps === "order-feedback" ? (
                 <OrderFeedback />
+              ) : lesson.introduction.steps === "calibration-groups" ? (
+                <CalibrationGroups />
               ) : (
                 <dl>
                   {lesson.introduction.steps.map(([label, value]) => (

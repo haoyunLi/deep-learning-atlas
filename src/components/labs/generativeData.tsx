@@ -548,8 +548,9 @@ function Leakage({ step, value }: LabProps) {
   );
 }
 
+const calibrationLogits = [1.8, 0.6, -0.3];
 function Calibration({ step, value }: LabProps) {
-  const logits = [1.8, 0.6, -0.3],
+  const logits = calibrationLogits,
     probs = stableSoftmax(logits, value),
     original = stableSoftmax(logits);
   return (
@@ -557,7 +558,7 @@ function Calibration({ step, value }: LabProps) {
       label={`Temperature scaling：温度${value.toFixed(2)}，最大概率由${original[0].toFixed(3)}变为${probs[0].toFixed(3)}，最高类别不变。`}
     >
       <VizText x={25} y={30} size={17} weight={700}>
-        Calibration · 调整信心，不改变类别排序
+        Calibration · 同一个样本内，类别顺序不变
       </VizText>
       <VizNode
         x={35}
@@ -629,7 +630,7 @@ function Calibration({ step, value }: LabProps) {
         灰色：原始 T=1　蓝色：当前 T　·　只展示一个样本的输出
       </VizText>
       <VizText x={40} y={345} size={13} fill={step === 3 ? orange : muted}>
-        T 要用单独校准集的 NLL 拟合；是否更校准须在独立测试集验证。
+        用单独的校准集选 T，再用独立测试集检查概率是否更可靠。
       </VizText>
     </LabCanvas>
   );
@@ -835,7 +836,7 @@ export const generativeDataLabs: Record<string, LabDefinition> = {
     note: "计数只检查本图的时间可用性；没有泄漏时点不等于整个数据流程已无泄漏。",
   },
   "calibration-uncertainty": {
-    title: "预测 90% 就真的有九成把握吗？",
+    title: "调低信心，预测类别会变吗？",
     englishTitle: "Calibration · Temperature scaling",
     parameter: {
       label: "温度 T",
@@ -843,31 +844,39 @@ export const generativeDataLabs: Record<string, LabDefinition> = {
       max: 3,
       step: 0.1,
       initial: 1,
-      hint: "T>1 通常降低最大 softmax 概率；正温度不会改变类别排序。",
+      hint: "T 越大，三类概率越接近。同一个样本内，类别 A 始终排第一。",
+    },
+    readoutHeading: "单条预测 · 先用原始分数除以 T，再经 Softmax 得到概率",
+    readout: (value) => {
+      const probabilities = stableSoftmax(calibrationLogits, value);
+      return probabilities.map((p, i) => ({
+        label: `类别 ${"ABC"[i]} · 分数 ${(calibrationLogits[i] / value).toFixed(2)}`,
+        value: (100 * p).toFixed(2) + "%",
+      }));
     },
     render: Calibration,
     steps: [
       {
         title: "冻结模型的 logits",
         explanation:
-          "先收集一个与训练、最终测试分开的校准集。本图固定一个三分类样本的 logits，只说明温度变换。",
+          "Logits 是转成概率前的原始分数。新例子中 A、B、C 分别为 1.8、0.6、−0.3。T = 1 时不缩放，A 的概率约为 70%。",
       },
       {
         title: "用正温度缩放",
         explanation:
-          "计算 softmax(logits/T)。T>1 让分布变平，0<T<1 让分布更尖，argmax 保持不变。",
+          "三项都除以 T。例如 T = 2 时，分数变为 0.9、0.3、−0.15。Softmax 先对每项取指数，再除以三项指数的总和。",
       },
       {
         title: "比较概率变化",
         explanation:
-          "灰色是原始输出，蓝色是缩放后输出。信心改变并不意味着这个样本被纠正，因为预测类别未变。",
+          "灰柱是 T = 1 的原始概率，蓝柱是当前值。T = 0.5 时 A 约占 90%，T = 2 时约占 53%。若真实类别是 B，两次都没猜对。",
       },
       {
         title: "独立验证校准",
         explanation:
-          "用校准集负对数似然拟合 T，在测试集上看可靠性图、NLL 或 Brier score。降低信心本身不保证校准改善。",
+          "在单独的校准集上选温度，固定后再拿独立测试集重画可靠性图。检查高信心的样本是否真的经常答对，也要分时段复查。",
       },
     ],
-    note: "只展示概率映射；没有可靠性曲线或人群数据，不能据此判定真实模型已经校准。",
+    note: "单条预测能展示信心怎样变化。要判断校准是否改善，还需要一批带真实标签的独立样本。",
   },
 };

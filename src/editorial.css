@@ -997,3 +997,42 @@ output,
 
 .detail-section .compare-related{display:inline-flex;align-items:center;min-height:44px;gap:10px;margin-top:10px;color:var(--blue);font-size:14px;}
 .detail-main .lesson-context-back{display:flex;align-items:center;width:fit-content;min-height:44px;font-size:14px;color:var(--blue);font-weight:600}
+
+.calibration-sample {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));
+  align-items:center;
+  gap:14px 24px;
+  margin-block:15px 4px;
+}
+.calibration-sample>div:first-child {text-align:center}
+.calibration-sample small {font-size:13px;color:#465e80}
+.calibration-dots {
+  display:grid;
+  grid-template-columns:repeat(10, 1fr);
+  width:min(100%,200px);
+  margin:0 auto 10px;
+  gap:5px;
+  justify-items:center;
+}
+.calibration-dots i {width:11px;height:11px;background:#215899;border-radius:50%}
+.calibration-dots [data-correct=false] {background:none;position:relative}
+.calibration-dots [data-correct=false]::before,.calibration-dots [data-correct=false]::after {
+  content:"";position:absolute;left:-1px;top:4px;width:13px;height:3px;background:#9c420e;transform:rotate(45deg)
+}
+.calibration-dots [data-correct=false]::after {transform:rotate(-45deg)}
+.calibration-dots [data-muted=true] {opacity:.14}
+.calibration-bars {
+  display:grid;grid-template-columns:auto 1fr 4em;
+  align-items:center;gap:10px;margin-block:12px;
+  font-size:14px;
+}
+.calibration-bars i {height:11px;background:#e0e9f3}
+.calibration-bars i b {display:block;background:#215899;height:100%}
+.calibration-bars i:first-of-type b {background:#667893}
+.calibration-bars>b {text-align:right}
+.calibration-groups [role=status] {min-height:12em;font-size:15px}
+@media (prefers-reduced-motion:no-preference) {
+  .calibration-bars i b {transition:width .2s}
+  .calibration-dots i {transition:opacity .2s}
+}
