@@ -53,6 +53,8 @@ try {
       ["困惑度", "language-model-evaluation"],
       ["Teacher Forcing", "language-model-evaluation"],
       ["ignore_index", "language-model-evaluation"],
+      ["软目标", "distillation-pruning"],
+      ["结构化剪枝", "distillation-pruning"],
       ["反量化", "quantization"],
       ["INT4", "quantization"],
       ["量化感知训练", "quantization"],

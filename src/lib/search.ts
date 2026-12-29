@@ -219,7 +219,7 @@ export const searchAliases: Record<string, string[]> = {
     "量化感知训练", "训练后量化", "dequantization", "零点", "zero-point",
     "fake quantization", "smoothquant", "quantization aware training",
   ],
-  "distillation-pruning": ["knowledge distillation", "pruning", "蒸馏", "剪枝"],
+  "distillation-pruning": ["knowledge distillation", "pruning", "蒸馏", "剪枝", "软标签", "软目标", "soft target", "结构化剪枝", "蒸馏温度"],
   "model-serving-monitoring": ["serving", "onnx", "monitoring", "部署", "监控"],
   "meta-learning-maml": [
     "meta learning",

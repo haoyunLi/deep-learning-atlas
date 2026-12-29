@@ -36,6 +36,7 @@ export type LabCalculation = {
   stages: LabStage[];
   outcomes: LabMetric[];
   interpretation?: string;
+  distillation?: { teacher: number[]; student: number[]; gradient: number[] };
   quantization?: {
     maxCode: number;
     scale: number;

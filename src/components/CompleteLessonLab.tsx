@@ -519,6 +519,34 @@ export function CompleteLabPlayer({
           </label>
         ))}
       </div>
+      {result.distillation && (
+        <div className="distill-demo">
+          <div role="group" aria-label="对照蒸馏温度">
+            {[0.5,1,2,4].map(t => (
+              <button type="button" key={t} aria-pressed={values.p===t}
+                onClick={()=>{setPlaying(false);setValues({p:t});setNotice("");}}>
+                T = {t}
+              </button>
+            ))}
+          </div>
+          <p>每条满格为 100%。上方是 Teacher，下方是 Student。</p>
+          {["猫","狗","汽车"].map((name,i)=>{
+            const {teacher,student,gradient}=result.distillation!;
+            return <div key={name} className="distill-class">
+              <strong>{name}</strong>
+              <span>分数梯度 {gradient[i].toFixed(4)}</span>
+              {[teacher[i],student[i]].map((v,j)=>(
+                <div key={j}>
+                  <span>{j ? "Student" : "Teacher"}</span>
+                  <i><i style={{width:v*100+"%"}} /></i>
+                  <b>{(100*v).toFixed(2)}%</b>
+                </div>
+              ))}
+            </div>;
+          })}
+          <p>若直接更新原始分数，负梯度让分数上升，正梯度让分数下降。试试 T = 1 和 2，狗的两条线相差多少？</p>
+        </div>
+      )}
       {result.quantization && baseline.quantization && (
         <QuantizationGrid
           grid={result.quantization}
@@ -879,7 +907,7 @@ export function CompleteLabPlayer({
         <CompleteLabChart
           chart={stage.chart}
           baseline={compare.chart}
-          exactBarRange={!!result.rounding || !!result.scoring || !!ensemble || !!result.conformal || isQuant}
+          exactBarRange={!!result.rounding || !!result.scoring || !!ensemble || !!result.conformal || isQuant || !!result.distillation}
           label={`Step ${step + 1} · ${stage.title}`}
         />
       </div>

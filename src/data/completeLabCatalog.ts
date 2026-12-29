@@ -103,8 +103,8 @@ export const completeLabCatalog: Record<string, { group: CompleteLabGroup; label
   },
   "distillation-pruning": {
     "group": "ml",
-    "label": "Distillation temperature T",
-    "hint": "Temperature 怎样改变 teacher 的软目标和梯度？"
+    "label": "蒸馏温度 T",
+    "hint": "都首选猫，三类概率相差多少？"
   },
   "model-serving-monitoring": {
     "group": "ml",
