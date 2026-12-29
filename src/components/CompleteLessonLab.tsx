@@ -13,6 +13,7 @@ import type { Lesson } from "../data/lessons";
 import { completeLabCatalog } from "../data/completeLabCatalog";
 import type {
   CompleteLab,
+  LabCalculation,
   LabChart,
   LabMetric,
 } from "../data/completeLabs/types";
@@ -32,6 +33,59 @@ export async function loadCompleteLab(id: string): Promise<CompleteLab> {
           : (await import("../data/completeLabs/rl")).rlCompleteLabs;
   if (!collection[id]) throw new Error("实验数据没有完整载入，请重试。");
   return collection[id];
+}
+function AlertCounts({
+  tp,
+  fp,
+  fn,
+  tn,
+}: NonNullable<LabCalculation["alerts"]>) {
+  const total = tp + fp;
+  return (
+    <div className="alert-counts">
+      <table className="decision-grid alert-table">
+        <caption>实际结果看行，模型有没有发提醒看列</caption>
+        <thead>
+          <tr>
+            <th scope="col">实际</th>
+            <th scope="col">发提醒</th>
+            <th scope="col">没提醒</th>
+            <th scope="col">合计</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <th scope="row">迟到</th>
+            <td>TP {tp}</td>
+            <td>FN {fn}</td>
+            <td>{tp + fn}</td>
+          </tr>
+          <tr>
+            <th scope="row">准时</th>
+            <td>FP {fp}</td>
+            <td>TN {tn}</td>
+            <td>{fp + tn}</td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr>
+            <th scope="row">合计</th>
+            <td>{total}</td>
+            <td>{fn + tn}</td>
+            <td>{tp + fp + tn + fn}</td>
+          </tr>
+        </tfoot>
+      </table>
+      <div className="alert-split">
+        <span>命中 {tp}</span>
+        <span>全部提醒 {total}</span>
+        <span>误报 {fp}</span>
+      </div>
+      <div className="alert-proportion" aria-hidden="true">
+        <span style={{ width: `${(100 * tp) / total}%` }} />
+      </div>
+    </div>
+  );
 }
 function MetricComparison({
   current,
@@ -348,6 +402,7 @@ export function CompleteLabPlayer({
           </label>
         ))}
       </div>
+      {result.alerts && <AlertCounts {...result.alerts} />}
       {result.errorGroups && (
         <table className="decision-grid shift-counts">
           <caption>新城区 · 每组单量 × 组内错误率</caption>

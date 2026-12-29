@@ -48,8 +48,8 @@ export const completeLabCatalog: Record<string, { group: CompleteLabGroup; label
   },
   "external-validation": {
     "group": "ml",
-    "label": "Target prevalence",
-    "hint": "TPR/FPR 不变，外部人群的 PPV 为什么变化？"
+    "label": "实际迟到率 · Prevalence",
+    "hint": "迟到少了，为什么误报反而多了？"
   },
   "class-imbalance": {
     "group": "ml",
