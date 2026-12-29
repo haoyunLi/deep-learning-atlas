@@ -53,8 +53,8 @@ export const completeLabCatalog: Record<string, { group: CompleteLabGroup; label
   },
   "class-imbalance": {
     "group": "ml",
-    "label": "Positive loss weight",
-    "hint": "增加 positive weight，是在修概率还是改目标？"
+    "label": "Positive loss weight w",
+    "hint": "迟到单的权重加到多少，才会发出提醒？"
   },
   "batch-normalization": {
     "group": "ml",

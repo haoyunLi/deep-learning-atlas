@@ -1,4 +1,10 @@
-import { useMemo, useState, type ReactNode } from "react";
+import {
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   bayesUpdate,
   thresholdExperiment,
@@ -7,6 +13,7 @@ import {
   bootstrapExperiment,
 } from "./experimentBenchMath";
 import "./experiment-bench.css";
+import { hashParts } from "../lib/routing";
 import { navigatePractice, usePracticeRoute } from "../lib/practiceRouting";
 
 type Kind = "bayes" | "threshold" | "transport" | "bootstrap";
@@ -1008,10 +1015,29 @@ function Bootstrap() {
   );
 }
 export default function ExperimentBench() {
-  const { lab } = usePracticeRoute();
+  const { lab, tab } = usePracticeRoute();
+  const { params: query } = hashParts(window.location.hash);
+  const fromWeights = query.get("from") === "class-imbalance";
+  const reading = new URLSearchParams(query.get("reading") || "");
+  reading.set("section", "focal");
+  const back = useRef<HTMLAnchorElement>(null);
+  useLayoutEffect(() => {
+    if (tab !== "bench" || !fromWeights || lab !== "threshold") return;
+    back.current?.focus({ preventScroll: true });
+    back.current?.scrollIntoView({ block: "start", behavior: "instant" });
+  }, [tab, fromWeights, lab]);
   const kind: Kind = lab && Object.hasOwn(names, lab) ? (lab as Kind) : "bayes";
   return (
     <section className="experiment-bench" aria-label="机制推演实验室">
+      {fromWeights && (
+        <a
+          ref={back}
+          className="threshold-back"
+          href={`#/lesson/class-imbalance?${reading}`}
+        >
+          ← 回到 Class Imbalance · 比较 Focal Loss
+        </a>
+      )}
       <div className="bench-picker" role="group" aria-label="选择机制实验">
         {Object.entries(names).map(([id, title]) => (
           <button

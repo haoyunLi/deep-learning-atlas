@@ -10,6 +10,7 @@ const sections = new Set([
   "instances-rna",
   "instances-quiz",
   "mechanics",
+  "focal",
   "usage",
   "tuning",
   "modify",

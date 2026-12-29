@@ -23,6 +23,7 @@ import LessonFinder from "./components/LessonFinder";
 import AIScopeDiagram from "./components/AIScopeDiagram";
 import OrderFeedback from "./components/OrderFeedback";
 import CalibrationGroups from "./components/CalibrationGroups";
+import FocalWeights from "./components/FocalWeights";
 import "./components/ai-landscape.css";
 import {
   animationCatalog,
@@ -799,6 +800,7 @@ function Detail({
   const section =
     (selectedSection === "coverage" &&
       id !== "conformal-selective-prediction") ||
+    (selectedSection === "focal" && id !== "class-imbalance") ||
     (selectedSection === "trials" && id !== "agent-evaluation") ||
     (selectedSection.startsWith("instances") &&
       id !== "segmentation-task-metrics")
@@ -939,6 +941,7 @@ function Detail({
       ? [["instances", "实例匹配 PQ"]]
       : []),
     ["mechanics", "步骤 Mechanics"],
+    ...(lesson.id === "class-imbalance" ? [["focal", "比较 Focal Loss"]] : []),
     ["usage", "选型与上手 Use"],
     ["tuning", "配置与调参 Settings"],
     ["modify", "怎么改 Modify"],
@@ -1011,7 +1014,7 @@ function Detail({
         onFocus={(event) => {
           if (!lesson.introduction || fromTransfer) return;
           const block = event.target.closest(
-            "#animation, #exercises, #intuition",
+            "#animation, #exercises, #intuition, #focal",
           );
           if (block) rememberReading(id, routeQuery, block.id);
         }}
@@ -1065,7 +1068,6 @@ function Detail({
           "bayesian-updating",
           "hierarchical-bootstrap",
           "optimal-transport",
-          "class-imbalance",
         ].includes(lesson.id) && (
           <p className="lesson-research-context">
             <a
@@ -1075,7 +1077,6 @@ function Detail({
                   "bayesian-updating": "bayes",
                   "hierarchical-bootstrap": "bootstrap",
                   "optimal-transport": "transport",
-                  "class-imbalance": "threshold",
                 }[lesson.id] || "bayes")
               }
             >
@@ -1237,6 +1238,9 @@ function Detail({
             <span>核心表达 / Core expression</span>
             <code>{lesson.equation}</code>
           </div>
+          {id === "class-imbalance" && (
+            <FocalWeights reading={entry.toString()} />
+          )}
         </section>
         <section className="detail-section" id="usage">
           {section === "usage" && returnHere}

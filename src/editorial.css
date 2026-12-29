@@ -1036,3 +1036,15 @@ output,
   .calibration-bars i b {transition:width .2s}
   .calibration-dots i {transition:opacity .2s}
 }
+
+.focal-weights {margin:24px 0;max-width:610px;font-variant-numeric:tabular-nums}
+.focal-weights figcaption {font-size:18px;font-weight:650}
+.focal-weights p {margin-block:10px}
+.focal-weights .calibration-bars {grid-template-columns:auto 1fr 4.7em}
+.focal-weights [role=status] p {min-height:5.2em}
+.focal-weights a, .threshold-back {
+  display:inline-flex;align-items:center;min-height:44px;
+  color:var(--blue);font-size:15px;font-weight:600;line-height:1.6
+}
+.focal-weights a:hover,.threshold-back:hover {text-decoration:underline}
+.threshold-back {margin-bottom:14px}
