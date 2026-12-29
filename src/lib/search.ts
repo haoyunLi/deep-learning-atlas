@@ -214,7 +214,11 @@ export const searchAliases: Record<string, string[]> = {
   ],
   "imitation-learning": ["behavior cloning", "dagger", "gail", "模仿学习"],
   "safe-rl-pomdp": ["pomdp", "safe rl", "cmdp", "安全强化学习"],
-  quantization: ["ptq", "qat", "int8", "量化"],
+  quantization: [
+    "ptq", "qat", "int8", "int4", "量化", "低比特", "反量化", "权重量化",
+    "量化感知训练", "训练后量化", "dequantization", "零点", "zero-point",
+    "fake quantization", "smoothquant", "quantization aware training",
+  ],
   "distillation-pruning": ["knowledge distillation", "pruning", "蒸馏", "剪枝"],
   "model-serving-monitoring": ["serving", "onnx", "monitoring", "部署", "监控"],
   "meta-learning-maml": [

@@ -742,3 +742,34 @@
 @media(prefers-reduced-motion:no-preference) {
   .conformal-meter i {transition:width .18s ease-out}
 }
+
+.quant-demo {max-width:576px;line-height:1.6;font-variant-numeric:tabular-nums}
+.quant-demo p {margin:10px 0;line-height:1.6}
+.quant-demo button {font-size:14px;min-height:44px;padding:6px 2px}
+.quant-demo button[aria-pressed=true]:enabled {background:#174e8b;color:#fff;border-color:#174e8b}
+.quant-bits,.quant-values {display:grid;grid-template-columns:repeat(4,1fr);gap:5px}
+.quant-values {grid-template-columns:repeat(5,1fr)}
+.quant-values button:last-child {border-style:dashed}
+.quant-key {font-size:13px;color:#455b78;margin:12px 0 2px}
+.quant-axis {height:88px;position:relative}
+.quant-tick {position:absolute;top:0;transform:translateX(-50%);font-size:14px;font-weight:600;line-height:22px;text-align:center;white-space:nowrap}
+.quant-tick span {display:block;margin-top:41px;font-weight:400}
+.quant-line {position:absolute;left:14%;width:72%;height:2px;background:#8096ae;top:42px}
+.quant-axis[data-clipped=true] .quant-line {background:none;border-top:2px dashed #95501c}
+.quant-source,.quant-target {display:block;position:absolute;top:31px;width:12px;height:12px;margin-left:-6px;background:#1759a2;border-radius:50%}
+.quant-target {top:46px;border-radius:0;background:#a0420a;transform:rotate(45deg);height:10px;width:10px;margin-left:-5px}
+.quant-legend {display:flex;justify-content:space-between;font-size:14px;color:#1759a2}
+.quant-legend span:last-child {color:#923803}
+.quant-calc {border-block:1px solid #c3d1e0;margin:9px 0;padding:7px 0;font-size:15px}
+.quant-calc b {color:#174e8b}
+.quant-comparison {display:flex;flex-wrap:wrap;gap:3px 24px;font-size:14px}
+.quant-comparison b,.quant-comparison strong {flex-basis:100%}
+.quant-comparison span:first-of-type {color:#923803}
+.quant-comparison span:last-of-type {color:#1759a2}
+@media(max-width:390px){
+  .quant-demo button,.quant-legend,.quant-tick,.quant-calc {font-size:13px}
+  .quant-demo p {font-size:14px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .quant-source,.quant-target {transition:left .18s ease-out}
+}

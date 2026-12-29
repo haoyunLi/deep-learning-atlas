@@ -98,8 +98,8 @@ export const completeLabCatalog: Record<string, { group: CompleteLabGroup; label
   },
   "quantization": {
     "group": "ml",
-    "label": "Bit width",
-    "hint": "多一位 bit，会减少哪种 rounding error？"
+    "label": "位数 Bit Width",
+    "hint": "多一位，每个权重都会更准吗？"
   },
   "distillation-pruning": {
     "group": "ml",

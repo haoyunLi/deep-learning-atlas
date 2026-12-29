@@ -1,3 +1,4 @@
+import QuantizationGrid from "./QuantizationGrid";
 import ConformalSet from "./ConformalSet";
 import PrecisionRuler from "./PrecisionRuler";
 import MemberDisagreement, {
@@ -269,6 +270,8 @@ export function CompleteLabPlayer({
   const [rulerOpen, setRulerOpen] = useState(saved.rulerOpen ?? false);
   const isScoring = lessonId === "language-model-evaluation";
   const [scorePreview, setScorePreview] = useState(saved.scorePreview ?? defaultScore);
+  const isQuant = lessonId === "quantization";
+  const [quantIndex, setQuantIndex] = useState(saved.quantIndex ?? 1);
   const isConformal = lessonId === "conformal-selective-prediction";
   const [conformalTruth, setConformalTruth] = useState(saved.conformalTruth ?? -1);
   const isEnsemble = lessonId === "deep-ensembles";
@@ -309,6 +312,7 @@ export function CompleteLabPlayer({
           offsets: offsets.current,
           ...(rulerOpen ? { rulerOpen } : {}),
           ...(isScoring ? { scorePreview } : {}),
+          ...(isQuant ? { quantIndex } : {}),
           ...(isConformal ? { conformalTruth } : {}),
           ...(isEnsemble ? { ensemblePreview } : {}),
           ...(isClip ? { displacement } : {}),
@@ -331,6 +335,8 @@ export function CompleteLabPlayer({
       rulerOpen,
       isScoring,
       scorePreview,
+      isQuant,
+      quantIndex,
       isConformal,
       conformalTruth,
       isEnsemble,
@@ -428,6 +434,7 @@ export function CompleteLabPlayer({
     setShiftOpen(false);
     setRulerOpen(false);
     setScorePreview(defaultScore);
+    setQuantIndex(1);
     setConformalTruth(-1);
     setEnsemblePreview(defaultEnsemble);
     setDisplacement(false);
@@ -446,6 +453,7 @@ export function CompleteLabPlayer({
       parameters: values,
       referenceParameters: reference,
       current: result,
+      ...(isQuant ? { quantIndex } : {}),
       reference: baseline,
       ...(result.rounding ? { rounding: result.rounding } : {}),
       ...(scoring ? { scoring } : {}),
@@ -511,6 +519,21 @@ export function CompleteLabPlayer({
           </label>
         ))}
       </div>
+      {result.quantization && baseline.quantization && (
+        <QuantizationGrid
+          grid={result.quantization}
+          referenceBits={reference.p}
+          referenceError={baseline.quantization.rows[quantIndex].error}
+          bits={values.p}
+          selected={quantIndex}
+          onChange={(p, index) => {
+            setValues({ p });
+            setQuantIndex(index);
+            setPlaying(false);
+            setNotice("");
+          }}
+        />
+      )}
       {result.conformal && (
         <ConformalSet
           data={result.conformal}
@@ -856,7 +879,7 @@ export function CompleteLabPlayer({
         <CompleteLabChart
           chart={stage.chart}
           baseline={compare.chart}
-          exactBarRange={!!result.rounding || !!result.scoring || !!ensemble || !!result.conformal}
+          exactBarRange={!!result.rounding || !!result.scoring || !!ensemble || !!result.conformal || isQuant}
           label={`Step ${step + 1} · ${stage.title}`}
         />
       </div>

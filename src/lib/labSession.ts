@@ -10,6 +10,7 @@ export type LabSession = {
   displacement?: boolean;
   rulerOpen?: boolean;
   scorePreview?: { selected: number; padding: number; open: boolean };
+  quantIndex?: number;
   conformalTruth?: number;
   ensemblePreview?: { selected: number; truth: number; open: boolean };
   schedulePreview?: { open: boolean; accumulation: number };
@@ -63,6 +64,9 @@ export function decodeLabSession(
       step: saved.step,
       speed: saved.speed,
       ...(saved.rulerOpen === true ? { rulerOpen: true } : {}),
+      ...([0, 1, 2, 3, 4].includes(saved.quantIndex)
+        ? { quantIndex: saved.quantIndex }
+        : {}),
       ...([-1, 0, 1, 2].includes(saved.conformalTruth)
         ? { conformalTruth: saved.conformalTruth }
         : {}),

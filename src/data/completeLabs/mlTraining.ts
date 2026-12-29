@@ -1252,85 +1252,85 @@ export const mlTrainingLabs: CompleteLabMap = {
   ),
   quantization: make(
     "quantization",
-    "多一位 bit，会减少哪种 rounding error？",
-    "固定weights=[−1,−.3,.2,.9]，对称signed uniform quantizer，clip range=[−1,1]，zero-point=0。",
+    "多一位，每个权重都会更准吗？",
+    "四个权重 −1、−0.3、0.2、0.9 共用范围 [−1, 1]，零点为 0。先点一个数看它落在哪一格，再看四个数的均方误差（MSE）。",
     control(
-      "Bit width",
+      "位数 Bit Width",
       2,
       8,
       1,
       4,
-      "Qmax=2^(b−1)−1；不等于所有硬件格式的encoding。",
+      "左端 2 bit 只用 −1、0、1 三个编号。向右增加位数，正负端点固定，刻度变密。",
     ),
     (b) => {
-      const x = [-1, -0.3, 0.2, 0.9],
-        qm = 2 ** (b - 1) - 1,
-        s = 1 / qm,
-        ints = x.map((v) => Math.max(-qm, Math.min(qm, Math.round(v / s)))),
-        back = ints.map((v) => v * s),
-        errs = x.map((v, i) => back[i] - v),
-        mse = mean(errs.map(sq));
+      const maxCode = 2 ** (b - 1) - 1;
+      const scale = 1 / maxCode;
+      // Multiplication by the integer reciprocal avoids moving exact half ties.
+      const rows = [-1, -0.3, 0.2, 0.9, 1.8].map(value => {
+        const scaled = value * maxCode;
+        const rounded = Math.round(scaled) || 0;
+        const code = Math.max(-maxCode, Math.min(maxCode, rounded));
+        const restored = code / maxCode;
+        return { value, scaled, rounded, code, restored, error: restored - value };
+      });
+      const weights = rows.slice(0, 4);
+      const mse = mean(weights.map(w => sq(w.error)));
+      const labels = ["权重 1", "权重 2", "权重 3", "权重 4"];
       return {
+        quantization: { maxCode, scale, rows },
+        interpretation: `${b} bit 可用 ${2 * maxCode + 1} 个刻度，四个权重的均方误差约为 ${mse.toFixed(8)}。单独测试的 1.8 不计入平均。`,
         stages: [
           stage(
-            "确定scale",
-            "更高bit在固定range内提供更细间距。",
-            `Qmax=${qm}; scale=1/Qmax=${fmt(s)}`,
-            ["weights1", "weights2", "weights3", "weights4"],
-            x,
-            "weight",
+            "定步长",
+            "蓝条和橙框先画原数。位数会改变共用步长，四个原数保持不动。本例正负编号对称，留一个编码不用。",
+            `Q = 2^(${b} − 1) − 1 = ${maxCode}，步长 s = 1 ÷ ${maxCode} ≈ ${scale.toFixed(6)}`,
+            labels, weights.map(w => w.value), "原数",
           ),
           stage(
-            "round到integer",
-            "超范围值将被clip；本例值都在range内。",
-            "q=clip(round(x/scale),−Qmax,Qmax)",
-            ["q1", "q2", "q3", "q4"],
-            ints,
-            "integer",
+            "转成整数",
+            "用原数除以步长，取最近整数。刚好半格时选较大的编号。再把越界编号限制在合法范围。四个权重都在范围内。",
+            `例如 −0.3 × ${maxCode} = ${rows[1].scaled.toFixed(1)}，舍入得 ${rows[1].code}`,
+            labels, weights.map(w => w.code), "编号",
           ),
           stage(
-            "dequantize",
-            "真实计算可能整数accumulate后再rescale。",
-            "xhat=q×scale",
-            ["xhat1", "xhat2", "xhat3", "xhat4"],
-            back,
-            "weight",
+            "读回近似值",
+            "整数编号只在自己的刻度上有意义。比较不同位数时要分别乘回各自的步长，再比较实际数值。",
+            `例如 ${rows[1].code} ÷ ${maxCode} ≈ ${rows[1].restored.toFixed(6)}`,
+            labels, weights.map(w => w.restored), "读回值",
           ),
           stage(
             "计算误差",
-            "误差应在任务输出上再验证，weight MSE不是accuracy。",
-            `MSE=mean((xhat−x)²)=${fmt(mse, 6)}`,
-            ["e1", "e2", "e3", "e4"],
-            errs,
-            "weight error",
+            "读回值减原数。条向左表示偏小，向右表示偏大。为避免正负抵消，把四个偏差分别平方再平均，得到均方误差（MSE）。",
+            `四项误差的平方和 ≈ ${(mse * 4).toFixed(8)}，除以 4 得 MSE ≈ ${mse.toFixed(8)}`,
+            labels, weights.map(w => w.error), "偏差",
           ),
         ],
-        outcomes: [metric("Weight MSE", mse), metric("Scale", s)],
+        outcomes: [metric("权重 MSE", mse), metric("步长 Scale", scale)],
       };
     },
     {
       use: [
-        "受weight/activation memory或设备推理约束时比较PTQ/QAT。",
-        "先确认目标runtime真正支持相应bit与kernel。",
+        "部署时若权重或中间输出占用太多内存，先比较浮点基线与训练后量化（PTQ）。",
+        "先确认目标设备支持计划使用的位数、算子和数据布局。",
       ],
       tune: [
-        "从8-bit baseline检查calibration数据覆盖，再比较更低bit与per-channel scale。",
-        "某些channels误差极大时检查outliers、range和敏感层保留高精度。",
+        "用 INT8 建基线，检查校准数据能否代表部署输入。逐层查看误差后再尝试更低位数。",
+        "若个别通道的误差很大，检查极端值。对比分通道步长和敏感层保留浮点的结果。",
       ],
       fail: [
         [
-          "压缩文件变小却没加速",
-          "检查运行时是否回退FP32或有dequantize开销。",
-          "测完整pipeline latency而非仅参数bytes。",
+          "文件变小，运行时间却没有减少",
+          "检查执行时是否回退到浮点，以及数据转换占了多少时间。",
+          "在目标设备上测完整流程，单独记录预处理、推理和后处理耗时。",
         ],
         [
-          "训练后quantization精度骤降",
-          "检查activation calibration和preprocessing一致性。",
-          "改善代表性calibration或比较QAT。",
+          "量化后任务表现骤降",
+          "先对齐预处理。若很多值被挤到端点，核对激活范围与校准数据来源。",
+          "在验证集对比更新范围和保留敏感层精度的效果。仍不达标且有训练预算时再试 QAT。",
         ],
       ],
       limit:
-        "模拟统一对称quantizer；不模拟kernel速度、accumulator overflow或activation分布。",
+        "这把对称刻度尺只计算数值误差，无法预测硬件速度、累加器溢出、激活值分布或任务准确率。",
     },
   ),
   "distillation-pruning": make(

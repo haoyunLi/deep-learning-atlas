@@ -36,6 +36,18 @@ export type LabCalculation = {
   stages: LabStage[];
   outcomes: LabMetric[];
   interpretation?: string;
+  quantization?: {
+    maxCode: number;
+    scale: number;
+    rows: {
+      value: number;
+      scaled: number;
+      rounded: number;
+      code: number;
+      restored: number;
+      error: number;
+    }[];
+  };
   conformal?: {
     cal: number[];
     k: number;

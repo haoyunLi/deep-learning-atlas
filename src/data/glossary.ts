@@ -922,8 +922,8 @@ export const glossaryEntries: GlossaryEntry[] = [
     "量化",
     "Quantization",
     "training",
-    ["INT8", "PTQ", "QAT", "低比特"],
-    "用 scale 与 zero-point 把浮点张量映射到有限整数格。模型更小不自动代表更快，速度取决于目标硬件和 runtime kernel。",
+    ["INT8", "INT4", "PTQ", "QAT", "低比特", "零点", "反量化", "Dequantization"],
+    "用有限个整数编号记录近似数值。Scale 表示相邻编号间隔，Zero-point 是实数 0 的编号。读回时先减去零点，再乘步长。模型大小和硬件速度需分别测量。",
     ["quantization"],
   ),
   term(
