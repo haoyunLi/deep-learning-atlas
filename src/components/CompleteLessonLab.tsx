@@ -348,6 +348,29 @@ export function CompleteLabPlayer({
           </label>
         ))}
       </div>
+      {result.errorGroups && (
+        <table className="decision-grid shift-counts">
+          <caption>新城区 · 每组单量 × 组内错误率</caption>
+          <thead>
+            <tr>
+              <th scope="col">分组</th>
+              <th scope="col">单量</th>
+              <th scope="col">错误率</th>
+              <th scope="col">预计错单</th>
+            </tr>
+          </thead>
+          <tbody>
+            {result.errorGroups.map(({ label, orders, rate, missed }) => (
+              <tr key={label}>
+                <th scope="row">{label}</th>
+                <td>{orders}</td>
+                <td>{Math.round(rate * 100)}%</td>
+                <td>{missed}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
       {result.decisions && (
         <table className="decision-grid">
           <caption>逐单判断 · 1 代表迟到或已提醒</caption>
@@ -400,7 +423,11 @@ export function CompleteLabPlayer({
         <button type="button" onClick={() => jump(plot.current)}>
           看第 {step + 1} 步图 ↓
         </button>
-        <span>Δ = 当前 − 对照</span>
+        <span>
+          {result.errorGroups
+            ? "Δ 用当前值减去自选对照。旧城区始终固定在 16%。"
+            : "Δ = 当前 − 对照"}
+        </span>
       </div>
       <div className="complete-comparison-controls">
         <button

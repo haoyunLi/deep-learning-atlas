@@ -29,6 +29,12 @@ export type LabCalculation = {
   stages: LabStage[];
   outcomes: LabMetric[];
   interpretation?: string;
+  errorGroups?: {
+    label: string;
+    orders: number;
+    rate: number;
+    missed: number;
+  }[];
   decisions?: {
     score: number;
     actual: number;

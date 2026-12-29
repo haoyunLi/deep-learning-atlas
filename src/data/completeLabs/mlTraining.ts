@@ -207,69 +207,83 @@ export const mlTrainingLabs: CompleteLabMap = {
   ),
   "domain-shift": make(
     "domain-shift",
-    "模型没有改，population risk 为什么会变？",
-    "固定两个 subgroup 的错误率 .1/.4，只改变较难 group B 在目标人群中的比例；假设各组 conditional risk 保持不变。",
+    "远程订单多了，每千单会多错几单？",
+    "旧城区远程订单占 20%，每千单预计错 160 单。只改变新城区的远程占比。",
     control(
-      "Target group B fraction",
+      "远程占比 w · Target B",
       0,
       1,
       0.05,
       0.5,
-      "这是 mixture shift；不是任意 Concept Drift 的模型。",
+      "每一格是 5%，相当于把 50 单从一组移到另一组。",
     ),
     (w) => {
-      const mass = [1 - w, w],
-        errors = [0.1 * (1 - w), 0.4 * w],
-        risk = sum(errors),
-        source = 0.1 * 0.8 + 0.4 * 0.2;
+      const mass = [1 - w, w];
+      const rates = [0.1, 0.4];
+      const errors = mass.map((fraction, i) => fraction * rates[i]);
+      const risk = sum(errors);
+      const source = 0.8 * rates[0] + 0.2 * rates[1];
+      const missed = Math.round(risk * 1000);
+      const change = missed - Math.round(source * 1000);
+      const difference =
+        change === 0
+          ? "与旧城区持平。"
+          : `比旧城区${change > 0 ? "多" : "少"}错 ${Math.abs(change)} 单，错误率${change > 0 ? "高" : "低"} ${Math.abs(change) / 10} 个百分点。`;
       return {
+        errorGroups: ["A 近程", "B 远程"].map((label, i) => ({
+          label,
+          orders: Math.round(1000 * mass[i]),
+          rate: rates[i],
+          missed: Math.round(1000 * errors[i]),
+        })),
+        interpretation: `远程占 ${Math.round(w * 100)}%，每千单预计错 ${missed} 单（${missed / 10}%）。${difference}`,
         stages: [
           stage(
-            "改变人群构成",
-            "目标域改变了组的权重，不是模型参数。",
-            "Ptarget(A)=1−w; Ptarget(B)=w",
-            ["A", "B"],
+            "分配订单",
+            "w 是新城区远程订单的占比。两组合计仍是 1,000 单。",
+            `A = 1 − ${fmt(w)} = ${fmt(1 - w)}，B = ${fmt(w)}`,
+            ["A 近程", "B 远程"],
             mass,
-            "population fraction",
+            "订单占比",
           ),
           stage(
-            "保持条件错误率",
-            "模型在两组的能力固定，用于隔离 composition effect。",
-            "rA=.1; rB=.4",
-            ["rA", "rB"],
-            [0.1, 0.4],
-            "error probability",
+            "固定组内错误率",
+            "近程每 100 单预计错 10 单，远程每 100 单错 40 单。这一步的图应保持不动。即使某组没有订单，也保留该组的假设值。",
+            "rA = 0.1，rB = 0.4",
+            ["A 近程", "B 远程"],
+            rates,
+            "组内错误率",
           ),
           stage(
-            "加权积分",
-            "每组 error contribution=population mass×conditional risk。",
-            `${fmt(1 - w)}×.1 + ${fmt(w)}×.4`,
-            ["A errors", "B errors"],
+            "算各组贡献",
+            "各组占比乘以组内错误率，得到该组错单占全部订单的比例。现在两根柱子可以直接相加。",
+            `${fmt(1 - w)} × 0.1 + ${fmt(w)} × 0.4 = ${fmt(errors[0])} + ${fmt(errors[1])} = ${fmt(risk)}`,
+            ["A 近程", "B 远程"],
             errors,
-            "population fraction",
+            "占全部订单的比例",
           ),
           stage(
-            "比较 source 与 target",
-            "Source 的 B fraction 固定为 .2。差异不是 retraining 的收益。",
-            "Rtarget=.1(1−w)+.4w",
-            ["Source risk", "Target risk"],
+            "比较两个城区",
+            "旧城区固定为 16%。新城区的错误率减去 16% 得到较旧城区的变化。图中对照来自你固定的滑块位置。",
+            `Risk = ${missed} / 1000 = ${fmt(risk)}，较旧城区 ${fmt(risk - source)}`,
+            ["旧城区", "新城区"],
             [source, risk],
-            "error probability",
+            "总体错误率",
           ),
         ],
         outcomes: [
-          metric("Target risk", risk),
-          metric("Risk change", risk - source),
+          metric("新城区错误率", risk),
+          metric("较旧城区变化", risk - source),
         ],
       };
     },
     {
       use: [
-        "评估部署人群 composition 与验证 cohort 不同时，先做分层风险分解。",
-        "如果组内性能稳定，可估算 composition 对总体指标的贡献。",
+        "部署人群与验证 Cohort 构成不同时，按时间、设备或站点分别计算错误率。",
+        "先假设组内错误率稳定，用新占比估算总体错误率，再和新样本的实测值比较。",
       ],
       tune: [
-        "从已定义的临床/设备/时间 strata 开始，报告每层样本数。",
+        "先按业务问题选少量分组，同时报告每组样本数。小组的错误率容易受偶然事件影响。",
         "若重加权后仍解释不了变化，检查 P(Y|X) 和标签流程而非继续调 weights。",
       ],
       fail: [
@@ -284,7 +298,7 @@ export const mlTrainingLabs: CompleteLabMap = {
           "抽取代表性标注或推迟性能结论。",
         ],
       ],
-      limit: "预设组内风险不变；真实 Domain Shift 可能同时改变组内条件关系。",
+      limit: "本例只改变分组比例，真实数据中的组内错误率也可能改变。",
     },
   ),
   "external-validation": make(

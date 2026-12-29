@@ -43,8 +43,8 @@ export const completeLabCatalog: Record<string, { group: CompleteLabGroup; label
   },
   "domain-shift": {
     "group": "ml",
-    "label": "Target group B fraction",
-    "hint": "模型没有改，population risk 为什么会变？"
+    "label": "远程占比 w · Target B",
+    "hint": "远程订单多了，每千单会多错几单？"
   },
   "external-validation": {
     "group": "ml",

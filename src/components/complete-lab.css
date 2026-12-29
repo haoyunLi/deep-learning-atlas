@@ -505,7 +505,8 @@
 .decision-grid th,.decision-grid td {padding:4px 0;text-align:center;border-bottom:1px solid #d2dde7}
 .decision-grid tr>:first-child {text-align:left}
 .decision-grid [data-error=true] {background:#fff0df;color:#893508}
-.decision-grid tbody tr:last-child {font-weight:700}
+.decision-grid:not(.shift-counts) tbody tr:last-child {font-weight:700}
+.shift-counts tbody td:last-child {font-weight:700;color:#174e8b;background:#edf5fc}
 @media (prefers-reduced-motion:no-preference) {
   .decision-grid td {transition:background-color .18s}
 }
