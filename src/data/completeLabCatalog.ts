@@ -83,8 +83,8 @@ export const completeLabCatalog: Record<string, { group: CompleteLabGroup; label
   },
   "language-model-evaluation": {
     "group": "ml",
-    "label": "Probability of target token2",
-    "hint": "一个低概率 token 会怎样拉高 Perplexity？"
+    "label": "「晴天」的概率 p",
+    "hint": "模型越不看好「晴天」，困惑度会怎样变？"
   },
   "deep-ensembles": {
     "group": "ml",

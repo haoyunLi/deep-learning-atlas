@@ -1,4 +1,5 @@
 import PrecisionRuler from "./PrecisionRuler";
+import TokenLikelihood, { defaultScore, summarizeScore } from "./TokenLikelihood";
 import GradientVectors, { compareGradients } from "./GradientVectors";
 import UpdateTimeline, {
   readAccumulation,
@@ -261,6 +262,8 @@ export function CompleteLabPlayer({
     saved.batchPreview?.open ?? false,
   );
   const [rulerOpen, setRulerOpen] = useState(saved.rulerOpen ?? false);
+  const isScoring = lessonId === "language-model-evaluation";
+  const [scorePreview, setScorePreview] = useState(saved.scorePreview ?? defaultScore);
   const isClip = lessonId === "gradient-clipping";
   const [displacement, setDisplacement] = useState(saved.displacement ?? false);
   const gradientComparison = isClip
@@ -294,6 +297,7 @@ export function CompleteLabPlayer({
           speed,
           offsets: offsets.current,
           ...(rulerOpen ? { rulerOpen } : {}),
+          ...(isScoring ? { scorePreview } : {}),
           ...(isClip ? { displacement } : {}),
           ...(isSchedule
             ? { schedulePreview: { open: timelineOpen, accumulation } }
@@ -312,6 +316,8 @@ export function CompleteLabPlayer({
       updateOpen,
       momentum,
       rulerOpen,
+      isScoring,
+      scorePreview,
       isClip,
       displacement,
       isSchedule,
@@ -339,6 +345,7 @@ export function CompleteLabPlayer({
   const container = useRef<HTMLDivElement>(null),
     uid = useId();
   const result = useMemo(() => lab.calculate(values), [lab, values]);
+  const scoring = result.scoring && summarizeScore(result.scoring, scorePreview);
   const baseline = useMemo(() => lab.calculate(reference), [lab, reference]);
   const stage = result.stages[step],
     compare = baseline.stages[step];
@@ -402,6 +409,7 @@ export function CompleteLabPlayer({
     setShift(1);
     setShiftOpen(false);
     setRulerOpen(false);
+    setScorePreview(defaultScore);
     setDisplacement(false);
     setTimelineOpen(false);
     setAccumulation(4);
@@ -420,6 +428,7 @@ export function CompleteLabPlayer({
       current: result,
       reference: baseline,
       ...(result.rounding ? { rounding: result.rounding } : {}),
+      ...(scoring ? { scoring } : {}),
       ...(gradientComparison ? { gradientComparison } : {}),
       ...(trajectory ? { trajectory } : {}),
       ...(shiftComparison ? { shiftComparison } : {}),
@@ -480,6 +489,16 @@ export function CompleteLabPlayer({
           </label>
         ))}
       </div>
+      {scoring && (
+        <TokenLikelihood
+          reading={scoring}
+          onChange={(change) => {
+            setScorePreview((previous) => ({ ...previous, ...change }));
+            setPlaying(false);
+            setNotice("");
+          }}
+        />
+      )}
       {result.rounding && (
         <PrecisionRuler
           reading={result.rounding}
@@ -790,7 +809,7 @@ export function CompleteLabPlayer({
         <CompleteLabChart
           chart={stage.chart}
           baseline={compare.chart}
-          exactBarRange={!!result.rounding}
+          exactBarRange={!!result.rounding || !!result.scoring}
           label={`Step ${step + 1} · ${stage.title}`}
         />
       </div>

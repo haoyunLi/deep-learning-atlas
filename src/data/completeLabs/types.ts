@@ -36,6 +36,13 @@ export type LabCalculation = {
   stages: LabStage[];
   outcomes: LabMetric[];
   interpretation?: string;
+  scoring?: {
+    probabilities: number[];
+    losses: number[];
+    joint: number;
+    meanLoss: number;
+    perplexity: number;
+  };
   rounding?: {
     k: number;
     scale: number;

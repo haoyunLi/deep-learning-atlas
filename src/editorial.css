@@ -679,6 +679,12 @@ output,
 }
 .first-calculation dt {color:#465e80;font-size:14px;overflow-wrap:anywhere}
 .first-calculation dd {margin:0;font-weight:600}
+.first-calculation > dl > div {grid-template-columns:min(24%, 10rem) minmax(0,1fr)}
+.first-calculation > dl dd {font-weight:500;overflow-wrap:anywhere}
+@media (max-width: 540px) {
+  .first-calculation > dl > div {grid-template-columns:minmax(0,1fr);gap:3px}
+  .first-calculation > dl dt {color:var(--blue-dark);font-weight:600}
+}
 .first-calculation p {font:inherit;font-size:16px;line-height:1.75;margin:0}
 .first-calculation details {margin-top:10px;line-height:1.7}
 .first-calculation summary {padding-block:10px;color:var(--blue-dark);cursor:pointer}

@@ -161,7 +161,10 @@ export const searchAliases: Record<string, string[]> = {
   "autoregressive-inference": ["prefill", "decode", "ttft", "解码"],
   tokenization: ["tokenizer", "bpe", "分词"],
   "positional-encoding": ["rope", "位置编码"],
-  "language-model-evaluation": ["ppl", "perplexity", "困惑度"],
+  "language-model-evaluation": [
+    "ppl", "perplexity", "困惑度", "语言模型评估", "Teacher Forcing",
+    "计分掩码", "Loss Mask", "ignore_index", "每词元损失",
+  ],
   "off-policy-evaluation": ["ope", "ips", "dr", "离策略评估"],
   "flow-matching": ["cfm", "流匹配"],
   "latent-diffusion": ["ldm", "潜扩散"],
