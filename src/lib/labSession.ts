@@ -7,6 +7,7 @@ export type LabSession = {
   step: number;
   speed: number;
   offsets: number[];
+  displacement?: boolean;
   schedulePreview?: { open: boolean; accumulation: number };
   layerPreview?: { open: boolean; shift: number };
   batchPreview?: { open: boolean; momentum: number };
@@ -57,6 +58,7 @@ export function decodeLabSession(
       reference: copy(saved.reference),
       step: saved.step,
       speed: saved.speed,
+      ...(saved.displacement === true ? { displacement: true } : {}),
       ...(typeof saved.schedulePreview?.open === "boolean" &&
       Number.isFinite(saved.schedulePreview.accumulation)
         ? { schedulePreview: saved.schedulePreview }

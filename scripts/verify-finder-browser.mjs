@@ -45,6 +45,11 @@ try {
       ["LR 细胞", "ligand-receptor-inference"],
       ["agent tool", "tool-calling-contracts"],
       ["梯度爆炸", "gradient-clipping"],
+      ["clip_grad_norm_", "gradient-clipping"],
+      ["clip_grad_value_", "gradient-clipping"],
+      ["max_norm", "gradient-clipping"],
+      ["逐元素裁剪", "gradient-clipping"],
+      ["全局范数裁剪", "gradient-clipping"],
       ["RAG 评估", "retrieval-augmented-generation"],
       ["GAT", "gat"],
     ]) {

@@ -74,7 +74,7 @@ export const completeLabCatalog: Record<string, { group: CompleteLabGroup; label
   "gradient-clipping": {
     "group": "ml",
     "label": "Maximum gradient norm",
-    "hint": "限制 norm 会保留 gradient 方向吗？"
+    "hint": "限制梯度长度时，怎样保留方向？"
   },
   "mixed-precision": {
     "group": "ml",

@@ -1,3 +1,4 @@
+import GradientVectors, { compareGradients } from "./GradientVectors";
 import UpdateTimeline, {
   readAccumulation,
   scheduleReading,
@@ -258,6 +259,11 @@ export function CompleteLabPlayer({
   const [updateOpen, setUpdateOpen] = useState(
     saved.batchPreview?.open ?? false,
   );
+  const isClip = lessonId === "gradient-clipping";
+  const [displacement, setDisplacement] = useState(saved.displacement ?? false);
+  const gradientComparison = isClip
+    ? compareGradients(values.p, displacement)
+    : undefined;
   const isSchedule = lessonId === "learning-rate-schedules";
   const [accumulation, setAccumulation] = useState(() =>
     readAccumulation(saved.schedulePreview?.accumulation),
@@ -285,6 +291,7 @@ export function CompleteLabPlayer({
           step,
           speed,
           offsets: offsets.current,
+          ...(isClip ? { displacement } : {}),
           ...(isSchedule
             ? { schedulePreview: { open: timelineOpen, accumulation } }
             : {}),
@@ -301,6 +308,8 @@ export function CompleteLabPlayer({
       isBN,
       updateOpen,
       momentum,
+      isClip,
+      displacement,
       isSchedule,
       timelineOpen,
       accumulation,
@@ -388,6 +397,7 @@ export function CompleteLabPlayer({
     setUpdateOpen(false);
     setShift(1);
     setShiftOpen(false);
+    setDisplacement(false);
     setTimelineOpen(false);
     setAccumulation(4);
     setValues({ ...defaults });
@@ -404,6 +414,7 @@ export function CompleteLabPlayer({
       referenceParameters: reference,
       current: result,
       reference: baseline,
+      ...(gradientComparison ? { gradientComparison } : {}),
       ...(trajectory ? { trajectory } : {}),
       ...(shiftComparison ? { shiftComparison } : {}),
       ...(preview ? { oneBatchPreview: preview } : {}),
@@ -463,6 +474,16 @@ export function CompleteLabPlayer({
           </label>
         ))}
       </div>
+      {gradientComparison && (
+        <GradientVectors
+          reading={gradientComparison}
+          onChange={(next) => {
+            setPlaying(false);
+            setDisplacement(next);
+            setNotice("");
+          }}
+        />
+      )}
       {trajectory && (
         <UpdateTimeline
           reading={trajectory}

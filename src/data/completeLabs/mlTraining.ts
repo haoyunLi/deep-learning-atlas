@@ -769,83 +769,94 @@ export const mlTrainingLabs: CompleteLabMap = {
   ),
   "gradient-clipping": make(
     "gradient-clipping",
-    "限制 norm 会保留 gradient 方向吗？",
-    "固定gradient g=[3,4]，L2 norm=5，global norm clipping，SGD learning rate=.1。",
+    "限制梯度长度时，怎样保留方向？",
+    "梯度 g = [3, 4]，长度为 5。四步都按全局 L2 范数裁剪。用学习率 0.1、无动量和权重衰减的 SGD，从参数 [0, 0] 试算一步。",
     control(
       "Maximum gradient norm",
       0.1,
       8,
       0.1,
       2,
-      "c≥5时无需裁剪；c<5时两个坐标按同一比例缩放。",
+      "c 是长度上限。试试 2、4、5，观察全局裁剪和逐个截断分别何时停止生效。",
     ),
     (c) => {
       const scale = Math.min(1, c / 5),
-        g = [3 * scale, 4 * scale];
+        g = [3 * scale, 4 * scale],
+        delta = g.map((v) => -0.1 * v),
+        length = Math.hypot(...g),
+        show = (v: number) => String(Number(fmt(v)));
       return {
+        interpretation:
+          c >= 5
+            ? "原长 5 没有超过上限。两种方法都保留 [3, 4]，简单 SGD 走 0.5。再提高上限也不会放大梯度。"
+            : c >= 4
+              ? `两个分量都不超过 ${show(c)}，逐个截断会保留原值。整根箭头仍然超长，所以全局裁剪把两项都乘 ${show(scale)}。`
+              : `全局裁剪把长度从 5 缩到 ${show(length)}，横纵比例仍是 3 比 4。逐个截断会得到 [${show(Math.min(c, 3))}, ${show(c)}]，两个分量的比例变了。`,
         stages: [
           stage(
-            "原始gradient",
-            "Global norm包括所有所选参数，不能逐tensor分别求norm后当相同操作。",
-            "||g||₂=sqrt(9+16)=5",
-            ["g1", "g2"],
+            "量原始梯度",
+            "两根柱子分别表示损失对两个参数的变化率。把两个数的平方加起来，再开平方，得到整组梯度的长度。改变上限不会改变输入。",
+            "‖g‖₂ = √(3² + 4²) = √25 = 5",
+            ["横向 g₁", "纵向 g₂"],
             [3, 4],
-            "gradient",
+            "梯度",
           ),
           stage(
-            "求共同缩放",
-            "epsilon仅为数值保护，此精确toy分母非零。",
-            `s=min(1,c/5)=${fmt(scale)}`,
-            ["clip factor"],
+            "求共同倍数",
+            c < 5
+              ? "长度超过上限。目标长度除以原长，就知道每个坐标该保留多少。这里原长为 5，手算省略防止除以零的极小量 ε。"
+              : "长度没有超过上限。取 1 和上限除以原长这两个数里较小的一个，保证不会放大梯度。",
+            `s = min(1, ${show(c)} ÷ 5) = ${show(scale)}`,
+            ["倍数 s"],
             [scale],
-            "fraction",
+            "倍",
           ),
           stage(
-            "裁剪后的gradient",
-            "共同正缩放保留方向；逐coordinate clipping一般不保留。",
-            `gclip=[${g.map((v) => fmt(v)).join(",")}]`,
-            ["g1 clipped", "g2 clipped"],
+            "缩短梯度",
+            `两个坐标都乘同一个正数，方向不变。用新坐标重新算一遍，长度是 √(${show(g[0])}² + ${show(g[1])}²) = ${show(length)}。`,
+            `g′ = [3 × ${show(scale)}, 4 × ${show(scale)}] = [${g.map(show).join(", ")}]`,
+            ["横向 g′₁", "纵向 g′₂"],
             g,
-            "gradient",
+            "梯度",
           ),
           stage(
-            "更新参数",
-            "从θ=[0,0]执行一次SGD。",
-            "Δθ=−.1gclip",
-            ["Δθ1", "Δθ2"],
-            g.map((v) => -0.1 * v),
-            "parameter",
+            "算参数改变量",
+            `负号让参数沿梯度的反方向走。从 [0, 0] 出发，改变量也就是一步后的参数。走过的距离是 0.1 × ${show(length)} = ${show(0.1 * length)}。`,
+            `Δθ = −0.1 × [${g.map(show).join(", ")}] = [${delta.map(show).join(", ")}]`,
+            ["横向 Δθ₁", "纵向 Δθ₂"],
+            delta,
+            "改变量",
           ),
         ],
         outcomes: [
-          metric("Clipped norm", Math.hypot(...g)),
-          metric("Update norm", 0.1 * Math.hypot(...g)),
+          metric("裁剪后梯度长度", length),
+          metric("SGD 更新长度", 0.1 * length),
         ],
       };
     },
     {
       use: [
-        "RNN或长序列训练偶发大gradient时可限制一次更新冲击。",
-        "使用AMP/accumulation时应在最终unscale后进行global clipping。",
+        "长序列 RNN 训练时，若只有少数批次的梯度突然变大，可比较全局裁剪前后的损失曲线。若所有更新都太大，先检查学习率。",
+        "要保留各坐标比例时用全局裁剪。只关心每个值是否越界时可逐个截断，注意合起来的长度仍可能超过 c。",
       ],
       tune: [
-        "先记录未裁剪norm分布，再从其合理高分位试max_norm。",
-        "几乎每步都裁剪时先降低LR或排查loss归一化，不把c无限减小。",
+        "固定学习率，记录正常训练的梯度长度。挑一个略高于大多数正常值的上限，比较它与不裁剪时的触发次数、步幅和验证损失。",
+        "若步步都缩得很短，先查损失是求和还是平均，再试提高上限。换批量或序列长度后重新记录分布。",
       ],
       fail: [
         [
-          "AMP下clip后几乎不学习",
-          "确认先unscale再clip。",
-          "按optimizer更新顺序重排并检查实际unscaled norm。",
+          "开了 AMP 后参数几乎不动",
+          "检查是否把放大后的梯度直接裁到 2，再除以 1024。这样真实长度只剩约 0.00195。",
+          "全批累积结束后，先调用 scaler.unscale_(optimizer)，再裁剪一次，最后调用 scaler.step(optimizer) 和 scaler.update()。",
         ],
         [
-          "loss出现NaN后clip仍无效",
-          "检查非有限gradient来源，NaN不能靠缩放恢复。",
-          "定位overflow/无效算子，跳过坏step并修复数值原因。",
+          "裁剪后损失仍出现 NaN",
+          "先查输入、损失及反向传播各层是否出现非有限值，再核对总长度。裁剪无法从 NaN 或 Inf 恢复原方向。",
+          "跳过异常更新，保留批次编号，定位最早发生溢出或无效运算的位置。调试时用 error_if_nonfinite=True 让异常总长度直接报错。",
         ],
       ],
       limit:
-        "无Adam自适应预条件；gradient方向保留不等于最终optimizer update方向相同。",
+        "这里用简单 SGD，更新长度等于裁剪后的梯度长度乘 0.1。Adam 会根据每个坐标的历史分别调整步幅，不能照搬这个结果。",
     },
   ),
   "mixed-precision": make(
