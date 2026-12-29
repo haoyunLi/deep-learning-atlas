@@ -1545,9 +1545,21 @@ export const frontierSystemsExpansionLessons: Lesson[] = [
     duration: "15 分钟",
     icon: "⌁",
     summary:
-      "把预处理、模型、后处理和版本写成可重放契约；同时监控服务、数据、预测、反馈与分组结果。",
+      "同一个模型，离线算一次只要 100 毫秒，线上为什么可能要等 550 毫秒？从请求到达、排队、计算到返回，逐段找原因。",
     intuition:
-      "checkpoint 只是系统的一部分。线上输入少一个归一化、类别字典错一位或反馈晚一个月，都能让离线好模型失效。",
+      "上一课训练出更小的 Student。把它接到应用中，每来一张图就返回一次预测，这叫模型服务（Model Serving）。模型文件只保存了部分信息。归一化、类别顺序和版本也要一致。即使算出的类别完全正确，返回太慢也会影响使用。",
+    introduction: {
+      question: "第二张图什么时候算完？",
+      caption: "一个 Worker 是一次处理一个请求的执行单元。假设每隔 50 毫秒到一张图，处理一张需要 100 毫秒。",
+      steps: [
+        ["第 1 张", "时刻 0 到达，马上开始，时刻 100 完成。等待 0，耗时 100 毫秒。"],
+        ["第 2 张", "时刻 50 到达，等到 100 才能开始，时刻 200 完成。从到达到完成的延迟（Latency）是 200 − 50 = 150 毫秒。"],
+        ["第 10 张", "时刻 450 到达，900 开始，1000 完成。排队等了 450 毫秒，加上计算的 100 毫秒，共 550 毫秒。"],
+      ],
+      explain: "十张图的延迟从 100 到 550，每次多 50，平均为 325 毫秒。把延迟从小到大排序，按 Nearest Rank 算第 95 百分位（p95），10 × 0.95 = 9.5，向上取整取第 10 个，正好是 550。样本很少时，这个数很容易受单次慢请求影响。",
+      check: ["换成两个独立 Worker，第 3 张还需要排队吗？","不用。第 2 张在时刻 50 交给第二个 Worker。第 3 张到达的时刻是 100，第一个 Worker 刚好空出来。若请求突然集中到达或两个 Worker 争用同一块 GPU，结果就可能不同。"],
+      experiment: "先从 1 调到 2，比较平均延迟和 p95，再试 3。观察排队时间降到零后，多一个 Worker 还能省掉哪段时间。",
+    },
     core: "export 需固定 input signature、dynamic axes、dtype 与算子支持。服务需 batching、timeout、fallback 和版本路由。监控分为 system metrics、data quality/drift、prediction distribution、delayed performance 与 cohort guardrails；drift 是调查信号，不自动等于质量下降。",
     equation:
       "total latency = queue + preprocess + inference + postprocess + network; SLI measured per version and cohort",

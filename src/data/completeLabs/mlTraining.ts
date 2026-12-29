@@ -1409,7 +1409,7 @@ export const mlTrainingLabs: CompleteLabMap = {
   "model-serving-monitoring": make(
     "model-serving-monitoring",
     "增加 worker，为什么 queue delay 会变化？",
-    "10个jobs每50ms到达，一个worker每job服务100ms；按最早空闲worker分配，模拟确定性队列。",
+    "共 10 个请求，相邻请求间隔 50 ms。每个请求交给最早空闲的 Worker，处理时间固定为 100 ms。",
     control(
       "Worker count",
       1,
@@ -1433,36 +1433,39 @@ export const mlTrainingLabs: CompleteLabMap = {
       const sorted = [...lat].sort((a, b) => a - b),
         p95 = sorted[Math.ceil(0.95 * 10) - 1];
       return {
+        interpretation: workers === 1
+          ? "第 10 个请求排队 450 ms，处理 100 ms，共 550 ms。试着加一个 Worker。"
+          : "十个请求都能立即开始。每个请求仍需处理 100 ms，继续增加 Worker 也省不掉这段时间。",
         stages: [
           stage(
-            "规定arrival与service",
-            "Arrival interval=50ms；service time=100ms/job。",
-            "a_i=50i",
+            "请求到达",
+            "先看前四个请求。第一个从时刻 0 开始计时。",
+            "第 i 个请求到达时刻 = (i − 1) × 50 ms",
             ["job1", "job2", "job3", "job4"],
             arrivals.slice(0, 4),
             "ms",
           ),
           stage(
-            "等待空闲worker",
-            "只改变worker数量，不改模型计算精度。",
-            "start_i=max(arrival_i, earliest_free_worker)",
+            "排队等待",
+            "表中列出前四个请求，曲线画出全部十个。到达时若已有空闲 Worker，等待时间为 0。",
+            "等待时间 = max(0, 最早空闲时刻 − 到达时刻)",
             ["wait1", "wait2", "wait3", "wait4"],
             waits.slice(0, 4),
             "ms",
-            line(range(10), waits, "job index", "queue wait ms"),
+            line(range(10).map(i => i + 1), waits, "请求序号", "等待 ms"),
           ),
           stage(
-            "相加成端到端latency",
-            "此toy只含queue+service；真实系统还要加pre/post/network。",
-            "latency=queue wait+100",
+            "算总延迟",
+            "本例只算排队和处理。真实服务还要计入网络传输、预处理和后处理。",
+            "延迟 = 等待时间 + 100 ms",
             ["job1", "job2", "job3", "job4"],
             lat.slice(0, 4),
             "ms",
-            line(range(10), lat, "job index", "latency ms"),
+            line(range(10).map(i => i + 1), lat, "请求序号", "延迟 ms"),
           ),
           stage(
-            "检查tail",
-            "10个样本nearest-rank p95恰是maximum；别把小样本tail当稳定estimate。",
+            "看最慢的请求",
+            "这里按延迟升序取第 10 项。十个样本的 p95 刚好是最大值，不能直接当成长期估计。",
             `mean=${fmt(mean(lat), 1)}; p95=${p95}`,
             ["mean latency", "p95 latency"],
             [mean(lat), p95],
